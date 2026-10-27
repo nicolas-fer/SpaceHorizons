@@ -111,6 +111,11 @@ public final class AutoTest {
     private double pushZ;
 
     private AutoTest() {
+        if ("shipdeck2b".equals(ONLY)) {
+            // o observador do autoteste de dois clientes: não cria mundo, entra pela LAN do anfitrião
+            shipDeck2ObserverScenario();
+            return;
+        }
         ServerSampler.launch();
         cmd(0, "gamemode creative");
         cmd(20, "gamerule advance_time false");
@@ -216,8 +221,24 @@ public final class AutoTest {
             shipGroundScenario();
             return;
         }
+        if ("shipdeck2".equals(ONLY)) {
+            shipDeck2HostScenario();
+            return;
+        }
         if ("shipdeck".equals(ONLY)) {
             shipDeckScenario();
+            return;
+        }
+        if ("shipdeckreal".equals(ONLY)) {
+            shipDeckRealScenario();
+            return;
+        }
+        if ("shipdeckuse".equals(ONLY)) {
+            shipDeckUseScenario();
+            return;
+        }
+        if ("shipseam".equals(ONLY)) {
+            shipSeamScenario();
             return;
         }
         if ("shipanchor".equals(ONLY)) {
@@ -399,7 +420,7 @@ public final class AutoTest {
         if ("to_d".equals(ONLY)) {
             step(40, mc -> {
                 SpaceHorizons.LOGGER.info(TAG + "FIM");
-                mc.stop();
+                stopGame(mc);
             });
             return;
         }
@@ -460,7 +481,7 @@ public final class AutoTest {
 
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -492,7 +513,7 @@ public final class AutoTest {
         cloudProbe("thunder");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -520,7 +541,7 @@ public final class AutoTest {
         step(20, mc -> mc.gui.setScreen(null));
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -635,7 +656,7 @@ public final class AutoTest {
         step(40, mc -> {
             hud(mc, true);
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -710,11 +731,30 @@ public final class AutoTest {
         step(10, mc -> mc.gui.setScreen(null));
         step(20, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
     /** Abre a tela de conquistas na aba "Space Horizons" e arrasta o painel para a raiz aparecer à esquerda. */
+    /**
+     * Fecha o jogo no fim do autoteste. O desligamento do cliente às vezes trava (o vigia de desligamento do vanilla dá NoClassDefFound com o módulo
+     * minecraft já fechado) e a tarefa do Gradle fica presa para sempre: um fio daemon derruba a JVM se ela ainda estiver de pé 60 s depois.
+     */
+    private static void stopGame(Minecraft mc) {
+        Thread halt = new Thread(() -> {
+            try {
+                Thread.sleep(60_000L);
+            } catch (InterruptedException e) {
+                return;
+            }
+            SpaceHorizons.LOGGER.warn(TAG + "o jogo não fechou em 60 s depois do fim: encerrando a JVM");
+            Runtime.getRuntime().halt(0);
+        }, "SpaceHorizons-autotest-halt");
+        halt.setDaemon(true);
+        halt.start();
+        mc.stop();
+    }
+
     private static void openAdvancementsTab(Minecraft mc) {
         net.minecraft.client.gui.screens.advancements.AdvancementsScreen screen =
                 new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(mc.player.connection.getAdvancements());
@@ -844,7 +884,7 @@ public final class AutoTest {
         step(10, mc -> mc.gui.setScreen(null));
         step(20, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -932,7 +972,7 @@ public final class AutoTest {
         step(10, AutoTest::refineryBreakAndBucketCheck);
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -1100,7 +1140,7 @@ public final class AutoTest {
         });
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -1328,7 +1368,7 @@ public final class AutoTest {
         cloudProbe("after_moon");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -1381,7 +1421,7 @@ public final class AutoTest {
         cmd(5, "gamemode creative");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -1621,7 +1661,7 @@ public final class AutoTest {
         cmd(5, "gamerule show_advancement_messages true");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -2012,7 +2052,7 @@ public final class AutoTest {
         cmd(5, "gamerule show_advancement_messages true");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -2129,7 +2169,7 @@ public final class AutoTest {
         cmd(5, "gamerule show_advancement_messages true");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -2600,7 +2640,7 @@ public final class AutoTest {
         rocketView("rk_k_landed_rotated_south", bx, by + 2.5, bz + 9.0, 180f, 6f);
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -2764,7 +2804,7 @@ public final class AutoTest {
         step(0, mc -> CockpitDevtest.unpinTelemetry());
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -2850,7 +2890,7 @@ public final class AutoTest {
             tickerStep(0, waitFor("real1_end", 900));
             step(10, mc -> {
                 SpaceHorizons.LOGGER.info(TAG + "FIM");
-                mc.stop();
+                stopGame(mc);
             });
         }
         if (parts.contains("r")) {
@@ -2957,7 +2997,7 @@ public final class AutoTest {
         }
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -3007,7 +3047,7 @@ public final class AutoTest {
             });
             step(40, mc -> {
                 SpaceHorizons.LOGGER.info(TAG + "FIM");
-                mc.stop();
+                stopGame(mc);
             });
             return;
         }
@@ -3031,7 +3071,7 @@ public final class AutoTest {
         });
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -3075,7 +3115,7 @@ public final class AutoTest {
         shot(100, "ss_moon_sun");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -3127,7 +3167,7 @@ public final class AutoTest {
         cmd(5, "gamerule send_command_feedback true");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -3219,7 +3259,7 @@ public final class AutoTest {
         shot(60, "h_earth_arrival_down");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -3275,7 +3315,7 @@ public final class AutoTest {
         cmd(2, "tick rate 20");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -3376,7 +3416,7 @@ public final class AutoTest {
         step(20, mc -> {
             MultiblockDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -3435,6 +3475,14 @@ public final class AutoTest {
             // menu e o roteiro esperaria para sempre; prepareClientTest já grava a opção, isto é só a rede de segurança
             mc.gui.setScreen(new TitleScreen());
             SpaceHorizons.LOGGER.info(TAG + "tela de acessibilidade da primeira execução fechada");
+        }
+        if ("shipdeck2b".equals(ONLY) && !freshRequested && mc.level == null && mc.gui.screen() instanceof TitleScreen) {
+            // o observador espera o anfitrião abrir a LAN e entra
+            if (ShipDeck2Devtest.hostReady(mc)) {
+                freshRequested = true;
+                ShipDeck2Devtest.join(mc);
+            }
+            return;
         }
         if (FRESH_WORLD != null && !freshRequested && mc.level == null && mc.gui.screen() instanceof TitleScreen) {
             freshRequested = true;
@@ -3949,7 +3997,7 @@ public final class AutoTest {
         step(20, mc -> {
             ShipDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -4120,7 +4168,7 @@ public final class AutoTest {
             ShipDevtest.logStats(mc, "CONV fim (Terra)", true);
             ShipDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -4530,7 +4578,7 @@ public final class AutoTest {
         step(20, mc -> {
             ShipGroundDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -4547,10 +4595,13 @@ public final class AutoTest {
         cmd(5, "gamerule show_advancement_messages false");
         cmd(5, "weather clear 1000000");
         cmd(5, "time set 6000");
-        cmd(5, "gamemode creative");
+        cmd(5, ShipAscentDevtest.STANDING ? "gamemode survival" : "gamemode creative");
+        cmd(5, "difficulty peaceful");
         cmd(5, "clear @s");
+        step(1, mc -> ShipSeamDevtest.register());
         step(10, ShipAscentDevtest::build);
-        cmd(20, "tp @s " + (bx + 9.0) + " " + (by + 2.5) + " " + (bz + 7.0));
+        // em pé sobre o piso da nave (o bloco de casco ao lado da ponte): a montagem põe o jogador no convés; sentado, ao lado dela
+        cmd(20, ShipAscentDevtest.STANDING ? "tp @s " + (bx + 1.0) + " " + (by + 2.0) + " " + bz : "tp @s " + (bx + 9.0) + " " + (by + 2.5) + " " + (bz + 7.0));
         look(20, 140f, 12f);
         shot(40, "sa_1_chao");
         step(10, ShipAscentDevtest::assemble);
@@ -4570,7 +4621,7 @@ public final class AutoTest {
         step(20, mc -> {
             ShipAscentDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -4588,10 +4639,12 @@ public final class AutoTest {
         cmd(5, "gamerule show_advancement_messages false");
         cmd(5, "weather clear 1000000");
         cmd(5, "time set 6000");
-        cmd(5, "gamemode creative");
+        cmd(5, ShipAscentDevtest.STANDING ? "gamemode survival" : "gamemode creative");
+        cmd(5, "difficulty peaceful");
         cmd(5, "clear @s");
+        step(1, mc -> ShipSeamDevtest.register());
         step(10, ShipAscentDevtest::build);
-        cmd(20, "tp @s " + (bx + 9.0) + " " + (by + 2.5) + " " + (bz + 7.0));
+        cmd(20, ShipAscentDevtest.STANDING ? "tp @s " + (bx + 1.0) + " " + (by + 2.0) + " " + bz : "tp @s " + (bx + 9.0) + " " + (by + 2.5) + " " + (bz + 7.0));
         look(20, 140f, 12f);
         shot(40, "sd_1_chao");
         step(10, ShipAscentDevtest::assemble);
@@ -4607,6 +4660,11 @@ public final class AutoTest {
         tickerStep(5, waitFor("sa_done", 1_200));
         step(20, ShipDescentDevtest::start);
         tickerStep(5, waitFor("sd_done", 4_000));
+        if (ShipAscentDevtest.STANDING) {
+            // quem está em pé desce junto: entra no convés da entidade, na mesma posição relativa à nave
+            tickerStep(0, waitUntil("SHIPDESCENT: tripulante no convés da entidade", 300, ShipDescentDevtest::crewOnEntity));
+            step(5, ShipDescentDevtest::checkCrewOnEntity);
+        }
         // a nave cai: o piloto da missão assume já, na fase da descida da Terra (freia no retrógrado até o contato)
         step(0, mc -> MissionDevtest.goFrom(mc, MissionPilot.Phase.EARTH_LANDING));
         thirdPerson();
@@ -4620,7 +4678,7 @@ public final class AutoTest {
         step(20, mc -> {
             ShipAscentDevtest.summary();
             SpaceHorizons.LOGGER.info(ShipAscentDevtest.TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -4658,7 +4716,7 @@ public final class AutoTest {
         step(20, mc -> {
             ShipDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -4935,7 +4993,7 @@ public final class AutoTest {
         step(20, mc -> {
             ShipDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -5073,7 +5131,7 @@ public final class AutoTest {
         step(20, mc -> {
             BlueprintDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -5173,7 +5231,7 @@ public final class AutoTest {
         step(40, mc -> {
             Tier2Devtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -5183,6 +5241,178 @@ public final class AutoTest {
     // 100 ms de latência por sentido. Bloco separado; as medidas ficam em ShipDeckDevtest. SH_DECK_CONFIGS (ambiente, só para depurar) troca a
     // matriz: "10:0,100:100:s" (velocidade:latência[:s com prints]).
     // ===================================================================================================================
+    private void shipDeckRealScenario() {
+        BlockPos b = ShipGroundDevtest.BASE;
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        cmd(5, "difficulty peaceful");
+        cmd(5, "gamemode survival");
+        step(10, ShipDeckRealDevtest::build);
+        // 1. montar com o jogador em pé sobre o piso: ele entra no convés
+        cmd(20, "tp @s " + (b.getX() + 1.5) + " " + (b.getY() + 2.0) + " " + (b.getZ() + 0.5));
+        step(20, ShipDeckRealDevtest::assembleStanding);
+        tickerStep(0, waitUntil("DECKREAL: o cliente entrou no convés ao montar", 200, ShipDeckRealDevtest::aboardClient));
+        step(60, mc -> ShipDeckRealDevtest.checkAssembled(mc));
+        shot(5, "sdr_1_montada");
+        // 2. nave pairando baixo e devagar: pula do chão e passa a estar no convés
+        step(5, ShipDeckRealDevtest::spawnHover);
+        step(40, ShipDeckRealDevtest::jump);
+        tickerStep(0, waitUntil("DECKREAL: pulou do chão e embarcou", 80, ShipDeckRealDevtest::boardedByStepping));
+        step(20, ShipDeckRealDevtest::checkStepped);
+        shot(5, "sdr_2_embarcou");
+        step(5, ShipDeckRealDevtest::startMoving);
+        step(40, ShipDeckRealDevtest::checkMoving);
+        // 3. atrito: ferro e gelo do retrato
+        step(5, mc -> ShipDeckRealDevtest.startSlide(mc, 3.5, 1.5));
+        tickerStep(0, waitUntil("DECKREAL: deslize no ferro medido", 600, ShipDeckRealDevtest::slideDone));
+        step(2, ShipDeckRealDevtest::recordIron);
+        step(5, mc -> ShipDeckRealDevtest.startSlide(mc, 3.5, 6.5));
+        tickerStep(0, waitUntil("DECKREAL: deslize no gelo medido", 600, ShipDeckRealDevtest::slideDone));
+        step(2, ShipDeckRealDevtest::checkIce);
+        // 4. queda dentro do convés: ferro machuca, slime não
+        step(5, mc -> ShipDeckRealDevtest.drop(mc, 10.5, 2.5));
+        tickerStep(0, waitUntil("DECKREAL: caiu no ferro", 200, ShipDeckRealDevtest::landedAfterDrop));
+        step(10, mc -> ShipDeckRealDevtest.checkDrop(mc, true, "ferro"));
+        step(5, mc -> ShipDeckRealDevtest.drop(mc, 15.5, 2.5));
+        tickerStep(0, waitUntil("DECKREAL: caiu no slime", 200, ShipDeckRealDevtest::landedAfterDrop));
+        step(10, mc -> ShipDeckRealDevtest.checkDrop(mc, false, "slime"));
+        // 5. levantar do assento da nave em voo
+        step(5, ShipDeckRealDevtest::sit);
+        tickerStep(0, waitUntil("DECKREAL: sentado, fora do convés", 100, ShipDeckRealDevtest::sentClient));
+        step(10, ShipDeckRealDevtest::standUp);
+        tickerStep(0, waitUntil("DECKREAL: em pé no convés ao levantar", 100, ShipDeckRealDevtest::standingAgain));
+        step(20, ShipDeckRealDevtest::checkStandUp);
+        shot(5, "sdr_3_em_pe");
+        step(5, ShipDeckRealDevtest::cleanup);
+        step(20, mc -> {
+            ShipDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    // ===================================================================================================================
+    // TROCAS SEM COSTURA (docs/PLANO_NAVE_ATMOSFERA.md, fase 2g): -PshOnly=shipseam. Mede, quadro a quadro, o salto da câmera e do casco em cada troca:
+    // decolar e pousar com o jogador em pé, entrar ao pisar, entrar, sentar, levantar e sair do convés de uma nave que anda e gira, ancorar e desancorar
+    // (a pé e pela ponte). As medidas ficam em ShipSeamDevtest; o critério é < 0,1 bloco e < 1 grau entre quadros seguidos.
+    // ===================================================================================================================
+    private void shipSeamScenario() {
+        BlockPos b = ShipGroundDevtest.BASE;
+        java.util.function.BiFunction<String, org.joml.Vector3d, Consumer<Minecraft>> open = (label, v) -> mc -> ShipSeamDevtest.begin(label, v, 0.0);
+        org.joml.Vector3d still = new org.joml.Vector3d();
+        org.joml.Vector3d slowZ = new org.joml.Vector3d(0.0, 0.0, 0.15);
+        org.joml.Vector3d fastX = new org.joml.Vector3d(2.5, 0.0, 0.0);
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        cmd(5, "difficulty peaceful");
+        cmd(5, "gamemode survival");
+        step(5, mc -> {
+            mc.options.fov().set(90);
+            ShipSeamDevtest.register();
+        });
+        step(10, ShipDeckRealDevtest::build);
+        // 1. decolar: montar no chão pela ponte com o jogador em pé sobre o piso (ele entra no convés)
+        cmd(20, "tp @s " + (b.getX() + 1.5) + " " + (b.getY() + 2.0) + " " + (b.getZ() + 0.5));
+        step(40, open.apply("decolar (montar, jogador em pé)", still));
+        step(1, ShipSeamDevtest::assembleStanding);
+        tickerStep(0, waitUntil("SEAM: o cliente entrou no convés ao montar", 200, ShipSeamDevtest::aboard));
+        step(60, ShipSeamDevtest::end);
+        // 2. pousar: desmontar no chão com o jogador em pé no convés
+        step(5, open.apply("pousar (desmontar, jogador em pé)", still));
+        step(1, ShipSeamDevtest::landNow);
+        tickerStep(0, waitUntil("SEAM: em pé no chão depois de pousar", 200, ShipSeamDevtest::standingOnGround));
+        step(60, ShipSeamDevtest::end);
+        // 3. nave lenta (0,15 b/t, girando 0,25 grau por tick): entrar pisando, sentar, levantar e sair
+        step(10, mc -> ShipSeamDevtest.standOnGround(mc));
+        step(20, mc -> ShipSeamDevtest.spawnScripted(mc, slowZ, 0.25, 40, false, 0.9, 15.0, 5.0, true));
+        step(25, mc -> ShipSeamDevtest.begin("entrar pisando (nave a 0,15 b/t)", slowZ, 0.25));
+        step(10, ShipSeamDevtest::jump);
+        tickerStep(0, waitUntil("SEAM: embarcou ao pisar", 100, ShipSeamDevtest::boardedByStepping));
+        step(60, ShipSeamDevtest::end);
+        step(5, mc -> ShipSeamDevtest.begin("sentar (assento)", slowZ, 0.25));
+        step(1, ShipSeamDevtest::sit);
+        tickerStep(0, waitUntil("SEAM: sentado", 100, ShipSeamDevtest::sat));
+        step(60, ShipSeamDevtest::end);
+        step(5, mc -> ShipSeamDevtest.begin("levantar (assento)", slowZ, 0.25));
+        step(1, ShipSeamDevtest::standUp);
+        tickerStep(0, waitUntil("SEAM: em pé no convés ao levantar", 100, ShipSeamDevtest::standingAboard));
+        step(60, ShipSeamDevtest::end);
+        step(5, mc -> ShipSeamDevtest.begin("sair (comando)", slowZ, 0.25));
+        step(1, ShipSeamDevtest::leaveNow);
+        tickerStep(0, waitUntil("SEAM: fora do convés", 100, ShipSeamDevtest::notAboard));
+        step(60, ShipSeamDevtest::end);
+        step(5, ShipSeamDevtest::cleanup);
+        // 4. nave rápida demais para o embarque automático (2,5 b/t), girando: entrar pelo comando, sentar, levantar e sair (informativo: o casco do vanilla,
+        // que é o destino de quem sai, treme por si só 1 tick de movimento da nave)
+        step(20, ShipSeamDevtest::standOnGround);
+        step(20, mc -> ShipSeamDevtest.spawnScripted(mc, fastX, 0.5, 45, true, 0.0, 8.5, 2.5, true));
+        step(25, mc -> ShipSeamDevtest.begin("[info 2,5 b/t] entrar (comando)", fastX, 0.5));
+        tickerStep(0, waitUntil("SEAM: no convés pelo comando", 200, ShipSeamDevtest::aboard));
+        step(60, ShipSeamDevtest::endInfo);
+        step(5, mc -> ShipSeamDevtest.begin("[info 2,5 b/t] sentar (assento)", fastX, 0.5));
+        step(1, ShipSeamDevtest::sit);
+        tickerStep(0, waitUntil("SEAM: sentado", 100, ShipSeamDevtest::sat));
+        step(60, ShipSeamDevtest::endInfo);
+        step(5, mc -> ShipSeamDevtest.begin("[info 2,5 b/t] levantar (assento)", fastX, 0.5));
+        step(1, ShipSeamDevtest::standUp);
+        tickerStep(0, waitUntil("SEAM: em pé no convés ao levantar", 100, ShipSeamDevtest::standingAboard));
+        step(60, ShipSeamDevtest::endInfo);
+        step(5, mc -> ShipSeamDevtest.begin("[info 2,5 b/t] sair (comando)", fastX, 0.5));
+        step(1, ShipSeamDevtest::leaveNow);
+        tickerStep(0, waitUntil("SEAM: fora do convés", 100, ShipSeamDevtest::notAboard));
+        step(60, ShipSeamDevtest::endInfo);
+        step(5, ShipSeamDevtest::cleanup);
+        // 5. ancorar e desancorar (a pé), montar pela ponte e ancorar sentado
+        // longe da plataforma do chão (a nave de 28 blocos de altura parada a 60 do chão encostaria nela): 200 blocos a leste, em criativo para a queda
+        cmd(10, "gamemode creative");
+        cmd(10, "tp @s 200 120 0");
+        step(160, mc -> {
+        });
+        cmd(5, "gamemode survival");
+        step(40, mc -> {
+        });
+        step(10, ShipAnchorDevtest::begin);
+        tickerStep(0, waitUntil("SEAM: embarcou no convés da nave da âncora", 600, ShipAnchorDevtest::aboard));
+        tickerStep(0, waitUntil("SEAM: a nave parou a 60 blocos do chão", 400, ShipAnchorDevtest::scriptDone));
+        step(20, ShipAnchorDevtest::stopScript);
+        step(20, open.apply("ancorar (a pé no convés)", still));
+        step(1, mc -> ShipAnchorDevtest.anchorNow(mc, "ancorar 1 (em pé no convés)"));
+        tickerStep(0, waitUntil("SEAM: ancorou 1", 400, ShipAnchorDevtest::anchored));
+        step(60, ShipSeamDevtest::end);
+        step(2, mc -> ShipAnchorDevtest.checkAnchored(mc, "ancorar 1 (em pé no convés)", false));
+        step(10, ShipAnchorDevtest::standAtStart);
+        step(30, open.apply("desancorar (a pé volta ao convés)", still));
+        step(1, ShipAnchorDevtest::unanchor);
+        tickerStep(0, waitUntil("SEAM: de volta ao convés depois de desancorar", 200, ShipAnchorDevtest::aboard));
+        step(60, ShipSeamDevtest::end);
+        step(10, ShipAnchorDevtest::stopScript);
+        step(20, mc -> ShipAnchorDevtest.anchorNow(mc, "ancorar 2"));
+        tickerStep(0, waitUntil("SEAM: ancorou 2", 400, ShipAnchorDevtest::anchored));
+        step(2, mc -> ShipAnchorDevtest.checkAnchored(mc, "ancorar 2", false));
+        step(30, ShipAnchorDevtest::standAtBridge);
+        step(20, mc -> mc.options.keyShift.setDown(true));
+        step(10, open.apply("desancorar montando pela ponte", still));
+        // segura o agachar 10 ticks depois do clique, como um jogador: o piloto recém-sentado não pode descer por isso
+        step(1, ShipAnchorDevtest::clickBridge);
+        step(10, mc -> mc.options.keyShift.setDown(false));
+        step(50, ShipSeamDevtest::end);
+        step(2, ShipAnchorDevtest::checkBridgeMounted);
+        step(20, open.apply("ancorar (piloto sentado)", still));
+        step(1, mc -> ShipAnchorDevtest.anchorNow(mc, "ancorar 3 (piloto sentado)"));
+        tickerStep(0, waitUntil("SEAM: ancorou 3", 400, ShipAnchorDevtest::anchored));
+        step(60, ShipSeamDevtest::end);
+        step(20, mc -> {
+            ShipSeamDevtest.summary();
+            ShipDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
     private void shipDeckScenario() {
         cmd(5, "gamerule send_command_feedback false");
         cmd(5, "gamerule show_advancement_messages false");
@@ -5223,7 +5453,93 @@ public final class AutoTest {
             ShipDeckDevtest.summary();
             ShipDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * Porta, baú e assento com a nave em movimento (fase 2e, frente 3): {@code -PshOnly=shipdeckuse}. O roteiro inteiro está em
+     * {@link ShipDeckUseDevtest#tick}; aqui só a preparação do mundo e o fim.
+     */
+    private void shipDeckUseScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        cmd(5, "difficulty peaceful");
+        cmd(5, "gamemode survival");
+        step(5, mc -> mc.options.fov().set(90));
+        step(10, ShipDeckUseDevtest::begin);
+        tickerStep(0, waitUntil("DECKUSE: embarcou no convés e a nave chegou ao cliente", 600, ShipDeckUseDevtest::ready));
+        tickerStep(0, ShipDeckUseDevtest::tick);
+        step(20, mc -> {
+            ShipDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    // ===================================================================================================================
+    // CONVÉS ANDÁVEL, DOIS CLIENTES (fase 2e): ./gradlew shipdeck2 (A = -PshOnly=shipdeck2, B = shipdeck2b). O anfitrião A roda o roteiro do shipdeck e o
+    // observador B entra pela LAN e mede onde desenha A (ShipDeck2Devtest). SH_DECK_CONFIGS troca a matriz de A como no shipdeck.
+    // ===================================================================================================================
+    private void shipDeck2HostScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        cmd(5, "difficulty peaceful");
+        cmd(5, "gamemode survival");
+        step(5, mc -> mc.options.fov().set(90));
+        step(5, ShipDeck2Devtest::hostOpen);
+        tickerStep(0, waitUntil("DECK2: o observador B entrou no servidor", 6_000, ShipDeck2Devtest::observerJoined));
+        String env = System.getenv("SH_DECK_CONFIGS");
+        List<int[]> configs = new ArrayList<>();
+        if (env == null || env.isBlank()) {
+            // 1, 10 e 100 b/t sem latência e 100 b/t com 100 ms por sentido
+            configs.add(new int[] {1, 0});
+            configs.add(new int[] {10, 0});
+            configs.add(new int[] {100, 0});
+            configs.add(new int[] {100, 100});
+        } else {
+            for (String part : env.split(",")) {
+                String[] f = part.trim().split(":");
+                configs.add(new int[] {Integer.parseInt(f[0]), Integer.parseInt(f[1])});
+            }
+        }
+        for (int i = 0; i < configs.size(); i++) {
+            int index = i;
+            int speed = configs.get(i)[0];
+            int latency = configs.get(i)[1];
+            step(10, mc -> ShipDeck2Devtest.hostBegin(mc, index, speed, latency));
+            tickerStep(0, waitUntil("DECK2: embarcou no convés e a nave chegou ao cliente", 600, ShipDeckDevtest::ready));
+            tickerStep(0, deckWalk(ShipDeckDevtest.RUN_TICKS, null));
+            step(5, mc -> {
+                ShipDeckDevtest.release(mc);
+                ShipDeck2Devtest.hostStopFollow(mc);
+                ShipDeckDevtest.finish(mc);
+                ShipDeck2Devtest.hostEnd(mc, index);
+            });
+            tickerStep(0, waitUntil("DECK2: o observador mediu o cenário " + index, 1_200, mc -> ShipDeck2Devtest.acked(mc, index)));
+        }
+        step(20, mc -> {
+            ShipDeck2Devtest.hostFinish(mc);
+            ShipDeckDevtest.summary();
+            ShipDevtest.summary();
+        });
+        step(100, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** O observador: sem mundo próprio; entra pela LAN, segue o estado que A publica, tira os prints e mede ao fim de cada cenário. */
+    private void shipDeck2ObserverScenario() {
+        step(1, mc -> ShipDeck2Devtest.observerStart(mc));
+        tickerStep(0, mc -> ShipDeck2Devtest.observerTick(mc, name -> grab(mc, name)));
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM (observador)");
+            stopGame(mc);
         });
     }
 
@@ -5239,6 +5555,9 @@ public final class AutoTest {
                 }
                 boolean done = ShipDeckDevtest.walk(mc, untilTick);
                 int t = ShipDeckDevtest.runTick();
+                if ("shipdeck2".equals(ONLY)) {
+                    ShipDeck2Devtest.hostTick(mc, t);
+                }
                 if (shotPrefix != null) {
                     switch (t) {
                         case 200 -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
@@ -5416,7 +5735,7 @@ public final class AutoTest {
         step(40, mc -> {
             MarsDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -5516,12 +5835,10 @@ public final class AutoTest {
         // (8) monta pela ponte (agachado, mão vazia) e ancora com o jogador sentado
         step(10, ShipAnchorDevtest::standAtBridge);
         step(20, mc -> mc.options.keyShift.setDown(true));
-        // solta o agachar no mesmo tick do clique: segurado, o vanilla desmonta o piloto logo depois de sentar
-        step(10, mc -> {
-            ShipAnchorDevtest.clickBridge(mc);
-            mc.options.keyShift.setDown(false);
-        });
-        step(20, ShipAnchorDevtest::checkBridgeMounted);
+        // segura o agachar 10 ticks depois do clique, como um jogador: o piloto recém-sentado não pode descer por isso
+        step(10, ShipAnchorDevtest::clickBridge);
+        step(10, mc -> mc.options.keyShift.setDown(false));
+        step(10, ShipAnchorDevtest::checkBridgeMounted);
         step(20, mc -> ShipAnchorDevtest.anchorNow(mc, "ancorar 3 (piloto sentado)"));
         tickerStep(0, waitUntil("ANCHOR: ancorou 3", 400, ShipAnchorDevtest::anchored));
         step(2, mc -> ShipAnchorDevtest.checkAnchored(mc, "ancorar 3 (piloto sentado)", true));
@@ -5534,7 +5851,7 @@ public final class AutoTest {
             ShipAnchorDevtest.summary();
             ShipDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -5612,7 +5929,7 @@ public final class AutoTest {
         step(20, mc -> {
             ShipAnchor2Devtest.restoreRecharge();
             ShipAnchor2Devtest.summary();
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -5743,7 +6060,7 @@ public final class AutoTest {
         step(20, mc -> {
             ShipDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -5824,7 +6141,7 @@ public final class AutoTest {
         step(40, mc -> {
             MoonbaseDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -6012,7 +6329,7 @@ public final class AutoTest {
         step(20, mc -> {
             StoryDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -6065,7 +6382,7 @@ public final class AutoTest {
         cmd(2, "tick rate 20");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 
@@ -6181,7 +6498,7 @@ public final class AutoTest {
         });
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
-            mc.stop();
+            stopGame(mc);
         });
     }
 

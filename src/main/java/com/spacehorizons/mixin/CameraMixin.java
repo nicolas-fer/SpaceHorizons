@@ -3,7 +3,9 @@ package com.spacehorizons.mixin;
 import com.spacehorizons.client.curvature.CurvatureState;
 
 import com.spacehorizons.client.rocket.RocketCamera;
+import com.spacehorizons.client.ship.CameraSeam;
 import com.spacehorizons.client.ship.DeckClient;
+import com.spacehorizons.client.ship.DeckObserver;
 
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -26,6 +28,15 @@ abstract class CameraMixin {
             at = @At(value = "INVOKE", target = "Ljava/lang/Math;max(FF)F", ordinal = 0))
     private float spacehorizons$depthFar(float renderDepth, float cloudDepth) {
         return Math.max(renderDepth, CurvatureState.cloudRangeChunks(Math.round(cloudDepth / 16.0F)) * 16.0F);
+    }
+
+    /** Troca sem costura (fase 2g): no fim do quadro a posição final da câmera recebe a mistura da última troca de fonte (ver {@link CameraSeam}). */
+    @Inject(method = "update", at = @At("RETURN"))
+    private void spacehorizons$seam(DeltaTracker deltaTracker, CallbackInfo ci) {
+        Vec3 adjusted = CameraSeam.adjustPosition(((Camera) (Object) this).position());
+        if (adjusted != null) {
+            this.setPosition(adjusted);
+        }
     }
 
     @Shadow
@@ -66,6 +77,12 @@ abstract class CameraMixin {
                 float distance = player == null ? 4.0F : (float) player.getAttributeValue(Attributes.CAMERA_DISTANCE);
                 this.move(-this.getMaxZoom(distance * (player == null ? 1.0F : player.getScale())), 0.0F, 0.0F);
             }
+            return;
+        }
+        // só no autoteste de dois clientes: o observador parado num ponto fixo do referencial da nave
+        Vec3 observerEye = DeckObserver.observerEye(partialTick);
+        if (observerEye != null) {
+            this.setPosition(observerEye);
         }
     }
 }

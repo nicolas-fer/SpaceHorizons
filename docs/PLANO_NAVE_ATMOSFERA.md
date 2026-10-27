@@ -172,6 +172,53 @@ Leituras e ressalvas:
   movimento no desenho (fase 2g). Estalo de quadro maior que 2 ticks (estalo do cliente) também aparece como tranco.
 - Chunks à frente da nave em voo horizontal rápido, dimensões diferentes e a troca planeta/espaço com tripulante a pé são da 2e.
 
+## Resultado da fase 2e, frente 1 (26/10/2026): outros clientes veem o tripulante no convés
+
+**Veredito: aprovado no autoteste de dois clientes.** O observador desenha o tripulante a menos de 0,004 bloco do caminho exato do servidor a 1, 10 e 100 b/t,
+com e sem 100 ms de latência; o desenho do vanilla (interpolação linear do pacote de posição) errava até 96 blocos a 100 b/t.
+
+### O que entrou
+
+- **Rede**: `DeckObservePayload` (servidor para cliente, a cada tick da nave): id do jogador e da nave, tick do servidor da pose (o mesmo carimbo do
+  `RocketEntity.stampPose`), estado local (pés, olhar, no chão) e o aviso de saída (`aboard=false`). Vai a quem rastreia a nave
+  (`DeckCrew.afterRocketTick`). O `ServerEntityMixin` suprime, só para o tripulante, os pacotes de posição, rotação e cabeça do vanilla aos outros clientes
+  (os demais pacotes da entidade seguem). Ao sair do convés (`DeckCrew.releaseObservers`) o servidor avisa os observadores e manda a posição absoluta, porque
+  a base dos pacotes relativos do vanilla ficou velha.
+- **Cliente observador** (`client/ship/DeckObserver`, `ship/deck/DeckObservedHistory`): guarda os estados por carimbo e, a cada tick, põe o jogador remoto pela pose da
+  nave em g e g + 1 e pelo estado local lido nos mesmos tempos do servidor (`RocketEntity.smoothServerTimeAt`), na mesma linha do tempo do casco. No desenho
+  o modelo vai à posição exata do quadro e é girado pela atitude em torno dos pés (como o jogador local); `DeckCullingMixin` não o descarta e
+  `DeckAnimationMixin` anima a caminhada pelo passo local. Sem estado por 10 ticks, ou com o aviso de saída, volta ao vanilla.
+- **Relógio da linha do tempo** (`DeckPoseTimeline`): dois casos que o observador expôs e que o jogador local quase não via. (1) Um cliente ocupado (acabou de
+  entrar no mundo) processa os primeiros pacotes em rajada e o deslocamento nascia 38 ticks alto, descendo 0,002 por pacote (minutos): acima de 3 ticks agora desce
+  direto. (2) O relógio do cliente que recupera ticks atrasados anda à frente dos pacotes e o desenho ficava preso na última pose, subindo 0,0004 por pacote: acima de
+  `DELAY_TICKS` (2) o deslocamento sobe direto, voltando a 2 ticks atrás da pose mais nova. Variação normal de chegada (até ~0,6 tick) não muda. Testados.
+
+### Autoteste de 2 clientes
+
+`./gradlew shipdeck2 --console=plain` (não está na regressão padrão; ~10 min; `SH_DECK_CONFIGS="10:0"` reduz a matriz). O cliente A (`run-test/shipdeck2`,
+`-PshOnly=shipdeck2`) cria o mundo, abre a LAN na porta 25599 (`publishServer`, sem autenticação: só localhost e só no autoteste) e roda o roteiro do `shipdeck` (a nave
+de ~4.000 blocos a 1, 10 e 100 b/t, mais 100 b/t com 100 ms por sentido), com o robô andando. O cliente B (`run-test/shipdeck2b`, `shipdeck2b`, usuário ObsB) entra pela LAN e
+fica num ponto fixo do referencial da nave: a 30 blocos do casco até o tick 1.000 da corrida e depois dentro dele, olhando o convés (o servidor de A teletransporta B a cada tick
+só para ele rastrear a nave; o olho vem de `DeckObserver.eyeOverride`). Os dois conversam por `run-test/shipdeck2-shared` (estado do cenário, verdade, confirmação). A grava a cada tick a
+posição exata de A no mundo; B mede, a cada quadro, onde desenha A (`DeckObserver.modelCorrection` sobre a posição do vanilla) e compara com a verdade interpolada no mesmo
+tempo do servidor. Quadros em que o relógio de B passou da pose mais nova (B sob carga) ficam fora da medida e contam à parte (limite de 5%). Imprime `[AUTOTEST] SHIPDECK2 CHECK ...`.
+
+| Cenário | p99 / máx do erro (blocos) | sem a correção (vanilla): p99 / máx | quadros sem dado novo | A visto a bordo | modelo desenhado | dentro da caixa |
+|---|---|---|---|---|---|---|
+| 1 b/t | 0,00069 / 0,00248 | 0,698 / 1,057 | 46 de 6.341 | 100% | 100% | 100% |
+| 10 b/t | 0,00070 / 0,00162 | 0,643 / 9,957 | 12 de 8.958 | 100% | 100% | 100% |
+| 100 b/t | 0,00070 / 0,00326 | 4,536 / 95,906 | 67 de 9.002 | 100% | 100% | 100% |
+| 100 b/t, 100 ms | 0,00070 / 0,00158 | 3,837 / 88,689 | 47 de 7.844 | 100% | 100% | 100% |
+
+B: 20 verificações, 0 falhas (critério p99 < 0,1 e máximo < 0,3). A: 31 passaram e 1 falhou, a deriva parado do cenário de 10 b/t (0,041 contra 0,02), efeito conhecido de máquina
+ocupada (dois clientes, DH, mais o servidor); `-PshOnly=shipdeck` sozinho com `10:0:s` voltou a 8/0 e deriva 0,00001. Prints do observador em `run-test/shipdeck2b/screenshots/autotest_sdk2_*`
+(de fora a 30 blocos, com o casco girando e inclinado, e de dentro, com o jogador A andando no convés).
+
+### O que continua sem verificação
+
+Servidor dedicado, mais de um observador, reabrir o mundo com tripulante a bordo, tripulante agachado/nadando visto por outros (a pose vem dos dados da entidade, não testada) e o
+observador entrar ou sair do alcance da nave no meio da corrida.
+
 ## Resultado do spike S6 (22/10/2026): aprovado
 
 **Veredito: a âncora no ar funciona.** Autoteste `-PshOnly=shipanchor` (`ShipAnchorDevtest`, `run-test/`): **38 verificações, 0 falhas**. A nave de
@@ -258,3 +305,98 @@ Autoteste `-PshOnly=shipanchor2` (`ShipAnchor2Devtest`, `run-test/`): **24 verif
 - **Limites do S6 corrigidos**: a âncora é esquecida (conferência a cada 1 s) se a ponte registrada for quebrada; o pouso antigo (`RocketLanding.land`) de uma nave sem chão sob a base registra a âncora. **Não feito**: congelar fluido só nos blocos da nave (continua na caixa inteira).
 - Verificado no autoteste: sem gerador (recusa), pedra encostada (recusa, blocos destacados = a pedra), rápido demais (recusa; nave indo e voltando a 2,5 b/t), ancorada pela tecla (romaneio 0 perdas, carga gasta), desancorar com o piloto (gerador sem carga, painel e recusa "sem carga"), recarga com a nave em blocos, pouso antigo registrando âncora, ponte quebrada desfazendo o registro. Prints em `run-test/screenshots/autotest_shipanchor2_*.png`.
 - Não verificado: as partículas de destaque não aparecem no print (a câmera do cockpit olhava o interior; só o estado é conferido), dois clientes, servidor dedicado, giro de 1 a 3 quartos de volta, a tecla em nave sem tripulação no cliente remoto.
+
+## Resultado da fase 2e, frente 2 (26/10/2026): o convés na nave real
+
+O convés andável (S5) deixa de ser só por comando: o jogador entra, sobe, desce e sai da nave real sozinho, em pé.
+
+### O que entrou
+
+- **Embarque automático** (`DeckCrew.autoBoard`, antes da conferência de cada tick da nave; decisão pura em `DeckBoarding`): uma nave que NÃO está pousada e anda a no máximo 2 b/t
+  embarca quem tem a caixa apoiada num sólido do retrato. A nave não colide com entidades, então a decisão aceita os pés até 0,6 abaixo do topo do piso (já atravessou) ou
+  0,25 acima, exige a caixa inteira livre em cima e põe os pés exatamente no topo. Levantar do assento em voo (`RocketEntity.removePassenger` -> `DeckCrew.requestBoardAfterSeat`)
+  embarca no tick seguinte, em cima do cockpit ou ao lado dele (`settleNear`, folga de 1,6 para cima). Montar a nave pela ponte (`ShipAssembler.assemble`) embarca quem está em pé na caixa, fora quem vai sentar.
+- **Sair**: a caixa do retrato mais 3 blocos (já existia), sentar, trocar de dimensão; pousar e desmontar (`RocketLanding.land`) tira a tripulação do convés ANTES da entidade sumir e a devolve
+  em pé, depois de os blocos voltarem, no mesmo lugar relativo já girado pelo retrato (`DeckYardMap.landed`: a regra de `PortraitGrid.rotated` para um ponto contínuo).
+- **Subida** (`RocketToYardJob.finish`): `DeckCrew.detachAll` solta a tripulação sem teletransporte e cada um vai ao estaleiro em pé em `canto da caixa + posição local` (`DeckYardMap`).
+- **Descida** (`YardToRocketJob.movePeople`): quem não está num `ShipSeatEntity` não é piloto; vai para a posição do mundo da mesma posição relativa na entidade e entra no convés assim que chega à dimensão (`pendingDeck`).
+  **A recusa da D4 caiu**: `ShipDescent.mayDescend`, `Step.FLOOR`, `standingInside` e a mensagem `descent_refused` foram removidos (ver `PLANO_NAVES.md`).
+- **Blocos do retrato sob o pé** (cliente): `DeckFrictionMixin` redireciona o `getBlockState` de `LivingEntity.travelInAir` para o bloco do retrato (gelo escorrega); `DeckMoveMixin` dá ao jogador local os fatores de
+  velocidade e de pulo do retrato (alma de areia, mel) e aplica o de velocidade ao fim do movimento local, que o `Entity.move` do vanilla não aplicava mais. A queda é contada no servidor em coordenadas
+  locais (`DeckFall`, `DeckCrew.landed`) e chama o `causeFallDamage` do vanilla com o multiplicador do bloco do retrato (slime 0, feno e mel 0,2, cama 0,5). Não feito: quique do slime.
+- Para o teste: `RocketEntity.setDevtestPilot` (uma nave só com tripulantes a pé segue obedecendo ao comando do teste), `DeckCrew.devtestRelocate`, `MissionDevtest.rocketOf` (o foguete do jogador sentado ou em pé).
+
+### Autotestes
+
+`shipdeckreal` (novo, entrou na `regressionSuites`), 1 jogador em sobrevivência, 24 verificações, 0 falhas:
+
+| Verificação | Número |
+|---|---|
+| Montar com o jogador em pé sobre o piso | embarcou; posição relativa igual (diferença 0,000); pés a y local 1,000; 0 dano de queda |
+| Pular do chão para a nave pairando (piso a 0,9 do chão, 0,3 b/t) | embarcou; y local 1,000; no mundo y = piso (151,900 = 151,900); nave andou 12,0 blocos em 40 ticks e o jogador foi junto, parado no mesmo ponto local |
+| Atrito (empurrão de 0,4 b/t) | ferro: parou em 1,05 bloco (9 ticks); gelo do retrato: 3,73 blocos (43 ticks), razão 3,55 |
+| Queda de 6 blocos | ferro: 20 -> 18 de vida (1 dano de queda aplicado); slime: 20 -> 20 |
+| Levantar do assento em voo | tripulante em pé, y local 2,000 (em cima do cockpit) |
+
+`shipascent` e `shipdescent` agora sobem e descem com o jogador EM PÉ (`SH_SEATED=1` volta ao piloto sentado): `shipdescent`, 49 verificações, 0 falhas:
+
+| Etapa | Número |
+|---|---|
+| Montar no chão em pé | tripulante em (5,50, 1,00, 2,50) locais, sem sentar |
+| Subida até 5.004,6 blocos | pé nunca abaixo do piso (mínimo 0,00); 0 dano de queda |
+| No estaleiro (na troca e 100 ticks depois) | em pé, mesma posição relativa, diferença 0,00 (< 0,1) |
+| Descida sem recusa | a nave virou entidade; tripulante no convés da entidade em 1 tick, diferença 0,000; piso e desvio 0,000 até o pouso |
+| Pouso e desmontagem | em pé no chão em (48.737,5, 73,0, 0,5), igual ao esperado (diferença 0,000), sólido embaixo, fora do convés, sem dano de queda |
+
+Leituras e ressalvas: em sobrevivência o jogador perde 1 de vida por `freeze` (frio do espaço, mecânica que já existia, não queda); os testes olham a causa do dano. A queda de 6 blocos causou 2 de dano (o vanilla daria 3): a
+primeira fração da queda acontece antes de o pedido de realocação do teste chegar ao cliente. Não verificado: tripulante em pé na decolagem de uma nave rápida com mais de um jogador, o quique do slime, vários jogadores na subida e na descida.
+
+## Resultado da fase 2e, frente 3 (26/10/2026): porta, baú e assento com a nave em movimento
+
+Autoteste `-PshOnly=shipdeckuse` (`ShipDeckUseDevtest`, `run-test/`): **30 verificações, 0 falhas**. Uma sala de 9x7x9 (casco, porta de carvalho, baú, fornalha, `ship_seat` e a ponte) sobe a 10 b/t, gira 1 grau por tick e fica inclinada 20 graus; o jogador está no convés, e o clique usa o mesmo caminho do jogador (`DeckAim.useNow`, o que o evento de uso chama), com o olhar apontado de verdade para o bloco.
+
+- **Mira** (`client/ship/DeckAim`, `ship/deck/PortraitRay`, `PortraitShapes`): o raio do olhar é refeito em coordenadas locais da nave (no convés, o olhar local do jogador; de fora, o olhar do mundo levado ao referencial da nave pela pose) contra as formas de SELEÇÃO do retrato (a porta aberta é uma placa fina; a colisão do convés continua separada), por DDA célula a célula. Quem estiver mais perto, mundo ou retrato, ganha (no convés só vale o retrato). O contorno preto aparece no bloco mirado (`RocketRenderer`, linhas do vanilla dentro da pose da nave). Medido: a mira acerta a porta a 1,503 blocos (esperado 1,5), o baú, a fornalha, o assento e a ponte.
+- **Clique** (`DeckUsePayload` cliente para servidor, `PortraitUse`): o servidor confere a nave, o bloco e o alcance (alcance de bloco + 3, pelo olho local aceito) e age. O clique do vanilla é cancelado só quando a mira acertou o retrato (e o jogador não está agachado).
+- **Porta, alçapão e portão** (`PortraitUse.toggle`): o servidor alterna `OPEN` no retrato (as duas metades da porta; a de ferro não abre à mão; o servidor não fecha a porta sobre um tripulante). O retrato é imutável, então a mudança gera outro (`RocketPortrait.withChanges`, id novo = chave do cache de malha) e vai aos clientes em `PortraitDeltaPayload` (id de base, id novo e `PortraitChange`s), nunca o retrato inteiro: **a porta custa 57 bytes; o retrato inteiro da nave de teste de 4.000 blocos custa 77.918 bytes**. O cliente aplica sobre o retrato que tem (guarda o delta se o retrato grande ainda chega em partes) e o desenho mostra a malha antiga até a nova assar (sem piscar a nave). Medido: porta fechada barra o jogador (x máximo 2,700 contra a porta em 3,0), aberta pelo clique deixa passar (x final 4,815, 0 recusas do servidor, 0 correções do cliente), retrato do cliente com o mesmo id do servidor.
+- **Baú, barril e todo block entity com inventário em grade de 9 colunas** (`PortraitContainers`, `SharedProxies`): abrir cria um contêiner proxy com o conteúdo do NBT do retrato e abre o menu vanilla (`ChestMenu`) sobre ele; cada mudança devolve o NBT ao retrato no servidor (delta aos clientes) e fechar solta o proxy. O inventário existe num lugar só (o retrato): dois jogadores no mesmo baú recebem a MESMA instância do proxy (`SharedProxies`, testado). Medido: o menu abriu com 12 diamantes e 20 pedregulhos do retrato; tirar os diamantes e pôr 7 tábuas deixou o NBT do servidor com 0 diamantes e 7 tábuas, os totais de baú + jogador iguais antes e depois (maçãs 3, diamantes 12, pedregulhos 20, tábuas 7: nada duplicado nem perdido), o NBT do cliente igual ao do servidor (5 deltas), proxies 1 aberto e 0 depois de fechar.
+- **Assento e ponte** (`RocketEntity.sitAt`, `seatOf`, `removePassenger`): clicar num `ship_seat` ou no cockpit do retrato senta o jogador como passageiro da nave; o assento de cada passageiro vai num dado sincronizado (`SEATS`, "uuid=posição") e o `positionRider` põe cada um no assento dele pela pose (o piloto é quem está na ponte). Cada assento tem no máximo um passageiro; mais de um jogador senta em assentos diferentes. Levantar com a nave em voo devolve o jogador ao convés em pé, no ponto livre mais perto do assento (`DeckStand`, testado); quem sentou na ponte levanta com a tecla de sair (controle de voo) em voo. Pousada, sai como sempre. Medido: sentou no assento com erro de posição de 0,278 bloco (servidor e cliente iguais, na altura de sentar do vanilla), não pilota e deixou o convés a pé; um segundo passageiro na ponte ao mesmo tempo ficou a 0,069 do assento dele; levantar (a tecla Shift de verdade) voltou ao convés a 1,00 bloco do assento, cabendo em pé; sentar na ponte fez do jogador o piloto no cliente e no servidor.
+- **Outras máquinas** (fornalha, bancada, alavanca, botão, bigorna, qualquer block entity que o proxy não sirva): o clique em movimento mostra na barra de ação "A nave precisa estar ancorada, pousada ou no espaço" (só no convés e em naves; num foguete visto de fora o clique continua sentando o piloto). Medido: 1 aviso, a fornalha não abriu.
+- **Conversão**: depois do pouso (`RocketLanding.land`), os blocos do mundo têm a porta aberta (as duas metades) e o baú com 0 diamantes, 7 tábuas e 20 pedregulhos; a fornalha ficou intacta. O retrato é a única fonte, então a âncora e o estaleiro já levam o NBT novo (a âncora foi verificada no `shipanchor2`, 24 verificações, 0 falhas).
+- Prints (`run-test/shipdeckuse/screenshots/`): `sdu_1_contorno_porta`, `sdu_3_contorno_bau`, `sdu_4_menu_bau_em_voo`, `sdu_5_aviso_fornalha`, `sdu_6_sentado`, `sdu_2_porta_aberta`.
+- Testes unitários: `PortraitRayTest` (7: bloco, face, o mais perto, alcance, forma parcial, origem dentro da caixa), `PortraitDeltaTest` (3: ida e volta do delta, cópia da grade), `SharedProxiesTest` (4: o proxy compartilhado e o ponto em pé).
+- Não verificado: dois clientes de verdade no mesmo baú (só o proxy compartilhado por teste unitário e um porco como segundo passageiro), a mira de quem olha a nave de fora (o código serve aos dois, o autoteste só cobre o convés), "o mundo mais perto ganha" em jogo (só o raio puro), baú duplo (cada metade abre o próprio inventário), o aviso de máquina em nave `ship` real, a tecla de sair da ponte em voo com o voo real (o roteiro da nave não roda o controle de voo; o autoteste levanta o piloto pelo servidor), servidor dedicado. Limites: o clique não toca em pistão, redstone nem sons de porta (nenhum som é tocado ainda); fechar a porta com alguém no vão é recusado em silêncio.
+
+## Resultado da fase 2g (27/10/2026): trocas sem costura
+
+Autoteste novo `-PshOnly=shipseam` (`ShipSeamDevtest`, na `regressionSuites`): grava a cada quadro a câmera FINAL (`mainCamera().position()` e `rotation()`) e a pose do casco desenhado; para cada troca calcula o maior salto entre quadros seguidos (`SeamJump`: deslocamento além do `V·dt` da nave e giro além do `W·dt`). Critério: < 0,1 bloco e < 1°. Quadros mais lentos que 0,4 tick (50 fps) são descartados e contados. Nave lenta: 0,15 b/t, girando 0,25°/tick. Linhas `[info]`: nave a 2,5 b/t, sem verificação (o casco do vanilla treme por si só até 1 tick de movimento).
+
+| Troca | Antes (câmera bloco / °; casco bloco) | Depois, rodada final sozinha (câmera bloco / °; casco bloco) |
+|---|---|---|
+| decolar (montar em pé) | 0 / 0; 0 | 0 / 0; 0 |
+| pousar (desmontar em pé) | 0 / 0; 0 | 0 / 0; 0 |
+| entrar pisando (0,15 b/t) | 0,81 / 11,5°; 0,04 | 0,047 / 0,04°; 0,023 |
+| sentar (assento) | 11,9 / 62,8°; 1,27 | 0,030 / 0,09°; 0,033 |
+| levantar (assento) | 1,38 / 17,0°; 0,03 | 0,012 / 0,02°; 0,008 |
+| sair (comando) | 0,33 / 0,5°; 1,27 | 0,0001 / 0°; 0,027 |
+| [info 2,5 b/t] entrar | 6,5 / 21,6°; 0,70 | 0,26 / 0,04°; 0,45 |
+| [info 2,5 b/t] sentar | 4,7 / 64,7°; 21,05 | 0,48 / 0,12°; 0,45 |
+| [info 2,5 b/t] levantar | 6,5 / 131°; 0,73 | 0,015 / 0,01°; 0,005 |
+| [info 2,5 b/t] sair | 7,5 / 1,5°; 21,4 | 0,006 / 0°; 0,45 |
+| ancorar (a pé) | 0,03 / 0,11°; 0 | 0,007 / 0,02°; 0 (já passava) |
+| desancorar (a pé) | 0; 0 | 0; 0 (já passava) |
+| desancorar montando pela ponte | 1,63 / 117°; 0 | 0,003 / 0,38°; 0 |
+| ancorar (piloto sentado) | 0,01 / 0°; 0 | 0,0003 / 0,01°; 0 |
+
+O que foi corrigido:
+- **Casco** (`RocketEntity.smoothFrame`, `PoseBlend`): ao ligar ou desligar a linha do tempo da pose, a diferença entre as duas fontes é guardada e desce a zero em 20 ticks. O servidor passa a mandar marca 0 (`clearPoseStamp`) quando não há mais tripulação. Antes, o casco ficava congelado na última amostra por 10 ticks e depois saltava (até 21 blocos a 2,5 b/t).
+- **Câmera** (`CameraSeam` e `CameraMixin`): detecta a troca de fonte pela assinatura (nave do convés, veículo) e mistura posição e rotação em 1,5 a 3 s, mais tempo quanto maior a diferença. Também mistura os trancos que a câmera dá sozinha nos 40 ticks seguintes (dados do assento e olhar do passageiro chegam depois).
+- **Embarque** (`DeckClient.tryStart`): `yRotO` e `xRotO` agora acompanham o olhar novo. Antes, o vanilla girava a câmera até 18° no primeiro tick.
+- **Montar agachado pela ponte** (`ShipAssembler.releaseMountSneak`): o vanilla desmonta no tick seguinte quem está agachado (`Player.rideTick`), e quem segurava o Shift um instante a mais caía da nave recém-montada no ar (era a variação de 0,03 a 0,47 e o clique que "falhava"). O servidor zera o agachar ao montar; o cliente só manda a entrada quando ela muda, então o Shift ainda apertado não conta e soltar e apertar de novo desce. `shipseam` e `shipanchor` agora seguram o Shift 10 ticks depois do clique.
+- **Medida** (`SeamJump`): o salto desconta também a velocidade de posição e de giro que o próprio ponto trazia do par de quadros anterior (o deslize da mistura não é costura, um teleporte continua sendo), ignora 0,5 tick depois de um quadro longo (recuperação do travamento) e o casco tem a tolerância de 0,1 bloco mais 1 tick de movimento da nave (a tremida de interpolação do vanilla; a câmera fica com o critério cheio).
+- **Regressão**: o `shipseam` roda sozinho depois dos outros trechos (`soloSuites` no `build.gradle`). Com 3 clientes e o servidor 40 a 55 ticks atrasado, a linha do tempo da nave corrige para trás quando chega uma amostra atrasada e a câmera recua 0,12 a 0,14 bloco (casco até 0,35), uns 20 ticks depois da troca: tremida de lag, não de troca. Os autotestes encerram a JVM se o jogo não fechar 60 s depois do fim (o vigia de desligamento do vanilla às vezes trava com `NoClassDefFound`).
+
+Limites:
+- **Troca de dimensão** (subida ao estaleiro e descida): tem tela de carregamento do vanilla (`LevelLoadingScreen`): 6 ticks na subida e 3 na descida, medidos no `shipdescent`. A posição relativa à nave se mantém (checks existentes, diferença 0,000). A câmera relativa quadro a quadro NÃO foi medida, e a `CameraSeam` não mistura entre mundos.
+- **Casco do vanilla**: a 2,5 b/t ele treme por si só até 1 tick de movimento (1 bloco), então esses números só informam.
+- **Servidor atrasado**: a linha do tempo da pose treme 0,1 a 0,35 bloco quando o servidor atrasa dezenas de ticks, com ou sem troca; não medido num servidor dedicado de verdade.
+- **Assento**: o olhar do cockpit difere do olhar em pé em até 131°, e a mistura leva 3 s.
