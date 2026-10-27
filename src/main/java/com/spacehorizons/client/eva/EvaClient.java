@@ -4,41 +4,53 @@ import org.jspecify.annotations.Nullable;
 
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.ship.eva.EvaJet;
+import com.spacehorizons.ship.eva.EvaLink;
 import com.spacehorizons.ship.eva.EvaSetup;
-import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
-import com.spacehorizons.ship.eva.EvaSetup;
+import com.spacehorizons.space.SpaceDimension;
+import com.spacehorizons.space.flight.FrameBridge;
 import com.spacehorizons.space.flight.V3;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.Level;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 
 /**
- * O movimento do jogador na EVA (fase 2c, lado do cliente): o vanilla freia o jogador no ar a cada tick; aqui a velocidade é guardada e
- * posta de volta antes do movimento, então ela só muda pelo jato ({@link EvaJet}). Teclas: WASD no plano da câmera, espaço sobe,
- * Shift desce. Com o jato ligado, cada tick com impulso manda um {@link EvaSetup.EvaJetPayload} ao servidor (que gasta o oxigênio).
+ * O movimento do jogador na EVA (fase 2c, lado do cliente; o cliente é a autoridade do movimento, como no vanilla).
  *
- * <p>Fora da EVA, ou ao trocar de dimensão, a velocidade guardada some e o vanilla volta a valer.
+ * <p>Fora da nave (espaço longe da nave, ou o estaleiro fora das caixas) a velocidade absoluta é guardada e posta de volta antes do
+ * movimento, então só muda pelo jato ({@link EvaJet}). Ligado à nave ({@link EvaLink}, espaço a menos de 512 blocos), o estado é a posição
+ * e a velocidade RELATIVAS à nave: a cada tick integra o jato e a deriva em {@code rel}, põe o jogador em {@code pose + atitude·rel} (a pose
+ * é o último pacote da nave, extrapolado ao tick atual) e manda {@code rel/relVel} ao servidor ({@link EvaSetup.EvaJetPayload}).
+ * Teclas: WASD no plano da câmera, espaço sobe, Shift desce.
  */
 @EventBusSubscriber(modid = SpaceHorizons.MODID, value = Dist.CLIENT)
 public final class EvaClient {
-    /** A velocidade inercial atual (blocos por tick); null fora da EVA. */
+    /** A velocidade absoluta atual (blocos por tick) fora da ligação; null fora da EVA. */
     private static @Nullable V3 velocity;
     /** A dimensão em que a velocidade foi guardada: mudou, a velocidade é de outro lugar. */
     private static @Nullable ResourceKey<Level> level;
+    /** A pose da nave do último pacote ligado; null quando solto. */
+    private static EvaLink.@Nullable Frame frame;
+    /** A posição e a velocidade relativas à nave (a conta do cliente); null quando solto. */
+    private static EvaLink.@Nullable Rel link;
+    /** Quantos ticks se passaram desde o pacote da pose (para extrapolar a pose até o tick atual). */
+    private static int age;
+    /** O último pacote de ligação do servidor, à espera do nível certo ({@link EvaSetup.EvaLinkPayload#space}). */
+    private static volatile EvaSetup.@Nullable EvaLinkPayload arrival;
 
     private EvaClient() {
     }
 
-    /** A velocidade inercial guardada (blocos por tick), ou null fora da EVA. Para o autoteste e o painel. */
+    /** A velocidade absoluta guardada (blocos por tick), ou null fora da EVA. Para o autoteste e o painel. */
     public static @Nullable V3 velocity() {
         return velocity;
     }
@@ -56,14 +68,10 @@ public final class EvaClient {
         return new V3(rx * side + fx * forward, up, rz * side + fz * forward);
     }
 
-    /** Velocidade que o servidor mandou na última troca, ainda não aplicada (a aplicação é no próximo tick de entrada). */
-    private static @Nullable V3 arrival;
-
-    /** Recebe a velocidade da troca (mesmo padrão de {@code RocketDesignClient}). */
+    /** Recebe o estado de ligação do servidor (a aplicação é no próximo tick de entrada, no nível certo). */
     @SubscribeEvent
     static void onRegisterHandlers(RegisterClientPayloadHandlersEvent event) {
-        event.register(EvaSetup.EvaVelocityPayload.TYPE, (payload, context) ->
-                arrival = new V3(payload.vx(), payload.vy(), payload.vz()));
+        event.register(EvaSetup.EvaLinkPayload.TYPE, (payload, context) -> arrival = payload);
     }
 
     @SubscribeEvent
@@ -77,24 +85,73 @@ public final class EvaClient {
             velocity = null;
             level = null;
             arrival = null;
+            frame = null;
+            link = null;
             return;
         }
-        if (arrival != null) {
-            // a troca trouxe a velocidade do servidor: ela é a fonte única (o jogador chega com a da nave, não com a parada)
-            velocity = arrival;
+        ResourceKey<Level> dim = player.level().dimension();
+        if (level != dim) {
+            level = dim;
+            velocity = null;
+            frame = null;
+            link = null;
+        }
+        EvaSetup.EvaLinkPayload in = arrival;
+        if (in != null && in.space() == SpaceDimension.is(player.level())) {
             arrival = null;
-            level = player.level().dimension();
-        } else if (velocity == null || level != player.level().dimension()) {
+            apply(in);
+        }
+        if (velocity == null) {
             Vec3 dm = player.getDeltaMovement();
             velocity = new V3(dm.x, dm.y, dm.z);
-            level = player.level().dimension();
         }
         V3 command = command(player.getYRot(), event.getInput().keyPresses);
         boolean jet = state.jet() && EvaJet.strength(command) > 0.0;
+        if (frame != null && link != null) {
+            linkedTick(player, frame, link, jet, command);
+            return;
+        }
         if (jet) {
             velocity = EvaJet.step(velocity, command);
-            ClientPacketDistributor.sendToServer(EvaSetup.EvaJetPayload.INSTANCE);
+            ClientPacketDistributor.sendToServer(new EvaSetup.EvaJetPayload(false, true, V3.ZERO, V3.ZERO));
         }
         player.setDeltaMovement(new Vec3(velocity.x(), velocity.y(), velocity.z()));
+    }
+
+    /**
+     * Um pacote do servidor: ligado, guarda a pose (e, se é a entrada, a posição relativa dele); solto, a velocidade vem junto quando volta ao
+     * estaleiro (a nave ali está parada, então é a absoluta).
+     */
+    private static void apply(EvaSetup.EvaLinkPayload in) {
+        if (in.linked()) {
+            frame = in.frame();
+            age = 0;
+            if (in.reset() || link == null) {
+                link = in.link();
+            }
+            return;
+        }
+        if (in.reset()) {
+            velocity = in.link().relVel();
+        }
+        frame = null;
+        link = null;
+    }
+
+    /**
+     * Um tick ligado: o jato e a deriva em {@code rel}, a posição do jogador na pose extrapolada mais a atitude vezes {@code rel}, e a velocidade
+     * absoluta (guardada para o caso de soltar). Manda o relativo ao servidor.
+     */
+    private static void linkedTick(LocalPlayer player, EvaLink.Frame pose, EvaLink.Rel rel, boolean jet, V3 command) {
+        EvaLink.Frame now = pose.advanced(age);
+        age++;
+        V3 relVel = jet ? EvaJet.step(rel.relVel(), command) : rel.relVel();
+        V3 newRel = rel.rel().plus(relVel);
+        link = new EvaLink.Rel(newRel, relVel);
+        FrameBridge.Local l = now.at(newRel, relVel);
+        Vec3 pos = player.position();
+        player.setDeltaMovement(new Vec3(l.x() - pos.x, l.y() - pos.y, l.z() - pos.z));
+        velocity = new V3(l.vx(), l.vy(), l.vz());
+        ClientPacketDistributor.sendToServer(new EvaSetup.EvaJetPayload(true, jet, newRel, relVel));
     }
 }

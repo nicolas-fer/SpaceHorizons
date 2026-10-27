@@ -7,6 +7,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.space.SpaceDimension;
 import com.spacehorizons.ship.ShipYard;
+import com.spacehorizons.space.flight.V3;
 import com.spacehorizons.survival.suit.SuitGear;
 
 import io.netty.buffer.ByteBuf;
@@ -59,11 +60,20 @@ public final class EvaSetup {
                 EvaState::new);
     }
 
-    /** Pedido do jato (cliente para servidor): o jogador deu um impulso neste tick. O servidor cobra o oxigênio. */
-    public record EvaJetPayload() implements CustomPacketPayload {
-        public static final EvaJetPayload INSTANCE = new EvaJetPayload();
+    /**
+     * Pedido do cliente para o servidor a cada tick da EVA: o jato (gasta o oxigênio) e, se o jogador está ligado à nave ({@code linked}), a
+     * posição e a velocidade relativas à nave ({@link EvaLink.Rel}). O servidor confere e guarda ({@link EvaTransfers#receive}).
+     */
+    public record EvaJetPayload(boolean linked, boolean jet, V3 rel, V3 relVel) implements CustomPacketPayload {
         public static final Type<EvaJetPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "eva_jet"));
-        public static final StreamCodec<ByteBuf, EvaJetPayload> CODEC = StreamCodec.unit(INSTANCE);
+        public static final StreamCodec<ByteBuf, EvaJetPayload> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeBoolean(p.linked());
+                    buf.writeBoolean(p.jet());
+                    EvaLink.writeV(buf, p.rel());
+                    EvaLink.writeV(buf, p.relVel());
+                },
+                buf -> new EvaJetPayload(buf.readBoolean(), buf.readBoolean(), EvaLink.readV(buf), EvaLink.readV(buf)));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -72,16 +82,25 @@ public final class EvaSetup {
     }
 
     /**
-     * A velocidade que o jogador leva ao chegar (servidor para o cliente, em cada troca de EVA): a mesma que o servidor calculou. Sem ela o
-     * cliente chegaria ao espaço parado, e a nave (a 78 b/t) ficaria para trás. Eixos e unidades de quem está no destino.
+     * Estado da ligação à nave, do servidor para o cliente. {@code linked}: a pose da nave deste tick (o cliente extrapola daí a posição
+     * dele); {@code reset}: a posição e a velocidade relativas são as do servidor (entrada, troca de lugar), e não as do cliente; {@code space}:
+     * o nível em que vale (o cliente só aplica no nível certo, porque a troca de dimensão chega depois do pacote). Quando não está ligado, a
+     * velocidade vai em {@code link.relVel} só no {@code reset} de volta ao estaleiro (ali a nave está parada, então é a velocidade absoluta).
      */
-    public record EvaVelocityPayload(double vx, double vy, double vz) implements CustomPacketPayload {
-        public static final Type<EvaVelocityPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "eva_velocity"));
-        public static final StreamCodec<ByteBuf, EvaVelocityPayload> CODEC = StreamCodec.composite(
-                ByteBufCodecs.DOUBLE, EvaVelocityPayload::vx,
-                ByteBufCodecs.DOUBLE, EvaVelocityPayload::vy,
-                ByteBufCodecs.DOUBLE, EvaVelocityPayload::vz,
-                EvaVelocityPayload::new);
+    public record EvaLinkPayload(boolean linked, boolean reset, boolean space, EvaLink.Frame frame, EvaLink.Rel link)
+            implements CustomPacketPayload {
+        public static final Type<EvaLinkPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "eva_link"));
+        public static final StreamCodec<ByteBuf, EvaLinkPayload> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeBoolean(p.linked());
+                    buf.writeBoolean(p.reset());
+                    buf.writeBoolean(p.space());
+                    EvaLink.writeFrame(buf, p.frame());
+                    EvaLink.writeV(buf, p.link().rel());
+                    EvaLink.writeV(buf, p.link().relVel());
+                },
+                buf -> new EvaLinkPayload(buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), EvaLink.readFrame(buf),
+                        new EvaLink.Rel(EvaLink.readV(buf), EvaLink.readV(buf))));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -126,9 +145,15 @@ public final class EvaSetup {
         }
     }
 
-    /** O jato foi acionado: gasta o oxigênio do traje (o criativo não gasta). Sem o estado de jato, o pedido é ignorado. */
-    static void onJet(ServerPlayer player) {
-        if (!player.getData(EVA).jet() || player.isCreative() || !inEva(player)) {
+    /**
+     * O pedido do cliente deste tick: guarda a posição relativa (se ligado) e, se o jato foi acionado, gasta o oxigênio do traje (o criativo
+     * não gasta). Sem o estado de jato, o gasto é ignorado.
+     */
+    static void onJet(ServerPlayer player, EvaJetPayload payload) {
+        if (payload.linked()) {
+            EvaTransfers.receive(player, new EvaLink.Rel(payload.rel(), payload.relVel()));
+        }
+        if (!payload.jet() || !player.getData(EVA).jet() || player.isCreative() || !inEva(player)) {
             return;
         }
         SuitGear.drawOxygen(player, EvaJet.OXYGEN_PER_TICK);
@@ -138,10 +163,10 @@ public final class EvaSetup {
     static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToServer(EvaJetPayload.TYPE, EvaJetPayload.CODEC, (payload, context) -> {
             if (context.player() instanceof ServerPlayer player) {
-                onJet(player);
+                context.enqueueWork(() -> onJet(player, payload));
             }
         });
-        event.registrar("1").playToClient(EvaVelocityPayload.TYPE, EvaVelocityPayload.CODEC);
+        event.registrar("1").playToClient(EvaLinkPayload.TYPE, EvaLinkPayload.CODEC);
     }
 
     /** Ao entrar no servidor e a cada tick do jogador: o estado de EVA dele. */
