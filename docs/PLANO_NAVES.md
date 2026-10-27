@@ -288,7 +288,7 @@ Esforço relativo: P pequeno, M médio, G grande, GG muito grande.
 | 1e | Pilotar: assento da ponte, `RocketKeys`/`RocketPilot`/`RocketPanel` adaptados, vários jogadores (um piloto, outros andam) | M | Dois clientes: um pilota e o outro anda no interior sem teletransporte; painel mostra apoastro/periastro |
 | 2a | Montagem no chão e subida: `ShipAssembler`, entidade com retrato, reuso do voo do foguete, entrada no espaço (entidade → estaleiro, `ShipYardEnter`) | GG | Autoteste: monta, decola, cruza 5.000 blocos, chega ao estaleiro com inventários e tanques idênticos |
 | 2b | Descida e pouso (`ShipYardLeave`, desmontagem no chão), trem de pouso, batida simplificada | G | Autoteste de missão: órbita → descida → pouso suave e desmontagem sem perder blocos |
-| 2c | EVA próxima ao casco (plataforma) e jogador livre no `space` com volta | G | Sair pela eclusa, flutuar 40 blocos e voltar; fora do raio, o jogador vira entidade livre na dimensão `space` |
+| 2c | EVA próxima ao casco (plataforma) e jogador livre no `space` com volta (feito: ver "Resultado da fase 2c") | G | Sair pela eclusa, flutuar 40 blocos e voltar; fora do raio, o jogador vira entidade livre na dimensão `space` |
 | 2d | Outras naves/foguetes como modelo no céu (LOD) (feito: ver "Resultado da fase 2d") | M | Print: foguete a 300 blocos aparece pela janela, na posição relativa certa |
 | 3 | Dobra, escudos, hangar para atracar o foguete, luz do sol por orientação, volume de ar selado | GG | Por funcionalidade, cada uma com seu cenário |
 
@@ -523,3 +523,32 @@ Também verificados: cada observador recebe só os OUTROS (o piloto do foguete s
 - O foguete só é desenhado para os outros enquanto `isVirtual`; o piloto automático do jogador (`fly`) não recebe os outros veículos. Os veículos aparecem por cima dos corpos sem teste de profundidade contra eles (a 20 km da Terra nunca fica atrás dela).
 - Não verificado: servidor dedicado e vários jogadores; naves de 128x256x128 (varredura do casco no thread do servidor, medida só para 32x20x56); tremor entre pacotes com o veículo em órbita real (o autoteste congela os veículos para medir a geometria; o ajuste quadrático só tem teste da conta, não medida de quadro a quadro); impostor além de 5 km e a inclusão do estado a 20 km só por leitura de código.
 - No autoteste a distância entre nave e foguete, pedida a 306 blocos, saiu 228: a nave anda 60 blocos por tick até o `freeze` pegar e o foguete fica retido na chegada. A conta usa as posições reais do servidor.
+
+## Resultado da fase 2c (27/10/2026): EVA perto do casco e jogador livre ligado à nave
+
+**Feito** (núcleo puro em `ship/eva/EvaLink`, correia em `EvaTransfers`, rede em `EvaSetup`, cliente em `client/eva/EvaClient`; testes em `EvaBridgeTest`):
+
+- Estaleiro: a EVA vale fora das caixas, com gravidade zero e o jato do traje (`EvaJet`: impulso com inércia, sem atrito, limite de 0,5 b/t, 1 unidade de oxigênio do tanque por tick com impulso). Saída a mais de 48 blocos do casco (`EvaZones.RADIUS`), volta a menos de 44 (histerese), com 20 ticks mínimos entre trocas.
+- **Jogador livre ligado à nave**: no espaço, a menos de 512 blocos do centro da caixa (`EvaZones.FREE_RADIUS`), a posição e a velocidade do jogador são relativas à nave, nos eixos do estaleiro (`rel`, `relVel`). A posição no espaço é `pose da nave + atitude·rel` (`EvaLink.Frame.at`), e a volta é a inversa exata (`Frame.relative`). A correia usa o mesmo par nos dois sentidos: estaleiro→espaço leva o `rel` do estaleiro sem passar por velocidade absoluta; espaço→estaleiro devolve o `rel` guardado.
+- **Quem manda**: o cliente integra o jato e a deriva em `rel` a cada tick e põe o jogador na pose da nave extrapolada ao tick atual. O servidor guarda o `rel` que o cliente manda (`EvaJetPayload`, a cada tick ligado), confere com `EvaLink.accept` (a velocidade relativa sobe no máximo pelo jato por tick, e o deslocamento do tick é a velocidade que ainda pode dar; acima do limite corta, não recusa) e põe o jogador em `pose + atitude·rel` no fim do tick. O pacote de movimento de quem está ligado é descartado (como no convés, `mixin/travel`).
+- **Pose no cliente**: o servidor manda a pose inteira (órbita, relógio, taxa, atitude, giro, proa) a cada tick ligado (`EvaLinkPayload`). O cliente extrapola `k` ticks (`k` = ticks desde o pacote, em geral 0 ou 1) pela propagação analítica (`Kepler`, sem empuxo) e gira a atitude pelo giro, como o controle de atitude faz.
+- Ordem no tick: a correia roda por último (`EvaSetup`, prioridade `LOWEST`). Sem isso, a posição do jogador saía da pose do tick anterior, e a nave (80 b/t) ficava dezenas de blocos à frente na leitura seguinte.
+- Comando do jato: as teclas são do mundo, e o jato é nos eixos do estaleiro. `EvaLink.Frame.worldToYard` faz a conversão (a parte linear da conversão é uma rotação, então a inversa é a transposta). Antes disso o WASD empurrava o relativo no eixo errado.
+
+**Números medidos** (`./gradlew runClientTestShipeva`, final: 22 verificações, 0 falhas):
+
+- Deriva solta no espaço, 60 ticks: erro de posição relativa 0,0000 bloco, variação da velocidade relativa 0,00000 b/t.
+- Correia, chegada no espaço (mesmo tick): distância ao centro da nave 67,498 contra 67,383 do estaleiro (erro 0,115 bloco); distância ao centro igual a `|rel|` (erro 0,000); velocidade relativa 0,1004 contra 0,1000 b/t.
+- Correia, volta ao estaleiro: distância ao centro 60,127 no espaço contra 59,874 no estaleiro (erro 0,253 bloco).
+- Cliente contra servidor (uma amostra, com o relativo em 69 blocos): `|rel|` do cliente 69,31 contra 69,23 do servidor (diferença de um tick de deriva, ~0,1 b/t).
+- Teste unitário: o relativo vai ao espaço e volta com erro menor que 0,01 bloco e 1e-6 b/t; a conversão é isométrica com o relógio parado (taxa 0) e em outro relógio; a extrapolação do cliente bate com a nave propagada (erro 0 sem empuxo, em 5 e em 200 ticks).
+
+**Maré (linearizada, não integrada)**: o jogador a `d` do centro sente `2·GM·d/r³` a mais que a nave. Medido na órbita de teste da Terra (30 mil blocos de altitude): 3,7e-4 b/t² a 512 blocos (deriva de ~7 blocos em 200 ticks sem jato) e 3,4e-5 b/t² a 48 (~0,7 bloco em 200 ticks). Decisão: a deriva fica linear no relativo, como jogabilidade pede.
+
+**Limitações e não verificado**:
+
+- Margem de 48 blocos sem tickets de chunk próprios: a EVA no estaleiro usa os tickets que já existiam; não medi carregamento de chunks na margem.
+- Raio de ligação de 512 blocos: a maré acima (7 blocos em 200 ticks a 512; 0,7 a 48). Fora do raio o jogador é o livre de sempre (velocidade absoluta), sem compensação.
+- Precisão do cliente com empuxo: não medida. Sem empuxo a extrapolação é exata; com empuxo, o erro esperado é da ordem de metade da aceleração do motor vezes `k²` (com `k` de 0 a 1), estimado e não medido.
+- Só um jogador: sem teste de servidor dedicado nem de dois clientes em EVA.
+- O autoteste `shipsee` falhou em C1 antes desta fase e, nesta rodada, parou com exceção no tick de entidade do cliente (`LongAVLTreeSet`, empacotamento de posição com y de ~157 mil no `space`). Não confirmei se a exceção já existia antes das mudanças da 2c.

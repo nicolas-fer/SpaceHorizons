@@ -242,6 +242,8 @@ Controles no cockpit: Shift/Ctrl acelerador, Z cheio, X corta, W/S arfagem, A/D 
 (estabilizar, prógrado, retrógrado, horizontal), P paraquedas, V câmera, G desmontar (pousado). O SAS horizontal aponta o nariz
 para a horizontal local no sentido do movimento (no espaço, perpendicular ao radial); na subida vertical ele segura a atitude.
 
+**EVA (fase 2c, com o traje completo: capacete, peitoral e oxigênio):** WASD andam no plano da câmera, Espaço sobe, Shift desce. O jato gasta o oxigênio dos tanques do traje (uma unidade por tick com impulso). Sem capacete e peitoral não há jato. No espaço, a menos de 512 blocos de uma nave que voa, o movimento é relativo à nave: sem impulso você acompanha a nave na órbita, e a volta ao estaleiro é automática ao se aproximar do casco.
+
 Autoteste do voo: `./gradlew runClientTest -PshOnly=flight` (salto suborbital, batida, órbita completa com reentrada e o voo D, a mesma descida sem o freio de horizontal no espaço).
 
 **Missão completa à Lua e de volta** (`-PshOnly=mission`, provada em jogo): órbita baixa, TLI, captura, pouso suave na Lua, decolagem, volta, reentrada

@@ -25,14 +25,14 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | ✅ | **Arte do Tier 2** escolhida pelo usuário e aplicada; `tier2` 37/0 na regressão de 22/10. | `art/tier2/` |
 | ✅ | **Gerador de planetas por parâmetros e Marte** (sol de Marte corrigido no autoteste depois do merge, `mars` 10/0) (planetas em `data/spacehorizons/planet/*.json`; Lua idêntica; Marte por `/spacehorizons goto mars`, fora da órbita até a etapa 3). Autoteste `mars` 10/10. | `docs/GERADOR_PLANETAS.md` |
 | ✅ | **Plantas holográficas de montagem**: item `rocket_blueprint` (menu; salto suborbital, orbital e lunar, esta trancada em sobrevivência até a história), holograma na `launch_pad` (falta = fantasma, errado = vermelho), salvar o próprio foguete como planta, progresso e destino no painel. Autoteste `blueprint` 34/0, `multiblock` 169/0. Arte do item provisória. | `docs/PLANO_TIERS.md` (seção 8) |
+| ✅ | **Naves, fase 2c: EVA e jogador livre ligado à nave** (27/10/2026): jato do traje com inércia, saída e volta pela correia, relativo à nave a menos de 512 blocos (cliente integra, servidor valida e põe a posição). Autoteste `shipeva` 22/0. Shipdeckreal 24/0, shipdeckuse 30/0, ship 30/0, shipascent 24/0; shipsee parou em C com exceção do cliente (ver pendências). | `docs/PLANO_NAVES.md` ("Resultado da fase 2c") |
 | ✅ | **Naves, fase 2b: descida e pouso** (estaleiro → entidade → pouso no motor → blocos no chão), autoteste `shipdescent` 40/0 na regressão. | `docs/PLANO_NAVES.md` |
 | ✅ | **Plano: andar na nave dentro do planeta** decidido: convés andável estilo Create em movimento (máquinas param), âncora em blocos reais parada no ar. | `docs/PLANO_NAVE_ATMOSFERA.md` |
 
 ## Próximos passos (em ordem)
 
-1. Naves 2c (EVA perto do casco).
-2. Desorbitação real no autoteste da descida (queima retrógrada saindo de órbita fechada) e corte proporcional na circularização.
-3. Tiers: planetas distantes do sistema solar (etapa 4).
+1. Desorbitação real no autoteste da descida (queima retrógrada saindo de órbita fechada) e corte proporcional na circularização.
+2. Tiers: planetas distantes do sistema solar (etapa 4).
 
 ## Mapa geral
 
@@ -75,7 +75,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | ✅ | 2a-i | Montar no chão (agachado + mão vazia na ponte) e decolar como entidade |
 | ✅ | 2a-ii | Subir até 5.000 e virar blocos no estaleiro; acelerador 0 na troca; circularizar com SAS horizontal |
 | ✅ | 2b | Descida (critério de entrada do foguete), pouso no motor e desmontagem no chão sem perder blocos, NBT nem combustível |
-| ⬜ | 2c | EVA perto do casco e jogador livre no espaço |
+| ✅ | 2c | EVA perto do casco e jogador livre ligado à nave (27/10/2026): `shipeva` 22/0 |
 | ✅ | 2d | Outras naves e foguetes vistos de dentro (22/10/2026) |
 | ✅ | S5 | Spike do convés andável aprovado (22/10/2026) |
 | ✅ | S6 | Spike da âncora aprovado (22/10/2026) |
@@ -91,6 +91,11 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | ⬜ | Spike de dimensão em tempo real; se passar, motor de dobra e sistemas estelares procedurais |
 
 ## Pendências e riscos conhecidos
+
+- **2c (27/10/2026)**: maré não integrada (3,7e-4 b/t² a 512 blocos: ~7 blocos em 200 ticks sem jato). Decisão: deriva linear, com o número documentado em `docs/PLANO_NAVES.md`.
+- **2c**: precisão do cliente com empuxo não medida (estimada: metade da aceleração do motor vezes k², com k de 0 a 1 tick).
+- **2c**: margem de 48 blocos sem tickets de chunk próprios (usa os da eclusa); sem teste de dois clientes em EVA nem de servidor dedicado.
+- **shipsee (27/10/2026)**: parou em C com `IllegalArgumentException` no `LongAVLTreeSet` durante o tick de entidade do cliente, com o jogador livre no espaço a y≈157 mil (empacotamento de posição fora do limite do vanilla). Não confirmado se é anterior à 2c; C1 já falhava antes.
 
 - **Nave**: só o piloto senta (passageiros extras em pé); estaleiro escuro por dentro (sem luz do céu, D8); `ship torocket` depois da subida
   não testado; a órbita da subida de teste fica excêntrica (falta corte proporcional na queima); SAS horizontal não testado por jogador.
