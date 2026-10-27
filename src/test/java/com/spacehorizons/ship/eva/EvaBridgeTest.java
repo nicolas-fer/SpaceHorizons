@@ -81,6 +81,21 @@ class EvaBridgeTest {
         }
     }
 
+    /** O comando do mundo vira o do estaleiro e volta (a conversão é rotação, então é a inversa exata), e o módulo se preserva. */
+    @Test
+    void comandoDoMundoVaiAosEixosDoEstaleiroEVolta() {
+        ShipFlight.State s = ShipFlight.testState(CLOCK, 1000.0);
+        EvaLink.Frame f = EvaLink.Frame.of(s, CLOCK, RATE, BOW);
+        V3 rel = new V3(12.0, -4.0, 30.0);
+        V3 world = new V3(0.3, -0.2, 0.9);
+        V3 yard = f.worldToYard(rel, world);
+        V3 back = f.yardToWorld(rel, yard);
+        assertEquals(world.x(), back.x(), 1e-9, "x");
+        assertEquals(world.y(), back.y(), 1e-9, "y");
+        assertEquals(world.z(), back.z(), 1e-9, "z");
+        assertEquals(world.length(), yard.length(), 1e-9, "módulo preservado");
+    }
+
     @Test
     void noEspacoOJogadorFicaAOffsetDaNaveEmTamanho() {
         ShipFlight.State s = ShipFlight.testState(CLOCK, 1000.0);

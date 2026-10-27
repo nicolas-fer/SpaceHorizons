@@ -10,6 +10,7 @@ import com.spacehorizons.ship.ShipRegistry;
 import com.spacehorizons.ship.ShipYard;
 import com.spacehorizons.ship.block.ShipAirlockBlock;
 import com.spacehorizons.ship.eva.EvaJet;
+import com.spacehorizons.ship.eva.EvaLink;
 import com.spacehorizons.ship.eva.EvaSetup;
 import com.spacehorizons.ship.eva.EvaZones;
 import com.spacehorizons.space.SpaceDimension;
@@ -56,6 +57,9 @@ final class EvaDevtest {
     private static Vec3 markPos;
     private static long markTime;
     private static double markSpeed;
+    /** Posição e velocidade relativas à nave no marco (a deriva no espaço é medida nelas). */
+    private static V3 markRel;
+    private static V3 markRelVel;
     private static int markReserve;
     private static int markTanks;
     /** Último ponto no estaleiro e no espaço, para comparar com a volta. */
@@ -198,6 +202,39 @@ final class EvaDevtest {
         return false;
     }
 
+    /**
+     * O mesmo controlador, ligado à nave: o alvo e a velocidade são RELATIVOS à nave (eixos do estaleiro), o erro é convertido para os eixos do
+     * espaço ({@link EvaLink.Frame#yardToWorld}) para escolher as teclas. Sem ligação, não faz nada e devolve false.
+     */
+    static boolean driveRel(Minecraft mc, V3 relTarget) {
+        LocalPlayer p = mc.player;
+        EvaLink.Rel r = EvaClient.relative();
+        EvaLink.Frame f = EvaClient.frame();
+        if (r == null || f == null) {
+            return false;
+        }
+        V3 d = relTarget.minus(r.rel());
+        double len = d.length();
+        V3 want = len > 0.0 ? d.times(EvaJet.approachSpeed(len, CRUISE) / len) : V3.ZERO;
+        V3 e = f.yardToWorld(r.rel(), want.minus(r.relVel()));
+        if (e.length() < DEAD) {
+            release(mc);
+            return false;
+        }
+        double horizontal = Math.sqrt(e.x() * e.x() + e.z() * e.z());
+        if (horizontal > DEAD) {
+            p.setYRot((float) Math.toDegrees(Math.atan2(-e.x(), e.z())));
+            p.setXRot(0.0F);
+        }
+        mc.options.keyUp.setDown(horizontal > DEAD);
+        mc.options.keyDown.setDown(false);
+        mc.options.keyLeft.setDown(false);
+        mc.options.keyRight.setDown(false);
+        mc.options.keyJump.setDown(e.y() > DEAD);
+        mc.options.keyShift.setDown(e.y() < -DEAD);
+        return false;
+    }
+
     static void release(Minecraft mc) {
         mc.options.keyUp.setDown(false);
         mc.options.keyDown.setDown(false);
@@ -216,6 +253,27 @@ final class EvaDevtest {
         markTime = mc.level.getGameTime();
         V3 v = EvaClient.velocity();
         markSpeed = v == null ? 0.0 : v.length();
+        EvaLink.Rel r = EvaClient.relative();
+        markRel = r == null ? V3.ZERO : r.rel();
+        markRelVel = r == null ? V3.ZERO : r.relVel();
+    }
+
+    /**
+     * Deriva relativa à nave (no espaço, ligado): depois de {@code elapsed} ticks sem jato, o relativo andou {@code relVel·elapsed} e a
+     * velocidade relativa não mudou. É a conferência da semântica nova (o absoluto é o da nave mais o relativo).
+     */
+    static void checkRelDrift(Minecraft mc, String label) {
+        EvaLink.Rel r = EvaClient.relative();
+        long elapsed = mc.level.getGameTime() - markTime;
+        if (r == null) {
+            ShipDevtest.check(label, false, "sem ligação à nave");
+            return;
+        }
+        double moved = r.rel().minus(markRel).minus(markRelVel.times(elapsed)).length();
+        double velChange = r.relVel().minus(markRelVel).length();
+        ShipDevtest.check(label, moved <= 0.05 && velChange <= 0.001,
+                String.format(java.util.Locale.ROOT, "%d ticks: erro de posição relativa %.4f bloco, variação da velocidade relativa %.5f b/t", elapsed,
+                        moved, velChange));
     }
 
     /** Deriva: depois de {@code ticks}, o jogador andou o que a velocidade guardada manda (sem atrito do ar). */
@@ -236,8 +294,12 @@ final class EvaDevtest {
         Vec3 p = s.pos();
         double dist = Math.sqrt(Math.pow(p.x - ship[0], 2) + Math.pow(p.y - ship[1], 2) + Math.pow(p.z - ship[2], 2));
         lastSpaceCenterDistance = dist;
-        ShipDevtest.check(label, s.space() && !Double.isNaN(lastYardCenterDistance),
-                String.format(java.util.Locale.ROOT, "no espaço a %.2f blocos do centro da nave (estaleiro: %.2f)", dist, lastYardCenterDistance));
+        EvaLink.Rel r = EvaClient.relative();
+        double relDist = r == null ? Double.NaN : r.rel().length();
+        double errRel = Math.abs(dist - relDist);
+        ShipDevtest.check(label, s.space() && r != null && errRel <= 0.5 && !Double.isNaN(lastYardCenterDistance),
+                String.format(java.util.Locale.ROOT, "no espaço a %.2f blocos do centro da nave, |rel| %.2f (erro %.3f), estaleiro: %.2f", dist, relDist,
+                        errRel, lastYardCenterDistance));
     }
 
     /**
@@ -249,8 +311,9 @@ final class EvaDevtest {
         double[] ship = shipSpace(mc);
         Vec3 p = s.pos();
         double dist = Math.sqrt(Math.pow(p.x - ship[0], 2) + Math.pow(p.y - ship[1], 2) + Math.pow(p.z - ship[2], 2));
-        V3 v = EvaClient.velocity();
-        double relSpeed = v == null ? Double.NaN : Math.sqrt(Math.pow(v.x() - ship[3], 2) + Math.pow(v.y() - ship[4], 2) + Math.pow(v.z() - ship[5], 2));
+        // a velocidade relativa é a do cliente (eixos do estaleiro, a mesma da leitura no estaleiro)
+        EvaLink.Rel r = EvaClient.relative();
+        double relSpeed = r == null ? Double.NaN : r.relVel().length();
         double errDist = Math.abs(dist - lastYardCenterDistance);
         double errSpeed = Math.abs(relSpeed - lastYardRelativeSpeed);
         ShipDevtest.check(label, s.space() && errDist <= tolerance && errSpeed <= 0.05,

@@ -6670,11 +6670,19 @@ public final class AutoTest {
         step(5, mc -> ShipDevtest.check(c + "F no espaço o jogador vê a nave (o casco dela está no cliente)",
                 com.spacehorizons.client.space.VesselClient.count() == 1, com.spacehorizons.client.space.VesselClient.count() + " veículos"));
         step(5, mc -> grab(mc, "eva_d_no_espaco"));
+        step(3, EvaDevtest::release);
+        step(5, EvaDevtest::mark);
+        step(60, mc -> EvaDevtest.checkRelDrift(mc, c + "F solto no espaço, o relativo à nave deriva linear (rel0 + relVel·n, sem jato)"));
 
         // G. VOLTA AO ESTALEIRO: a nave vem para o jogador; ao se aproximar a menos de 48 blocos ele volta, no ponto equivalente
         tickerStep(0, waitUntil(c + "G voltou ao estaleiro ao se aproximar da nave", 2000, mc -> {
             if (com.spacehorizons.ship.ShipYard.is(mc.level)) {
                 return true;
+            }
+            if (com.spacehorizons.client.eva.EvaClient.relative() != null) {
+                // ligado: o alvo é o centro da nave (relativo zero), no controle relativo
+                EvaDevtest.driveRel(mc, com.spacehorizons.space.flight.V3.ZERO);
+                return false;
             }
             double[] ship = EvaDevtest.shipSpace(mc);
             EvaDevtest.drive(mc, new Vec3(ship[0], ship[1], ship[2]));

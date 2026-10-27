@@ -97,6 +97,28 @@ public final class EvaLink {
             return FrameBridge.toSpaceDimension(this.body, this.clock, this.rate, rInertial, vInertial);
         }
 
+        /**
+         * Um vetor de velocidade dos eixos do estaleiro para os do espaço, no ponto {@code rel}. A conta de {@link #at} é linear na velocidade
+         * relativa, e a parte linear é uma rotação: cada eixo do estaleiro vai para uma coluna fixa ({@link #column}).
+         */
+        public V3 yardToWorld(V3 rel, V3 e) {
+            return column(rel, V3.of(new double[] {1, 0, 0})).times(e.x())
+                    .plus(column(rel, V3.of(new double[] {0, 1, 0})).times(e.y()))
+                    .plus(column(rel, V3.of(new double[] {0, 0, 1})).times(e.z()));
+        }
+
+        /** O inverso de {@link #yardToWorld} (a transposta, pois a parte linear é ortogonal): um vetor do espaço para os eixos do estaleiro. */
+        public V3 worldToYard(V3 rel, V3 w) {
+            return new V3(column(rel, V3.of(new double[] {1, 0, 0})).dot(w), column(rel, V3.of(new double[] {0, 1, 0})).dot(w),
+                    column(rel, V3.of(new double[] {0, 0, 1})).dot(w));
+        }
+
+        /** A velocidade no espaço de um eixo do estaleiro (unitário), menos a de velocidade zero: a coluna da rotação. */
+        private V3 column(V3 rel, V3 axis) {
+            V3 base = at(rel, V3.ZERO).velocity();
+            return at(rel, axis).velocity().minus(base);
+        }
+
         /** O inverso de {@link #at}: o jogador na dimensão de espaço, em posição e velocidade relativas à nave. */
         public Rel relative(FrameBridge.Local l) {
             FlightState s = FrameBridge.fromSpaceDimension(this.body, this.clock, this.rate, l, 0.0);

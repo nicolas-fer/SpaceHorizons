@@ -55,6 +55,16 @@ public final class EvaClient {
         return velocity;
     }
 
+    /** A posição e a velocidade relativas à nave (eixos do estaleiro), ou null fora da ligação. Para o autoteste e o painel. */
+    public static EvaLink.@Nullable Rel relative() {
+        return link;
+    }
+
+    /** A pose da nave do último pacote ligado, ou null fora da ligação. Para o autoteste. */
+    public static EvaLink.@Nullable Frame frame() {
+        return frame;
+    }
+
     /** Eixos do jogador no mundo para as teclas: frente e lado no plano da câmera, cima por espaço e Shift. */
     static V3 command(float yRot, Input in) {
         double rad = Math.toRadians(yRot);
@@ -145,7 +155,8 @@ public final class EvaClient {
     private static void linkedTick(LocalPlayer player, EvaLink.Frame pose, EvaLink.Rel rel, boolean jet, V3 command) {
         EvaLink.Frame now = pose.advanced(age);
         age++;
-        V3 relVel = jet ? EvaJet.step(rel.relVel(), command) : rel.relVel();
+        // o comando é do mundo (teclas pela câmera); o jato e a velocidade relativa são nos eixos do estaleiro
+        V3 relVel = jet ? EvaJet.step(rel.relVel(), pose.worldToYard(rel.rel(), command)) : rel.relVel();
         V3 newRel = rel.rel().plus(relVel);
         link = new EvaLink.Rel(newRel, relVel);
         FrameBridge.Local l = now.at(newRel, relVel);
