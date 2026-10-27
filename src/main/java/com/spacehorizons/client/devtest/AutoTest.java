@@ -6616,7 +6616,8 @@ public final class AutoTest {
         });
         step(5, mc -> grab(mc, "eva_b_40_blocos"));
 
-        // D. VOLTA PELA ECLUSA: de volta para dentro, fecha a porta e confere a gravidade de dentro
+        // D. VOLTA PELA ECLUSA: de volta para dentro, fecha a porta e confere a gravidade de dentro (o tanque é recarregado: o controle de C gasta muito)
+        step(5, EvaDevtest::dressUp);
         step(5, mc -> evaAtDoor = false);
         tickerStep(0, waitUntil(c + "D voltou para dentro da nave pela eclusa", 1500,
                 mc -> evaCross(mc, EvaDevtest.outsideSpot(EvaDevtest.box(mc), 1.0), EvaDevtest.insideSpot(EvaDevtest.box(mc)))));
@@ -6629,7 +6630,8 @@ public final class AutoTest {
         step(100, mc -> EvaDevtest.checkOxygen(mc, c + "D dentro da nave a reserva para de cair", false));
         step(5, mc -> grab(mc, "eva_c_volta_a_nave"));
 
-        // E. SEM TRAJE: fora, sem capacete nem peitoral, o vácuo machuca e não há jato
+        // E. SEM TRAJE: fora, sem capacete nem peitoral, o vácuo machuca e não há jato (o tanque é recarregado antes da saída)
+        step(5, EvaDevtest::dressUp);
         step(5, mc -> EvaDevtest.setAirlock(mc, true));
         step(5, mc -> evaAtDoor = false);
         tickerStep(0, waitUntil(c + "E saiu pela eclusa de novo", 1000,
@@ -6662,11 +6664,10 @@ public final class AutoTest {
             EvaDevtest.drive(mc, EvaDevtest.outsideSpot(EvaDevtest.box(mc), 60.0));
             return false;
         }));
-        step(20, mc -> {
-            EvaDevtest.checkInSpace(mc, c + "F no espaço, na posição da nave (a distância ao centro bate com a do estaleiro)");
-            EvaDevtest.checkGravity(mc, c + "F no espaço a gravidade é zero", 0.0);
-        });
-        step(5, mc -> EvaDevtest.checkBridge(mc, c + "F a correia: erro de posição (até 1,5 bloco) e de velocidade relativa à nave (até 0,05 b/t)", 1.5));
+        // as conferências da correia são no tick da chegada: o jogador anda ~0,1 b/t no relativo, e 20 ticks dariam ~2 blocos de deriva
+        step(1, mc -> EvaDevtest.checkInSpace(mc, c + "F no espaço, na posição da nave (a distância ao centro bate com a do estaleiro)"));
+        step(1, mc -> EvaDevtest.checkBridge(mc, c + "F a correia: erro de posição (até 1,5 bloco) e de velocidade relativa à nave (até 0,05 b/t)", 1.5));
+        step(20, mc -> EvaDevtest.checkGravity(mc, c + "F no espaço a gravidade é zero", 0.0));
         step(5, mc -> ShipDevtest.check(c + "F no espaço o jogador vê a nave (o casco dela está no cliente)",
                 com.spacehorizons.client.space.VesselClient.count() == 1, com.spacehorizons.client.space.VesselClient.count() + " veículos"));
         step(5, mc -> grab(mc, "eva_d_no_espaco"));
@@ -6680,7 +6681,8 @@ public final class AutoTest {
                 return true;
             }
             if (com.spacehorizons.client.eva.EvaClient.relative() != null) {
-                // ligado: o alvo é o centro da nave (relativo zero), no controle relativo
+                // ligado: o alvo é o centro da nave (relativo zero), no controle relativo; a distância da volta é a do último tick no espaço
+                EvaDevtest.recordSpace(mc);
                 EvaDevtest.driveRel(mc, com.spacehorizons.space.flight.V3.ZERO);
                 return false;
             }
@@ -6688,11 +6690,12 @@ public final class AutoTest {
             EvaDevtest.drive(mc, new Vec3(ship[0], ship[1], ship[2]));
             return false;
         }));
-        step(20, mc -> EvaDevtest.checkReturn(mc, c + "G de volta no estaleiro, a distância ao centro da nave bate com a do espaço (1,5 bloco)", 1.5));
+        step(1, mc -> EvaDevtest.checkReturn(mc, c + "G de volta no estaleiro, a distância ao centro da nave bate com a do espaço (1,5 bloco)", 1.5));
         step(5, EvaDevtest::release);
         step(5, mc -> grab(mc, "eva_e_volta_ao_estaleiro"));
 
         // H. ENTRA DE NOVO PELA ECLUSA
+        step(5, EvaDevtest::dressUp);
         step(5, mc -> evaAtDoor = false);
         tickerStep(0, waitUntil(c + "H entrou de novo na nave pela eclusa", 1500,
                 mc -> evaCross(mc, EvaDevtest.outsideSpot(EvaDevtest.box(mc), 1.0), EvaDevtest.insideSpot(EvaDevtest.box(mc)))));

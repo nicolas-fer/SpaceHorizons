@@ -96,6 +96,21 @@ class EvaBridgeTest {
         assertEquals(world.length(), yard.length(), 1e-9, "módulo preservado");
     }
 
+    /** A conversão do ponto da nave para o espaço é isométrica também com o relógio parado (taxa 0) e em outro relógio (a EVA mede distâncias). */
+    @Test
+    void conversaoDoEstaleiroEIsometricaComRelogioParadoEmOutroInstante() {
+        for (double[] cr : new double[][] {{6000.0, 0.0}, {6000.0, 1.0}, {1000.0, 0.0}}) {
+            ShipFlight.State s = ShipFlight.testState(cr[0], 1000.0);
+            EvaLink.Frame f = EvaLink.Frame.of(s, cr[0], cr[1], BOW);
+            V3 rel = new V3(65.67, -12.12, 18.57);
+            FrameBridge.Local p = f.at(rel, V3.ZERO);
+            FrameBridge.Local c = FrameBridge.toSpaceDimension(s.orbit().body(), cr[0], cr[1], s.orbit().r(), s.orbit().v());
+            double d = dist(p, c);
+            System.out.printf("EVA isometria clock=%.0f rate=%.0f: |rel|=%.4f, distância no espaço=%.4f%n", cr[0], cr[1], rel.length(), d);
+            assertEquals(rel.length(), d, 0.01, "isometria com clock=" + cr[0] + " rate=" + cr[1]);
+        }
+    }
+
     @Test
     void noEspacoOJogadorFicaAOffsetDaNaveEmTamanho() {
         ShipFlight.State s = ShipFlight.testState(CLOCK, 1000.0);

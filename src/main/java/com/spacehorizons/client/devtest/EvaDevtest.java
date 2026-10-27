@@ -142,6 +142,31 @@ final class EvaDevtest {
         });
     }
 
+    /**
+     * A posição do jogador e o centro da nave 1 no MESMO tick do servidor: {x, y, z} do jogador, depois {x, y, z} e a velocidade do centro. A nave
+     * anda ~80 b/t, então duas leituras separadas (uma para o jogador, outra para a nave) dão erros de dezenas de blocos.
+     */
+    static double[] spaceReading(Minecraft mc) {
+        return ShipDevtest.onServer(mc, server -> {
+            ServerPlayer p = server.getPlayerList().getPlayer(mc.player.getUUID());
+            ShipFlightTicker.Live live = ShipFlightTicker.live(1);
+            ShipFlight.State s = live.state();
+            FrameBridge.Local l = FrameBridge.toSpaceDimension(s.orbit().body(), live.clockAfterStep(), live.rate(), s.orbit().r(), s.orbit().v());
+            return new double[] {p.getX(), p.getY(), p.getZ(), l.x(), l.y(), l.z(), l.vx(), l.vy(), l.vz()};
+        });
+    }
+
+    /** Distância do jogador ao centro da nave 1 no espaço, na mesma leitura (ver {@link #spaceReading}). */
+    static double spaceCenterDistance(Minecraft mc) {
+        double[] r = spaceReading(mc);
+        return Math.sqrt(Math.pow(r[0] - r[3], 2) + Math.pow(r[1] - r[4], 2) + Math.pow(r[2] - r[5], 2));
+    }
+
+    /** Guarda a distância ao centro da nave no último tick no espaço (a referência da volta). */
+    static void recordSpace(Minecraft mc) {
+        lastSpaceCenterDistance = spaceCenterDistance(mc);
+    }
+
     /** O estado de voo da nave 1 no espaço: {x, y, z, vx, vy, vz} do centro de massa, na dimensão de espaço. */
     static double[] shipSpace(Minecraft mc) {
         return ShipDevtest.onServer(mc, server -> {
@@ -290,14 +315,13 @@ final class EvaDevtest {
     /** Chegou ao espaço: guarda a distância do centro da nave e a velocidade relativa da última leitura no estaleiro (para a conferência). */
     static void checkInSpace(Minecraft mc, String label) {
         Snap s = snap(mc);
-        double[] ship = shipSpace(mc);
-        Vec3 p = s.pos();
-        double dist = Math.sqrt(Math.pow(p.x - ship[0], 2) + Math.pow(p.y - ship[1], 2) + Math.pow(p.z - ship[2], 2));
+        double[] r = spaceReading(mc);
+        double dist = Math.sqrt(Math.pow(r[0] - r[3], 2) + Math.pow(r[1] - r[4], 2) + Math.pow(r[2] - r[5], 2));
         lastSpaceCenterDistance = dist;
-        EvaLink.Rel r = EvaClient.relative();
-        double relDist = r == null ? Double.NaN : r.rel().length();
+        EvaLink.Rel rel = EvaClient.relative();
+        double relDist = rel == null ? Double.NaN : rel.rel().length();
         double errRel = Math.abs(dist - relDist);
-        ShipDevtest.check(label, s.space() && r != null && errRel <= 0.5 && !Double.isNaN(lastYardCenterDistance),
+        ShipDevtest.check(label, s.space() && rel != null && errRel <= 0.5 && !Double.isNaN(lastYardCenterDistance),
                 String.format(java.util.Locale.ROOT, "no espaço a %.2f blocos do centro da nave, |rel| %.2f (erro %.3f), estaleiro: %.2f", dist, relDist,
                         errRel, lastYardCenterDistance));
     }
@@ -308,12 +332,11 @@ final class EvaDevtest {
      */
     static void checkBridge(Minecraft mc, String label, double tolerance) {
         Snap s = snap(mc);
-        double[] ship = shipSpace(mc);
-        Vec3 p = s.pos();
-        double dist = Math.sqrt(Math.pow(p.x - ship[0], 2) + Math.pow(p.y - ship[1], 2) + Math.pow(p.z - ship[2], 2));
+        double[] r = spaceReading(mc);
+        double dist = Math.sqrt(Math.pow(r[0] - r[3], 2) + Math.pow(r[1] - r[4], 2) + Math.pow(r[2] - r[5], 2));
         // a velocidade relativa é a do cliente (eixos do estaleiro, a mesma da leitura no estaleiro)
-        EvaLink.Rel r = EvaClient.relative();
-        double relSpeed = r == null ? Double.NaN : r.relVel().length();
+        EvaLink.Rel rel = EvaClient.relative();
+        double relSpeed = rel == null ? Double.NaN : rel.relVel().length();
         double errDist = Math.abs(dist - lastYardCenterDistance);
         double errSpeed = Math.abs(relSpeed - lastYardRelativeSpeed);
         ShipDevtest.check(label, s.space() && errDist <= tolerance && errSpeed <= 0.05,
