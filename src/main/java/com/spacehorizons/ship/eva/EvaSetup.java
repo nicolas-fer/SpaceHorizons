@@ -71,6 +71,24 @@ public final class EvaSetup {
         }
     }
 
+    /**
+     * A velocidade que o jogador leva ao chegar (servidor para o cliente, em cada troca de EVA): a mesma que o servidor calculou. Sem ela o
+     * cliente chegaria ao espaço parado, e a nave (a 78 b/t) ficaria para trás. Eixos e unidades de quem está no destino.
+     */
+    public record EvaVelocityPayload(double vx, double vy, double vz) implements CustomPacketPayload {
+        public static final Type<EvaVelocityPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "eva_velocity"));
+        public static final StreamCodec<ByteBuf, EvaVelocityPayload> CODEC = StreamCodec.composite(
+                ByteBufCodecs.DOUBLE, EvaVelocityPayload::vx,
+                ByteBufCodecs.DOUBLE, EvaVelocityPayload::vy,
+                ByteBufCodecs.DOUBLE, EvaVelocityPayload::vz,
+                EvaVelocityPayload::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     private EvaSetup() {
     }
 
@@ -123,6 +141,7 @@ public final class EvaSetup {
                 onJet(player);
             }
         });
+        event.registrar("1").playToClient(EvaVelocityPayload.TYPE, EvaVelocityPayload.CODEC);
     }
 
     /** Ao entrar no servidor e a cada tick do jogador: o estado de EVA dele. */

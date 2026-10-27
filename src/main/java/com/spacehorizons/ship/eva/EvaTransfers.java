@@ -1,6 +1,8 @@
 package com.spacehorizons.ship.eva;
 
-import java.util.Locale;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 import org.joml.Quaterniond;
 import org.jspecify.annotations.Nullable;
@@ -30,16 +32,22 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * A correia da EVA (fase 2c, {@code docs/PLANO_NAVES.md} 3.5): o jogador no estaleiro a mais de {@link EvaZones#RADIUS} blocos do casco vai
  * para o {@code space} como entidade livre, na posição e na velocidade que a nave dele tem no espaço ({@link EvaFrame} para a nave,
- * {@link FrameBridge} para a dimensão); e volta ao estaleiro ao se aproximar a menos de {@link EvaZones#RADIUS} de uma nave que voa. As duas
- * contas são inversas: ir e voltar sem mexer no jogador devolve o mesmo ponto e a mesma velocidade relativa à nave.
+ * {@link FrameBridge} para a dimensão); e volta ao estaleiro ao se aproximar a menos de {@link EvaZones#RETURN_RADIUS} de uma nave que voa.
  *
- * <p>A nave precisa estar voando ({@link ShipFlightTicker#live}) para a correia saber onde ela está no espaço. Sem voo, o jogador não sai.
+ * <p>Fonte única da velocidade: a que o jogador tem é a do movimento real, medida pela posição de um tick para o outro ({@link #tick}), e
+ * não o {@code getDeltaMovement} do servidor (que o cliente não atualiza). Na troca, a velocidade nova vai ao cliente num pacote
+ * ({@link EvaSetup.EvaVelocityPayload}): é ela que o jato soma. Entre duas trocas há um intervalo mínimo ({@link EvaZones#MIN_TRANSFER_TICKS}).
  */
 public final class EvaTransfers {
+    /** Posição e tempo da última leitura de cada jogador em EVA: a velocidade é a diferença entre duas leituras. */
+    private static final Map<UUID, Vec3> LAST_POS = new HashMap<>();
+    /** Tick do servidor da última troca de cada jogador (para o intervalo mínimo). */
+    private static final Map<UUID, Integer> LAST_TRANSFER = new HashMap<>();
+
     private EvaTransfers() {
     }
 
-    /** A cada tick do servidor: confere cada jogador no estaleiro (saída) e no espaço aberto (volta). */
+    /** A cada tick do servidor: lê a velocidade de cada jogador e confere a saída (estaleiro) e a volta (espaço). */
     static void tick(MinecraftServer server) {
         ServerLevel space = TravelTransfers.findSpace(server);
         ServerLevel yard = ShipYard.level(server);
@@ -50,11 +58,17 @@ public final class EvaTransfers {
             if (!TravelTransfers.isReady(player)) {
                 continue;
             }
+            Vec3 pos = player.position();
+            Vec3 last = LAST_POS.put(player.getUUID(), pos);
+            Vec3 velocity = last == null ? player.getDeltaMovement() : pos.subtract(last);
+            if (!inEva(player) || cooling(server, player)) {
+                continue;
+            }
             try {
                 if (ShipYard.is(player.level())) {
-                    toSpace(server, player, space);
+                    toSpace(server, player, space, velocity);
                 } else if (SpaceDimension.is(player.level())) {
-                    toYard(server, player, yard);
+                    toYard(server, player, yard, velocity);
                 }
             } catch (RuntimeException e) {
                 SpaceHorizons.LOGGER.error("[eva] a correia do jogador {} falhou neste tick", player.getGameProfile().name(), e);
@@ -62,14 +76,25 @@ public final class EvaTransfers {
         }
     }
 
+    /** Só a EVA troca de lugar: no estaleiro fora das caixas, ou no espaço aberto. */
+    private static boolean inEva(ServerPlayer player) {
+        return ShipYard.is(player.level()) || SpaceDimension.is(player.level());
+    }
+
+    /** O jogador trocou de lugar há menos de {@link EvaZones#MIN_TRANSFER_TICKS} ticks. */
+    private static boolean cooling(MinecraftServer server, ServerPlayer player) {
+        Integer last = LAST_TRANSFER.get(player.getUUID());
+        return last != null && server.getTickCount() - last < EvaZones.MIN_TRANSFER_TICKS;
+    }
+
     /** No estaleiro, a mais de {@link EvaZones#RADIUS} de toda caixa: vai para o espaço, na posição e velocidade da nave dele. */
-    static void toSpace(MinecraftServer server, ServerPlayer player, ServerLevel space) {
+    static void toSpace(MinecraftServer server, ServerPlayer player, ServerLevel space, Vec3 dv) {
         ShipRecord ship = ShipRegistry.get(server).atPosition(player.getX(), player.getZ());
         if (ship == null) {
             return;
         }
         double gap = EvaZones.distanceToBox(ship.box(), player.getX(), player.getY(), player.getZ());
-        if (gap <= EvaZones.RADIUS) {
+        if (!EvaZones.shouldLeave(gap)) {
             return;
         }
         ShipFlightTicker.Live live = flying(ship);
@@ -83,21 +108,17 @@ public final class EvaTransfers {
         Quaterniond q = ShipFlight.yardAttitude(s.attitude(), live.arrangement().bow());
         V3 offset = EvaFrame.toInertial(q, local);
         V3 r = s.orbit().r().plus(offset);
-        Vec3 dv = player.getDeltaMovement();
         V3 v = EvaFrame.toInertialVelocity(s.orbit().v(), s.spin(), offset, q, new V3(dv.x, dv.y, dv.z));
         double clock = live.clockAfterStep();
         FrameBridge.Local l = FrameBridge.toSpaceDimension(s.orbit().body(), clock, live.rate(), r, v);
-        SpaceHorizons.LOGGER.info("[eva] DEBUG saida: yard={} vel={} espaco=({}, {}, {}) velEsp=({}, {}, {})", player.position(), dv,
-                l.x(), l.y(), l.z(), l.vx(), l.vy(), l.vz());
-        teleport(player, space, l.x(), l.y(), l.z(), l.vx(), l.vy(), l.vz());
+        teleport(server, player, space, l.x(), l.y(), l.z(), l.vx(), l.vy(), l.vz());
         SpaceHorizons.LOGGER.info("[eva] {} saiu para o espaço a {} blocos da nave {}", player.getGameProfile().name(),
-                String.format(Locale.ROOT, "%.1f", gap), ship.id());
+                String.format(java.util.Locale.ROOT, "%.1f", gap), ship.id());
     }
 
-    /** No espaço, perto de uma nave que voa (a menos de {@link EvaZones#RADIUS} da caixa dela): volta ao estaleiro, no ponto equivalente. */
-    static void toYard(MinecraftServer server, ServerPlayer player, ServerLevel yard) {
+    /** No espaço, a menos de {@link EvaZones#RETURN_RADIUS} de uma nave que voa: volta ao estaleiro, no ponto equivalente. */
+    static void toYard(MinecraftServer server, ServerPlayer player, ServerLevel yard, Vec3 dv) {
         Vec3 p = player.position();
-        Vec3 dv = player.getDeltaMovement();
         FrameBridge.Local here = new FrameBridge.Local(p.x, p.y, p.z, dv.x, dv.y, dv.z);
         for (ShipRecord ship : ShipRegistry.get(server).all()) {
             ShipFlightTicker.Live live = flying(ship);
@@ -112,14 +133,13 @@ public final class EvaTransfers {
             ShipYard.Box box = ship.box();
             V3 center = new V3(box.minX() + box.sizeX() / 2.0, box.minY() + box.sizeY() / 2.0, box.minZ() + box.sizeZ() / 2.0);
             V3 point = center.plus(offset);
-            if (EvaZones.distanceToBox(box, point.x(), point.y(), point.z()) > EvaZones.RADIUS) {
+            if (!EvaZones.shouldReturn(EvaZones.distanceToBox(box, point.x(), point.y(), point.z()))) {
                 continue;
             }
             V3 relVel = EvaFrame.toLocalVelocity(s.orbit().v(), s.spin(), rel, q, f.v());
-            SpaceHorizons.LOGGER.info("[eva] DEBUG volta: ponto={} dist={} velRel={}", point, EvaZones.distanceToBox(box, point.x(), point.y(), point.z()), relVel);
             ShipChunkTickets.hold(yard, ship, yard.getGameTime());
             yard.getChunk(BlockPos.containing(point.x(), point.y(), point.z()));
-            teleport(player, yard, point.x(), point.y(), point.z(), relVel.x(), relVel.y(), relVel.z());
+            teleport(server, player, yard, point.x(), point.y(), point.z(), relVel.x(), relVel.y(), relVel.z());
             SpaceHorizons.LOGGER.info("[eva] {} voltou ao estaleiro, perto da nave {}", player.getGameProfile().name(), ship.id());
             return;
         }
@@ -134,10 +154,17 @@ public final class EvaTransfers {
         return live;
     }
 
-    /** Teleporte sem tela de carregamento (o mesmo aviso de {@link TravelTransfers#transfer}), com a velocidade do destino. */
-    private static void teleport(ServerPlayer player, ServerLevel level, double x, double y, double z, double vx, double vy, double vz) {
+    /**
+     * Teleporte sem tela de carregamento (o mesmo aviso de {@link TravelTransfers#transfer}), com a velocidade do destino: o servidor a guarda
+     * como leitura de partida e a manda ao cliente, que a usa como velocidade inicial do jato.
+     */
+    private static void teleport(MinecraftServer server, ServerPlayer player, ServerLevel level, double x, double y, double z, double vx, double vy,
+            double vz) {
         PacketDistributor.sendToPlayer(player, new TravelTransferPayload(x, y, z, player.getYRot(), player.getXRot()));
+        PacketDistributor.sendToPlayer(player, new EvaSetup.EvaVelocityPayload(vx, vy, vz));
         player.teleport(new TeleportTransition(level, new Vec3(x, y, z), new Vec3(vx, vy, vz), player.getYRot(), player.getXRot(),
                 TeleportTransition.DO_NOTHING));
+        LAST_POS.put(player.getUUID(), new Vec3(x, y, z));
+        LAST_TRANSFER.put(player.getUUID(), server.getTickCount());
     }
 }

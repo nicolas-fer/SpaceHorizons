@@ -5,6 +5,8 @@ import org.jspecify.annotations.Nullable;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.ship.eva.EvaJet;
 import com.spacehorizons.ship.eva.EvaSetup;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
+import com.spacehorizons.ship.eva.EvaSetup;
 import com.spacehorizons.space.flight.V3;
 
 import net.minecraft.client.Minecraft;
@@ -54,6 +56,16 @@ public final class EvaClient {
         return new V3(rx * side + fx * forward, up, rz * side + fz * forward);
     }
 
+    /** Velocidade que o servidor mandou na última troca, ainda não aplicada (a aplicação é no próximo tick de entrada). */
+    private static @Nullable V3 arrival;
+
+    /** Recebe a velocidade da troca (mesmo padrão de {@code RocketDesignClient}). */
+    @SubscribeEvent
+    static void onRegisterHandlers(RegisterClientPayloadHandlersEvent event) {
+        event.register(EvaSetup.EvaVelocityPayload.TYPE, (payload, context) ->
+                arrival = new V3(payload.vx(), payload.vy(), payload.vz()));
+    }
+
     @SubscribeEvent
     static void onMovementInput(MovementInputUpdateEvent event) {
         LocalPlayer player = Minecraft.getInstance().player;
@@ -64,9 +76,15 @@ public final class EvaClient {
         if (!state.eva()) {
             velocity = null;
             level = null;
+            arrival = null;
             return;
         }
-        if (velocity == null || level != player.level().dimension()) {
+        if (arrival != null) {
+            // a troca trouxe a velocidade do servidor: ela é a fonte única (o jogador chega com a da nave, não com a parada)
+            velocity = arrival;
+            arrival = null;
+            level = player.level().dimension();
+        } else if (velocity == null || level != player.level().dimension()) {
             Vec3 dm = player.getDeltaMovement();
             velocity = new V3(dm.x, dm.y, dm.z);
             level = player.level().dimension();

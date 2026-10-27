@@ -16,6 +16,10 @@ import net.minecraft.world.level.Level;
 public final class EvaZones {
     /** Distância do casco até onde a EVA fica no estaleiro (blocos). Além dela o jogador vira entidade livre no {@code space}. */
     public static final double RADIUS = 48.0;
+    /** Distância até onde a volta ao estaleiro acontece (histerese: menor que {@link #RADIUS}, para não ir e vir na fronteira). */
+    public static final double RETURN_RADIUS = 44.0;
+    /** Intervalo mínimo entre duas trocas do mesmo jogador (ticks): a histerese de distância não basta sozinha para a fronteira. */
+    public static final int MIN_TRANSFER_TICKS = 20;
 
     private EvaZones() {
     }
@@ -38,6 +42,16 @@ public final class EvaZones {
         double dy = Math.max(Math.max(box.minY() - y, 0.0), y - (box.maxY() + 1));
         double dz = Math.max(Math.max(box.minZ() - z, 0.0), z - (box.maxZ() + 1));
         return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** O jogador no estaleiro está longe o bastante do casco para ir ao espaço ({@link #RADIUS}). */
+    public static boolean shouldLeave(double distance) {
+        return distance > RADIUS;
+    }
+
+    /** O jogador no espaço está perto o bastante da nave para voltar ao estaleiro ({@link #RETURN_RADIUS}). */
+    public static boolean shouldReturn(double distance) {
+        return distance < RETURN_RADIUS;
     }
 
     /** O nível é espaço aberto ou estaleiro, onde a EVA vale (o resto do mundo segue como antes)? */
