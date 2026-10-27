@@ -52,6 +52,15 @@ class EvaJetTest {
     }
 
     @Test
+    void velocidadeDeAproximacaoPermitePararNoAlvo() {
+        double dist = 40.0;
+        double v = EvaJet.approachSpeed(dist, 1.0);
+        double stop = v * v / (2.0 * EvaJet.ACCEL);
+        assertEquals(dist, stop, 1e-6, "a frenagem a partir dessa velocidade gasta exatamente a distância");
+        assertEquals(EvaJet.MAX_SPEED, EvaJet.approachSpeed(1000.0, EvaJet.MAX_SPEED), 1e-12, "longe, vale o limite");
+    }
+
+    @Test
     void frenagemContrariaZeraAVelocidadeEmTempoFinito() {
         V3 v = new V3(0.0, 0.0, 0.2);
         int ticks = 0;

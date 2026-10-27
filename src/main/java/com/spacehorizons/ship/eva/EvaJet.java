@@ -28,6 +28,14 @@ public final class EvaJet {
         return clampLength(velocity.plus(thrust), MAX_SPEED);
     }
 
+    /**
+     * Velocidade de aproximação segura a {@code distance} blocos de um alvo parado: a que ainda dá para frear com o jato antes de chegar
+     * ({@code v = √(2·a·d)}), limitada a {@code maxSpeed}. Sem isso o jogador passa do alvo, porque a frenagem leva {@code v²/(2a)} blocos.
+     */
+    public static double approachSpeed(double distance, double maxSpeed) {
+        return Math.min(maxSpeed, Math.sqrt(2.0 * ACCEL * Math.max(0.0, distance)));
+    }
+
     /** Tamanho do comando em [0, 1] (o jato não passa do impulso cheio, nem com teclas em diagonal). */
     public static double strength(V3 command) {
         return Math.min(1.0, command.length());

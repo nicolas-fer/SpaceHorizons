@@ -87,6 +87,8 @@ public final class EvaTransfers {
         V3 v = EvaFrame.toInertialVelocity(s.orbit().v(), s.spin(), offset, q, new V3(dv.x, dv.y, dv.z));
         double clock = live.clockAfterStep();
         FrameBridge.Local l = FrameBridge.toSpaceDimension(s.orbit().body(), clock, live.rate(), r, v);
+        SpaceHorizons.LOGGER.info("[eva] DEBUG saida: yard={} vel={} espaco=({}, {}, {}) velEsp=({}, {}, {})", player.position(), dv,
+                l.x(), l.y(), l.z(), l.vx(), l.vy(), l.vz());
         teleport(player, space, l.x(), l.y(), l.z(), l.vx(), l.vy(), l.vz());
         SpaceHorizons.LOGGER.info("[eva] {} saiu para o espaço a {} blocos da nave {}", player.getGameProfile().name(),
                 String.format(Locale.ROOT, "%.1f", gap), ship.id());
@@ -114,6 +116,7 @@ public final class EvaTransfers {
                 continue;
             }
             V3 relVel = EvaFrame.toLocalVelocity(s.orbit().v(), s.spin(), rel, q, f.v());
+            SpaceHorizons.LOGGER.info("[eva] DEBUG volta: ponto={} dist={} velRel={}", point, EvaZones.distanceToBox(box, point.x(), point.y(), point.z()), relVel);
             ShipChunkTickets.hold(yard, ship, yard.getGameTime());
             yard.getChunk(BlockPos.containing(point.x(), point.y(), point.z()));
             teleport(player, yard, point.x(), point.y(), point.z(), relVel.x(), relVel.y(), relVel.z());

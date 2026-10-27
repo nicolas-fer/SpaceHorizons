@@ -6582,7 +6582,10 @@ public final class AutoTest {
             ShipDevtest.check(c + "B fora da eclusa o estado de EVA está ligado, com jato", s.eva() && s.jet(), "eva=" + s.eva() + " jato=" + s.jet());
         });
         step(5, EvaDevtest::mark);
-        step(100, mc -> EvaDevtest.checkOxygen(mc, c + "B fora da nave o vácuo gasta a reserva do traje", true));
+        step(100, mc -> {
+            EvaDevtest.checkOxygen(mc, c + "B fora da nave a reserva fica cheia (o traje supre do tanque)", false);
+            EvaDevtest.checkTanks(mc, c + "B fora da nave o vácuo gasta o tanque do traje");
+        });
         step(5, mc -> grab(mc, "eva_a_fora_da_eclusa"));
 
         // C. JATO: 20 blocos para fora com o empuxo; solta e deriva sem atrito; depois para e volta até 40 blocos

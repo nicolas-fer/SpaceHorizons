@@ -9,6 +9,7 @@ import com.spacehorizons.ship.ShipFlightTicker;
 import com.spacehorizons.ship.ShipRegistry;
 import com.spacehorizons.ship.ShipYard;
 import com.spacehorizons.ship.block.ShipAirlockBlock;
+import com.spacehorizons.ship.eva.EvaJet;
 import com.spacehorizons.ship.eva.EvaSetup;
 import com.spacehorizons.ship.eva.EvaZones;
 import com.spacehorizons.space.SpaceDimension;
@@ -40,8 +41,6 @@ final class EvaDevtest {
     private static final String TAG = "[AUTOTEST] ";
     /** Velocidade máxima que o controlador pede (blocos por tick). */
     private static final double CRUISE = 0.25;
-    /** Ganho do controlador: velocidade desejada por bloco de distância até o alvo. */
-    private static final double GAIN = 0.02;
     /** Erro de velocidade abaixo do qual o controlador solta as teclas (o jato não dá meio impulso). */
     private static final double DEAD = 0.0004;
 
@@ -177,10 +176,9 @@ final class EvaDevtest {
             release(mc);
             return true;
         }
-        V3 want = d.times(GAIN);
-        if (want.length() > CRUISE) {
-            want = want.times(CRUISE / want.length());
-        }
+        // velocidade desejada: a que ainda dá para frear até o alvo (EvaJet.approachSpeed), na direção do alvo
+        double len = d.length();
+        V3 want = len > 0.0 ? d.times(EvaJet.approachSpeed(len, CRUISE) / len) : V3.ZERO;
         V3 e = want.minus(v);
         if (e.length() < DEAD) {
             release(mc);
