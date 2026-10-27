@@ -6138,7 +6138,10 @@ public final class AutoTest {
         step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma em Marte"));
         shot(40, "mo_01_pad");
         step(0, mc -> MissionDevtest.goMarsLaunch(mc, MARS_ORBIT_WAIT));
-        step(0, AutoTest::flipsReset);
+        step(0, mc -> {
+            flipsReset(mc);
+            orbitFlips = 0;
+        });
         orbitShot("phase_ASCENT", "mo_02_liftoff", 600);
         orbitShot("phase_COAST_TO_APOAPSIS", "mo_03_ascent_cutoff", 2_000);
         orbitShot("phase_CIRCULARIZE", "mo_04_circularize", 2_000);
@@ -6162,7 +6165,10 @@ public final class AutoTest {
                 flipsLog(mc, "mo_07_orbit_first_person" + n);
             });
         }
-        step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+        step(0, mc -> {
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            orbitCheck(orbitFlips == 0, "órbita de Marte sem pisca", orbitFlips + " mudanças do conjunto de corpos em 12 sequências");
+        });
         orbitShot("phase_MARS_BRAKE", "mo_08_brake", 6_000);
         orbitShot("phase_MARS_DESCENT", "mo_09_descent", 2_000);
         orbitShot("phase_DONE", "mo_10_landed", 6_000);
@@ -6170,6 +6176,8 @@ public final class AutoTest {
         step(20, mc -> {
             FlightDevtest.clientCheck(mc, "M pousado em Marte (volta)");
             flipsLog(mc, "fim");
+            orbitCheck(FlightDevtest.reached("phase_DONE") && !FlightDevtest.reached("failed"), "pouso de volta em Marte",
+                    FlightDevtest.reached("failed") ? "a missão falhou" : "fase DONE");
         });
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
@@ -6179,6 +6187,12 @@ public final class AutoTest {
 
     private static long flipsBase;
     private static long framesBase;
+    /** Mudanças do conjunto de corpos somadas nas sequências da órbita estável (mo_06 e mo_07). */
+    private static long orbitFlips;
+
+    private static void orbitCheck(boolean ok, String name, String detail) {
+        SpaceHorizons.LOGGER.info(TAG + "CHECK {} {}: {}", ok ? "PASSOU" : "FALHOU", name, detail);
+    }
 
     private static void flipsReset(Minecraft mc) {
         flipsBase = com.spacehorizons.client.space.BodyClient.diagFlips();
@@ -6187,6 +6201,9 @@ public final class AutoTest {
 
     /** Quadros, mudanças de quadro (o pisca) e a máscara de corpos desenhados desde o último {@link #flipsReset}. */
     private static void flipsLog(Minecraft mc, String label) {
+        if (label.startsWith("mo_06") || label.startsWith("mo_07")) {
+            orbitFlips += com.spacehorizons.client.space.BodyClient.diagFlips() - flipsBase;
+        }
         SpaceHorizons.LOGGER.info("{}PISCA {}: quadros={} mudancas-do-conjunto-de-corpos={} mascara-atual={}", TAG, label,
                 com.spacehorizons.client.space.BodyClient.diagFrames() - framesBase, com.spacehorizons.client.space.BodyClient.diagFlips() - flipsBase,
                 Integer.toBinaryString(com.spacehorizons.client.space.BodyClient.diagMask()));
@@ -6207,6 +6224,7 @@ public final class AutoTest {
             return false;
         });
         step(5, mc -> {
+            orbitCheck(FlightDevtest.reached(marker), "marco " + name, FlightDevtest.reached("failed") ? "a missão falhou antes" : marker);
             FlightDevtest.clientCheck(mc, name);
             skyBodiesLog(mc, name);
             flipsLog(mc, name);
