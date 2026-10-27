@@ -119,7 +119,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 - **História**: o Observatório só nasce com "gerar estruturas" ligado; mundos antigos não ganham os lugares; reabrir o mundo com progresso e 2 jogadores não testados.
 - **Arte provisória a fazer pela skill**: blocos da base lunar, terminal e diário da história, gerador antigravidade.
 - **Regressão instável sob carga**: com 3 clientes em paralelo (ou outra sessão rodando clientes), `ship` (tremor no giro), `tier2` (galão de
-  hidrogênio na coluna), `shipdeckreal` (queda no slime) e `shipsee` (caixas B1, B2, C2) já falharam e passaram ao rodar de novo ou sozinhos.
+  hidrogênio na coluna), `shipdeckreal` (queda no slime) e `shipsee` (caixas B1, B2, C2), `blueprint` (planta em branco) já falharam e passaram ao rodar de novo ou sozinhos.
 - **Trocas sem costura (2g)**: a troca de dimensão (subida ao estaleiro e descida) tem a tela de carregamento do vanilla (3 a 6 ticks) e a
   câmera quadro a quadro não foi medida nela; com o servidor 40+ ticks atrasado a linha do tempo da nave treme 0,1 a 0,35 bloco, com ou sem
   troca (por isso o `shipseam` roda sozinho); a 2,5 b/t o casco do vanilla treme até 0,45 bloco; servidor dedicado e jogador real não testados.
@@ -148,11 +148,12 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 ```
 
 A regressão roda os autotestes das naves e dos multiblocos em paralelo (3 clientes, ~8 min) em `run-test/<trecho>/` e imprime
-passou/falhou por trecho. Última rodada (27/10/2026, com a 2g, 19 trechos, 24 min): 0 falhas em ship 30, shipflight 30, shipconvert 151,
-shipground 16, shipascent 27, shipdescent 52, shipdeckreal 27, shipdeckuse 30, multiblock 169, blueprint 34, tier2 37, mars 10, shipanchor 38,
-shipanchor2 24, shipsee 24, moonbase 24, story 45; `shipseam` falhou sob carga (tremida de lag, não de troca) e passou sozinho, 46/0, que agora é
-como a regressão o roda (depois dos outros); `marsorbit` ainda sem verificações no código commitado. Um trecho sozinho: `./gradlew runClientTest -PshOnly=<trecho>`. Os autotestes nunca tocam em `run/`
-(mundos de quem joga).
+passou/falhou por trecho. Última rodada (27/10/2026, `main` depois do merge da 2e e da 2g, 19 trechos, 24 min): 0 falhas em ship 30,
+shipflight 30, shipconvert 151, shipground 16, shipascent 27, shipdescent 52, shipdeckuse 30, shipseam 46, multiblock 169, mars 10,
+shipanchor 38, shipanchor2 24, moonbase 24, story 45, marsorbit 9 (agora com verificações); sob carga falharam `shipdeckreal` (atrito do ferro),
+`blueprint` (planta em branco) e `tier2` (galão de hidrogênio), que passaram sozinhos (24/0, 34/0, 37/0); `shipsee` 23/1 (C1, pendência
+conhecida, falha também no commit anterior ao merge). Um trecho sozinho, na sua pasta: `./gradlew runClientTest<Trecho>` (por exemplo
+`runClientTestShipsee`); `runClientTest -PshOnly=<trecho>` grava em `run-test/logs/`. Os autotestes nunca tocam em `run/` (mundos de quem joga).
 
 ## Mapa da documentação
 
