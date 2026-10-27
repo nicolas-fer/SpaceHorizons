@@ -20,8 +20,18 @@ public final class EvaZones {
     public static final double RETURN_RADIUS = 44.0;
     /** Intervalo mínimo entre duas trocas do mesmo jogador (ticks): a histerese de distância não basta sozinha para a fronteira. */
     public static final int MIN_TRANSFER_TICKS = 20;
+    /**
+     * Raio (blocos do centro da caixa) dentro do qual o jogador livre no espaço fica ligado à nave: o estado dele vira relativo à nave
+     * ({@link EvaLink}). Além dele, é o jogador livre de sempre (velocidade absoluta).
+     */
+    public static final double FREE_RADIUS = 512.0;
 
     private EvaZones() {
+    }
+
+    /** A distância (blocos, do centro da caixa) é menor que {@link #FREE_RADIUS}: o jogador segue ligado à nave. */
+    public static boolean linkable(double distance) {
+        return distance < FREE_RADIUS;
     }
 
     /**

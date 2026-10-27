@@ -1,93 +1,116 @@
 package com.spacehorizons.ship.eva;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.spacehorizons.ship.ShipFlight;
 import com.spacehorizons.space.SolarSystem;
-import com.spacehorizons.space.flight.FlightState;
+import com.spacehorizons.space.flight.BodyPhysics;
 import com.spacehorizons.space.flight.FrameBridge;
+import com.spacehorizons.space.flight.Kepler;
 import com.spacehorizons.space.flight.V3;
 
-import org.joml.Quaterniond;
 import org.junit.jupiter.api.Test;
 
 /**
- * A correia da EVA ponta a ponta, com o corpo real da Terra: um ponto da nave (em eixos da caixa) vai para a dimensão de espaço e volta
- * igual, e no espaço fica a exatamente |offset| da nave (a conversão é isométrica).
+ * A ligação do jogador livre à nave (fase 2c) com o corpo real da Terra: o relativo à nave (posição e velocidade nos eixos do estaleiro)
+ * vai para a dimensão de espaço e volta igual; a deriva sem jato é exata no relativo; e a pose extrapolada do cliente bate com a nave
+ * propagada de verdade.
  */
 class EvaBridgeTest {
     private static final double CLOCK = 1000.0;
+    private static final double RATE = 1.0;
     private static final int BOW = 0;
 
-    /** Ida da correia (como {@code EvaTransfers.toSpace}): offset da caixa → estado relativo ao corpo → dimensão de espaço. */
-    private static FrameBridge.Local toSpace(ShipFlight.State s, Quaterniond q, V3 offset, V3 relLocal, double rate) {
-        V3 inertialOffset = EvaFrame.toInertial(q, offset);
-        V3 r = s.orbit().r().plus(inertialOffset);
-        V3 v = EvaFrame.toInertialVelocity(s.orbit().v(), s.spin(), inertialOffset, q, relLocal);
-        return FrameBridge.toSpaceDimension(s.orbit().body(), CLOCK, rate, r, v);
+    private static double dist(FrameBridge.Local a, FrameBridge.Local b) {
+        return Math.sqrt(Math.pow(a.x() - b.x(), 2) + Math.pow(a.y() - b.y(), 2) + Math.pow(a.z() - b.z(), 2));
     }
 
     @Test
-    void idaEVoltaDaCorreiaDevolveOMesmoPontoEVelocidade() {
+    void idaEVoltaDaLigacaoDevolveOMesmoRelativo() {
         ShipFlight.State s = ShipFlight.testState(CLOCK, 1000.0);
-        Quaterniond q = ShipFlight.yardAttitude(s.attitude(), BOW);
+        EvaLink.Frame f = EvaLink.Frame.of(s, CLOCK, RATE, BOW);
         V3 offset = new V3(12.0, -4.0, 30.0);
         V3 rel = new V3(0.05, 0.01, -0.04);
-        FrameBridge.Local l = toSpace(s, q, offset, rel, 1.0);
+        EvaLink.Rel back = f.relative(f.at(offset, rel));
 
-        FlightState back = FrameBridge.fromSpaceDimension(s.orbit().body(), CLOCK, 1.0, l, 0.0);
-        V3 rBack = back.r().minus(s.orbit().r());
-        V3 offsetBack = EvaFrame.toLocal(q, rBack);
-        V3 relBack = EvaFrame.toLocalVelocity(s.orbit().v(), s.spin(), rBack, q, back.v());
-
-        assertEquals(offset.x(), offsetBack.x(), 0.01, "x do ponto");
-        assertEquals(offset.y(), offsetBack.y(), 0.01, "y do ponto");
-        assertEquals(offset.z(), offsetBack.z(), 0.01, "z do ponto");
-        assertEquals(rel.x(), relBack.x(), 1e-6, "vx relativa");
-        assertEquals(rel.y(), relBack.y(), 1e-6, "vy relativa");
-        assertEquals(rel.z(), relBack.z(), 1e-6, "vz relativa");
+        assertEquals(offset.x(), back.rel().x(), 0.01, "x do ponto");
+        assertEquals(offset.y(), back.rel().y(), 0.01, "y do ponto");
+        assertEquals(offset.z(), back.rel().z(), 0.01, "z do ponto");
+        assertEquals(rel.x(), back.relVel().x(), 1e-6, "vx relativa");
+        assertEquals(rel.y(), back.relVel().y(), 1e-6, "vy relativa");
+        assertEquals(rel.z(), back.relVel().z(), 1e-6, "vz relativa");
     }
 
     /**
-     * Sai com a velocidade relativa {@code rel}, deriva {@code n} ticks sem jato no espaço (o jogador anda linear na dimensão, como o cliente
-     * faz; a nave anda linear no inercial) e volta: a velocidade relativa à nave é a mesma, e a posição é a prevista (offset + rel·n).
-     * O resíduo é a curvatura da órbita e o Coriolis do giro da Terra em {@code n} ticks (medido e impresso).
+     * Sem jato, o relativo anda linear em eixos da nave ({@code rel0 + relVel0·n}, exato). A posição no espaço é a da nave propagada de verdade
+     * ({@link Kepler}, a órbita analítica contra a qual o integrador é testado) mais a atitude vezes {@code rel}. O cliente, com a pose do último
+     * pacote extrapolada {@code n} ticks, chega ao mesmo ponto; e a ida de volta devolve o relativo com o erro medido.
      */
     @Test
-    void derivaSemJatoMantemAVelocidadeRelativaEAPosicaoPrevista() {
-        int n = 5;
-        ShipFlight.State s = ShipFlight.testState(CLOCK, 1000.0);
-        Quaterniond q = ShipFlight.yardAttitude(s.attitude(), BOW);
-        V3 offset = new V3(12.0, -4.0, 30.0);
-        V3 rel = new V3(0.05, 0.01, -0.04);
-        FrameBridge.Local p0 = toSpace(s, q, offset, rel, 1.0);
+    void derivaSemJatoFicaLigadaAoRelativoAteCincoEDuzentosTicks() {
+        V3 rel0 = new V3(12.0, -4.0, 30.0);
+        V3 relVel0 = new V3(0.05, 0.01, -0.04);
+        ShipFlight.State s0 = ShipFlight.testState(CLOCK, 1000.0);
+        EvaLink.Frame f0 = EvaLink.Frame.of(s0, CLOCK, RATE, BOW);
+        double mu = BodyPhysics.of(SolarSystem.EARTH).mu();
+        double r = s0.orbit().r().length();
+        System.out.printf("EVA maré a 512 blocos (órbita de 30 mil blocos): %.3e b/t2%n", 2.0 * mu * 512.0 / (r * r * r));
 
-        V3 shipR = s.orbit().r().plus(s.orbit().v().times(n));
-        V3 shipV = s.orbit().v();
-        FrameBridge.Local pN = new FrameBridge.Local(p0.x() + p0.vx() * n, p0.y() + p0.vy() * n, p0.z() + p0.vz() * n, p0.vx(), p0.vy(), p0.vz());
-        FlightState back = FrameBridge.fromSpaceDimension(s.orbit().body(), CLOCK + n, 1.0, pN, 0.0);
-        V3 rShipOffset = back.r().minus(shipR);
-        V3 offsetBack = EvaFrame.toLocal(q, rShipOffset);
-        V3 relBack = EvaFrame.toLocalVelocity(shipV, s.spin(), rShipOffset, q, back.v());
+        for (int n : new int[] {5, 200}) {
+            V3 relN = rel0;
+            for (int i = 0; i < n; i++) {
+                relN = relN.plus(relVel0);
+            }
+            Kepler.State truth = Kepler.propagate(mu, s0.orbit().r(), s0.orbit().v(), n);
+            ShipFlight.State sN = s0.withOrbit(s0.orbit().withRV(truth.r(), truth.v()));
+            EvaLink.Frame fN = EvaLink.Frame.of(sN, CLOCK + n * RATE, RATE, BOW);
 
-        V3 expected = offset.plus(rel.times(n));
-        double posErr = offsetBack.minus(expected).length();
-        double velErr = relBack.minus(rel).length();
-        System.out.printf("EVA deriva %d ticks: erro de posição %.4f bloco, erro de velocidade relativa %.5f b/t%n", n, posErr, velErr);
-        // Limite medido, não o ideal: o jogador anda linear na dimensão (que gira com a Terra) e a nave (78 b/t) gira junto, então a relativa
-        // ganha ~0,02 b/t por tick. Em 5 ticks dá 0,16 b/t e 0,41 bloco. Zerar isso pede compensar o giro no cliente (pendência da 2c).
-        assertEquals(0.0, velErr, 0.2, "velocidade relativa à nave preservada (resíduo do giro da dimensão)");
-        assertEquals(0.0, posErr, 0.5, "posição = offset + rel·n (resíduo do giro da dimensão)");
+            FrameBridge.Local server = fN.at(relN, relVel0);
+            FrameBridge.Local client = f0.advanced(n).at(relN, relVel0);
+            double posErr = dist(server, client);
+            EvaLink.Rel back = fN.relative(server);
+            double relErr = back.rel().minus(relN).length();
+            double velErr = back.relVel().minus(relVel0).length();
+            System.out.printf("EVA ligada %d ticks: erro cliente-servidor %.6f bloco, ida e volta: rel %.6f bloco, relVel %.7f b/t%n", n,
+                    posErr, relErr, velErr);
+
+            assertEquals(0.0, posErr, 0.01, "a pose extrapolada do cliente é a da nave (" + n + " ticks)");
+            assertTrue(relErr < 0.1, "ida ao estaleiro devolve o relativo a menos de 0,1 bloco (" + n + " ticks)");
+            assertTrue(velErr < 0.05, "ida ao estaleiro devolve a velocidade relativa a menos de 0,05 b/t (" + n + " ticks)");
+        }
     }
 
     @Test
     void noEspacoOJogadorFicaAOffsetDaNaveEmTamanho() {
         ShipFlight.State s = ShipFlight.testState(CLOCK, 1000.0);
-        Quaterniond q = ShipFlight.yardAttitude(s.attitude(), BOW);
+        EvaLink.Frame f = EvaLink.Frame.of(s, CLOCK, RATE, BOW);
         V3 offset = new V3(12.0, -4.0, 30.0);
-        FrameBridge.Local player = toSpace(s, q, offset, V3.ZERO, 1.0);
-        FrameBridge.Local ship = FrameBridge.toSpaceDimension(s.orbit().body(), CLOCK, 1.0, s.orbit().r(), s.orbit().v());
-        double dist = Math.sqrt(Math.pow(player.x() - ship.x(), 2) + Math.pow(player.y() - ship.y(), 2) + Math.pow(player.z() - ship.z(), 2));
-        assertEquals(offset.length(), dist, 0.01, "a distância no espaço é a do offset na nave");
+        FrameBridge.Local player = f.at(offset, V3.ZERO);
+        FrameBridge.Local ship = FrameBridge.toSpaceDimension(s.orbit().body(), CLOCK, RATE, s.orbit().r(), s.orbit().v());
+        assertEquals(offset.length(), dist(player, ship), 0.01, "a distância no espaço é a do offset na nave");
+    }
+
+    @Test
+    void validacaoRecusaSaltoAcimaDoLimiteDoJato() {
+        EvaLink.Rel prev = EvaLink.Rel.ZERO;
+
+        // um salto de 5 blocos num tick não é do jato (o relativo anda no máximo a velocidade permitida por tick): corta no limite
+        EvaLink.Rel jump = EvaLink.accept(prev, new EvaLink.Rel(new V3(5.0, 0.0, 0.0), V3.ZERO), 1);
+        assertTrue(jump.rel().length() <= EvaJet.ACCEL + 1e-6, "o salto é cortado ao limite do jato: " + jump.rel().length());
+
+        // o que o jato faz de verdade passa intacto
+        V3 legitVel = new V3(0.0, 0.0, EvaJet.ACCEL);
+        EvaLink.Rel legit = EvaLink.accept(prev, new EvaLink.Rel(legitVel, legitVel), 1);
+        assertEquals(legitVel.z(), legit.rel().z(), 1e-9, "um passo do jato não é cortado");
+        assertEquals(legitVel.z(), legit.relVel().z(), 1e-9, "a velocidade do jato não é cortada");
+
+        // a velocidade relativa não sobe mais que o jato por tick, nem passa do limite
+        EvaLink.Rel speed = EvaLink.accept(prev, new EvaLink.Rel(V3.ZERO, new V3(0.0, 0.0, 1.0)), 1);
+        assertEquals(EvaJet.ACCEL, speed.relVel().length(), 1e-5, "a velocidade sobe no máximo pelo jato");
+
+        // com o pacote atrasado (dois ticks sem leitura), o limite do deslocamento cresce com os ticks
+        EvaLink.Rel late = EvaLink.accept(prev, new EvaLink.Rel(new V3(0.0, 0.0, 2 * EvaJet.ACCEL), new V3(0.0, 0.0, EvaJet.ACCEL)), 2);
+        assertEquals(2 * EvaJet.ACCEL, late.rel().z(), 1e-6, "dois ticks de lag dão dois passos");
     }
 }
