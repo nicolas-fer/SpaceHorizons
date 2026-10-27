@@ -97,6 +97,7 @@ Só o `ShipRecord.flight` muda (3.2, 2.5). Os jogadores andam normal no estaleir
 - Para além desse raio o jogador **não pode** ir pelo estaleiro (a célula acaba): a "correia de segurança" conduz a uma transferência: o jogador vira **entidade livre na dimensão `space`**, com `FrameBridge` calculando posição e velocidade a partir da nave e do referencial inercial (`spaceDimToSpace`). O céu dele deixa de depender da nave e passa a usar `SkyObserver.forSpace` normal (já existe).
 - Para ver a nave de fora (EVA longe) a nave aparece como **modelo** na posição relativa (4.3), e o jogador pode voltar a "entrar" ao se aproximar a menos de N blocos (de volta ao estaleiro).
 - Na fase 1 basta o primeiro nível (andar até a eclusa e a plataforma; sem EVA livre). **A EVA livre é fase 2/3.**
+- **Decidido na 2c (27/10/2026):** fora da caixa da nave o estaleiro é vácuo e microgravidade de verdade (sem traje toma dano, com traje gasta oxigênio); o movimento em EVA é um jato do traje com inércia (WASD, espaço e Shift dão impulso, o jogador deriva até frear) que gasta o oxigênio do traje.
 
 ## 4. Render
 
