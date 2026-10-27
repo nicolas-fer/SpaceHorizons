@@ -16,6 +16,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -177,7 +178,11 @@ public final class EvaSetup {
         }
     }
 
-    @SubscribeEvent
+    /**
+     * A correia roda por último no tick: a nave já andou (o {@code ShipFlightTicker} roda no padrão), e a posição do jogador ligado é a da pose
+     * desse mesmo tick. Sem a ordem, a leitura da nave e a do jogador saem de ticks diferentes (a nave anda ~80 b/t).
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     static void onServerTick(ServerTickEvent.Post event) {
         EvaTransfers.tick(event.getServer());
     }
