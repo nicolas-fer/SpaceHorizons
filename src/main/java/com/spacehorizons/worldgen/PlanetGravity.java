@@ -3,6 +3,8 @@ package com.spacehorizons.worldgen;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.Planets;
+import com.spacehorizons.ship.ShipYard;
+import com.spacehorizons.ship.eva.EvaZones;
 import com.spacehorizons.space.SpaceDimension;
 
 import net.minecraft.resources.Identifier;
@@ -37,7 +39,8 @@ final class PlanetGravity {
     static void onLevelTick(ServerLevel level) {
         double factor = factorOf(level);
         for (ServerPlayer player : level.players()) {
-            apply(player, factor);
+            // no estaleiro a gravidade é por posição: fora da caixa da nave (a plataforma de EVA) é zero, como no espaço (fase 2c)
+            apply(player, ShipYard.is(level) && EvaZones.outsideShips(level.getServer(), player.getX(), player.getY(), player.getZ()) ? 0.0 : factor);
         }
     }
 
