@@ -241,6 +241,10 @@ public final class AutoTest {
             shipSeamScenario();
             return;
         }
+        if ("shipsky".equals(ONLY)) {
+            shipSkyScenario();
+            return;
+        }
         if ("shipanchor".equals(ONLY)) {
             shipAnchorScenario();
             return;
@@ -5418,6 +5422,85 @@ public final class AutoTest {
         step(60, ShipSeamDevtest::end);
         step(20, mc -> {
             ShipSeamDevtest.summary();
+            ShipDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    // ===================================================================================================================
+    // CÉU DA NAVE (bug de 28/10/2026): -PshOnly=shipsky. Preparo do shipdescent (nave montada no chão, sobe até a órbita no estaleiro). Mede, com o
+    // jogador a bordo, em 1ª e 3ª pessoa: (a) com a nave parada em órbita, no estaleiro (a descida com o
+    // jogador no convés fica fora: ver STATUS.md). Medidas e critério em ShipSkyDevtest (disco da Terra desenhado contra o esperado pela câmera real).
+    // ===================================================================================================================
+    private void shipSkyScenario() {
+        BlockPos b = ShipAscentDevtest.BASE;
+        double bx = b.getX() + 0.5;
+        double by = b.getY();
+        double bz = b.getZ() + 0.5;
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        cmd(5, ShipAscentDevtest.STANDING ? "gamemode survival" : "gamemode creative");
+        cmd(5, "difficulty peaceful");
+        cmd(5, "clear @s");
+        step(1, mc -> {
+            ShipSeamDevtest.register();
+            ShipSkyDevtest.enable();
+        });
+        step(10, ShipAscentDevtest::build);
+        cmd(20, ShipAscentDevtest.STANDING ? "tp @s " + (bx + 1.0) + " " + (by + 2.0) + " " + bz : "tp @s " + (bx + 9.0) + " " + (by + 2.5) + " " + (bz + 7.0));
+        look(20, 140f, 12f);
+        step(10, ShipAscentDevtest::assemble);
+        tickerStep(5, waitFor("sa_assembled", 200));
+        step(5, ShipDescentDevtest::photo);
+        // Overworld, jogador no convés da nave no chão (Distant Horizons ligado): o tranco de dano tem de chegar igual a todas as camadas
+        step(20, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+        tickerStep(0, mc -> ShipSkyDevtest.bobShots(mc, "solo", 2, 10));
+        step(20, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        step(10, ShipAscentDevtest::climb);
+        tickerStep(5, waitFor("sa_half", 6_000));
+        tickerStep(5, waitFor("sa_frozen", 6_000));
+        tickerStep(5, waitFor("sa_done", 1_200));
+        // (a) parada em órbita, no estaleiro, com o jogador andando e virando dentro da nave
+        for (net.minecraft.client.CameraType type : new net.minecraft.client.CameraType[] {net.minecraft.client.CameraType.FIRST_PERSON,
+                net.minecraft.client.CameraType.THIRD_PERSON_BACK}) {
+            String tag = type == net.minecraft.client.CameraType.FIRST_PERSON ? "1P" : "3P";
+            step(20, mc -> mc.options.setCameraType(type));
+            step(20, mc -> ShipSkyDevtest.aimAtEarth(mc, 0f));
+            step(10, mc -> ShipSkyDevtest.measure(mc, tag + " órbita giro 0"));
+            for (float off : new float[] {20f, 40f}) {
+                step(20, mc -> ShipSkyDevtest.aimAtEarth(mc, off));
+                step(10, mc -> ShipSkyDevtest.measure(mc, tag + " órbita giro yaw +" + (int) off));
+            }
+            step(10, mc -> {
+                ShipSkyDevtest.aimAtEarth(mc, 0f);
+                mc.player.setXRot(mc.player.getXRot() + 15f);
+            });
+            step(10, mc -> ShipSkyDevtest.measure(mc, tag + " órbita giro pitch +15"));
+            // paralaxe: anda de lado (o olhar não gira) com o limbo da Terra no centro da tela; a cada tick o desvio entre a vista dos corpos
+            // (Terra, Lua) e a do estágio do vanilla (estrelas, halo) tem de ser nulo, e o disco fica onde o olhar real manda
+            step(20, ShipSkyDevtest::aimAtLimb);
+            step(1, mc -> ShipSkyDevtest.startWalk(mc, true, false));
+            tickerStep(0, mc -> ShipSkyDevtest.walked(mc, 14));
+            step(40, mc -> ShipSkyDevtest.measure(mc, tag + " órbita andou de lado"));
+            step(1, mc -> ShipSkyDevtest.startWalk(mc, false, true));
+            tickerStep(0, mc -> ShipSkyDevtest.walked(mc, 14));
+            step(40, mc -> ShipSkyDevtest.measure(mc, tag + " órbita voltou de lado"));
+            // giro contínuo do olhar (o bug do vídeo: a camada do halo atrasada durante o giro), medido a cada quadro
+            step(20, ShipSkyDevtest::aimAtLimb);
+            step(1, ShipSkyDevtest::startSpin);
+            tickerStep(0, mc -> ShipSkyDevtest.spun(mc, 30, 6.0, tag + " órbita"));
+            // balanço dos passos e tranco do dano: o disco da Terra, a Lua e o halo andam juntos (prints a cada tick, medidos em pixels fora do jogo)
+            for (int mode = 0; mode <= 2; mode++) {
+                int m = mode;
+                step(20, ShipSkyDevtest::aimAtLimb);
+                tickerStep(0, mc -> ShipSkyDevtest.bobShots(mc, tag, m, m == 0 ? 2 : 12));
+            }
+        }
+        // (b) a descida (nave-entidade com o jogador no convés) fica fora: o embarque confiável é o do shipseam; ver STATUS.md
+        step(20, mc -> {
             ShipDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);

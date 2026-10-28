@@ -16,6 +16,7 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
+import com.spacehorizons.client.FrameBob;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.ship.ShipYard;
 import com.spacehorizons.space.SpaceDimension;
@@ -239,7 +240,7 @@ public final class VesselRenderer {
         this.rotation.set((float) r[0], (float) r[3], (float) r[6], 0.0F, (float) r[1], (float) r[4], (float) r[7], 0.0F, (float) r[2], (float) r[5], (float) r[8],
                 0.0F, 0.0F, 0.0F, 0.0F, 1.0F);
         this.model.translation((float) c.center()[0], (float) c.center()[1], (float) c.center()[2]).mul(this.rotation).scale(scale);
-        this.mvp.set(this.projection).mul(camera.viewRotationMatrix).mul(this.model);
+        this.mvp.set(this.projection).mul(FrameBob.matrix()).mul(camera.viewRotationMatrix).mul(this.model);
 
         MappableRingBuffer ubo = this.ubos[slot];
         if (ubo == null) {
