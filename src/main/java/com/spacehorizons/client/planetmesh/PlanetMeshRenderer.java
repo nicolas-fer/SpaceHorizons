@@ -18,6 +18,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.IndexType;
+import com.spacehorizons.client.FrameBob;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.client.space.SpaceSun;
 import com.spacehorizons.client.planetmesh.dh.DhRange;
@@ -353,7 +354,7 @@ final class PlanetMeshRenderer {
         float fovY = 2.0F * (float) Math.atan(1.0F / m11);
         boolean zZeroToOne = RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
         projection.setPerspective(fovY, m11 / m00, FAR_PLANE, NEAR_PLANE, zZeroToOne);
-        mvp.set(projection).mul(camera.viewRotationMatrix);
+        mvp.set(projection).mul(FrameBob.matrix()).mul(camera.viewRotationMatrix);
 
         // a malha foi gerada relativa à câmera de construção; o deslocamento a mantém colada no mundo entre reconstruções
         float offX = (float) (current.camX() - camX);

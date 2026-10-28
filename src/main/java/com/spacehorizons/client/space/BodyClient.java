@@ -43,6 +43,11 @@ public final class BodyClient {
         return BodyRenderer.diagView;
     }
 
+    /** Diagnóstico do autoteste: o relógio do céu usado no último quadro. */
+    public static double diagClock() {
+        return BodyRenderer.diagClock;
+    }
+
     /** Diagnóstico do autoteste: escala X e Y da projeção do último quadro. */
     public static double diagM00() {
         return BodyRenderer.diagM00;

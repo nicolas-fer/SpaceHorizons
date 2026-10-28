@@ -19,6 +19,7 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.IndexType;
+import com.spacehorizons.client.FrameBob;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.client.atmosphere.AtmosphereClient;
 import com.spacehorizons.planet.atmosphere.AtmosphereModel;
@@ -103,6 +104,8 @@ final class BodyRenderer {
     static volatile double @Nullable [] diagStageView;
     /** Diagnóstico: o maior desvio (elemento da matriz, ~radianos) entre a vista dos corpos e a do estágio desde o último zero, medido a CADA quadro. */
     static volatile double diagMaxLayerDiff;
+    /** Diagnóstico: o relógio do céu usado no quadro (o esperado do autoteste precisa do mesmo instante, não o do tick). */
+    static volatile double diagClock;
     static volatile double diagM00;
     static volatile double diagM11;
     static volatile double @Nullable [] diagEarthNdc;
@@ -188,6 +191,7 @@ final class BodyRenderer {
 
         // os corpos se movem: tudo neste frame é do mesmo instante (relógio do Overworld + parcial do frame)
         double clock = SpaceSun.clock(level);
+        diagClock = clock;
         // de onde se olha: o chão/altitude de um planeta do mod ou o espaço aberto; nos outros mundos não há o que desenhar
         SkyObserver observer = SkyObserver.of(level, camX, camY, camZ, clock).orElse(null);
         if (observer == null) {
@@ -344,7 +348,7 @@ final class BodyRenderer {
                 (float) meshBasis[2], (float) meshBasis[5], (float) meshBasis[8], 0.0F,
                 0.0F, 0.0F, 0.0F, 1.0F);
         model.translation((float) centerX, (float) centerY, (float) centerZ).scale((float) scale).mul(rotation);
-        mvp.set(projection).mul(camera.viewRotationMatrix).mul(model);
+        mvp.set(projection).mul(FrameBob.matrix()).mul(camera.viewRotationMatrix).mul(model);
         if (BodyClient.diagOn && candidate.body() == SolarSystem.EARTH) {
             Vector3f ndc = mvp.transformProject(0.0F, 0.0F, 0.0F, new Vector3f());
             diagEarthNdc = new double[] {ndc.x, ndc.y};
