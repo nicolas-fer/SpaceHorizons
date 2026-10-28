@@ -551,3 +551,10 @@ Também verificados: cada observador recebe só os OUTROS (o piloto do foguete s
 - Medido no `shipascent` (2 rodadas com o SAS em estabilizar e o empuxo manual): o erro de proa no coasto ficou em 0,11 grau com o sinal certo do comando (com o sinal trocado ia a 180 graus). Mas a queima não fecha a órbita: no começo o periastro está 45 mil blocos abaixo do apoastro (a órbita da subida passa dentro do planeta), o acelerador fica cheio, a excentricidade cai a 0,034 e depois sobe; o apoastro foge (6.000 -> 364.000 blocos) e a órbita abre (e 1,05). Com escala de 400 e de 30.000 blocos, o resultado é o mesmo. Critério e < 0,01 não atingido; `runClientTestShipascent` com 4 falhas, não commitado.
 - Desorbitação: não implementada nesta rodada (depende de uma órbita fechada que a circularização ainda não entrega). O rascunho do retrógrado e da queima até a entrada ficou fora do commit.
 - Próximo passo sugerido: a queima começar com o periastro já acima da superfície (por exemplo, circularizar com a lei de Δv do primeiro corte, ou checar a órbita da subida antes da troca).
+
+### Alvo congelado da queima (28/10/2026, depois da tentativa acima)
+
+- `CircularBurn` (puro, com teste): o alvo do periastro é o apoastro do começo da queima menos 0,5%, congelado; o acelerador é clamp((alvo − periastro)/escala, 0,15, 1), com a escala = distância inicial ao alvo; para por e < 0,008, por e subir 0,002 acima do menor visto, ou pelo periastro no raio atual menos a margem. `HorizontalBurnTest` 2/2 (queima passando do circular para com o motor e e < 0,01 + altitude).
+- Com a lei no shipascent (sinal do comando corrigido, SAS em estabilizar): e 0,26 -> 0,0176 (apoastro 9.299, periastro 5.375 blocos de altitude), a queima para pela subida de e. Critério e < 0,01 NÃO atingido: a proa fica até 35 graus do empuxo durante a queima (o empuxo muda rápido com a velocidade radial do periastro interno). Patch (fora do commit): scratchpad ascent-circularlaw.patch.
+- O recálculo do alvo a cada tick NÃO reproduz a fuga do apoastro no teste puro (e cai a 0,0079); a causa no jogo não foi confirmada.
+- Desorbitação: não implementada (sem órbita fechada abaixo de 0,01).
