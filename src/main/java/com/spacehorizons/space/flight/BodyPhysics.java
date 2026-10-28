@@ -111,16 +111,21 @@ public record BodyPhysics(SolarSystem.Body body, double mu, double radius, doubl
         return gravityAt(radius);
     }
 
+    /**
+     * A atmosfera do corpo. Sem parâmetros no catálogo (Vênus e Mercúrio, até a F2) é {@link AtmosphereModel#NONE}: na física de voo da F1 eles
+     * não têm ar. A atmosfera densa de Vênus (arrasto, calor e paraquedas) entra com o JSON do planeta, na F2; a F1 só chega à órbita.
+     */
     public AtmosphereModel atmosphere() {
-        return body == SolarSystem.SUN ? AtmosphereModel.NONE : AtmosphereModel.of(body.planet());
+        return body == SolarSystem.SUN || !com.spacehorizons.planet.Planets.hasSpec(body.planet()) ? AtmosphereModel.NONE : AtmosphereModel.of(body.planet());
     }
 
     /**
      * Densidade relativa (a da Terra ao nível do mar = 1) da atmosfera na superfície, para o arrasto e o calor do voo: Marte tem
-     * ar de verdade para o céu, mas fino, então o paraquedas e o arrasto valem uma fração do da Terra. 1 onde não há ar.
+     * ar de verdade para o céu, mas fino, então o paraquedas e o arrasto valem uma fração do da Terra. 1 onde não há ar (e onde o corpo ainda
+     * não tem JSON: Vênus e Mercúrio na F1, tratados como sem atmosfera na física de voo).
      */
     public double surfaceDensity() {
-        return body == SolarSystem.SUN ? 1.0 : com.spacehorizons.planet.Planets.spec(body.planet()).atmosphere().surfaceDensity();
+        return body == SolarSystem.SUN || !com.spacehorizons.planet.Planets.hasSpec(body.planet()) ? 1.0 : com.spacehorizons.planet.Planets.spec(body.planet()).atmosphere().surfaceDensity();
     }
 
     /** Densidade do ar para o arrasto e o calor na altitude dada: a curva do modelo vezes a densidade de superfície do corpo. */

@@ -107,6 +107,12 @@ final class MissionSim {
         return this;
     }
 
+    /** Faz da missão a de um destino interno (Vênus, Mercúrio): sem pouso, termina em órbita (ver {@link MissionPilot#toPlanet}). */
+    MissionSim toPlanet(com.spacehorizons.space.flight.Planner planner, double orbitAltitude, int orbitTicks) {
+        this.pilot.toPlanet(planner, orbitAltitude, orbitTicks);
+        return this;
+    }
+
     /** Roda até o fim da missão (ou {@code maxTicks}). */
     void run(int maxTicks) {
         while (this.tick < maxTicks && !this.pilot.finished() && !this.crashed) {

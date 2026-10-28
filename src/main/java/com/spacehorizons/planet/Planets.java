@@ -52,6 +52,11 @@ public final class Planets {
         return Optional.ofNullable(SPECS.get(id)).map(PlanetSpec::definition);
     }
 
+    /** O planeta tem parâmetros no catálogo (JSON)? Vênus e Mercúrio não têm até a F2: existem só na física e no céu. */
+    public static boolean hasSpec(PlanetDefinition planet) {
+        return SPECS.containsKey(planet.id());
+    }
+
     /**
      * Parâmetros completos de um planeta do catálogo. Pelo id: uma definição com a mesma identidade e outros números (testes
      * com outra semente) usa os parâmetros do planeta de mesmo id.

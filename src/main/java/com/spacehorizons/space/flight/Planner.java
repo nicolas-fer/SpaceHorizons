@@ -123,6 +123,13 @@ public final class Planner {
         return destination;
     }
 
+    /** O ponto de queima {@code psiDeg} (graus, em I) está dentro do arco de queima, a pelo menos {@code marginFraction} do comprimento do arco das duas pontas? */
+    public boolean insideArc(double psiDeg, double marginFraction) {
+        double span = arcEndDeg - arcStartDeg;
+        double relative = Math.toDegrees(wrap2Pi(Math.toRadians(psiDeg - arcStartDeg)));
+        return relative >= marginFraction * span && relative <= (1.0 - marginFraction) * span;
+    }
+
     /** Δv de uma injeção a partir da órbita circular de raio {@code r}: o mínimo para sair da esfera da Terra mais {@code margin}. */
     private double injectionAt(double r, double margin) {
         return Math.sqrt(from.mu() * (2.0 / r - 2.0 / (r + from.soiExitRadius()))) - from.circularSpeed(r) + margin;
