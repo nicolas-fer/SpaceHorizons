@@ -1,12 +1,12 @@
 # Planetas distantes do sistema solar (etapa 4 dos tiers)
 
-Escrito em 28/10/2026. Só plano: nenhum código de jogo, nenhum JSON, nenhuma arte nesta etapa. Estado de partida e
-contexto em `docs/PLANO_TIERS.md` (seções 1, 6, 9 e 11), `docs/GERADOR_PLANETAS.md` (formato dos planetas) e
-`docs/TIER2_IDS.md` (motores do Tier 2). Os números abaixo saem de fórmulas de Kepler com as constantes do código
-(`Heliocentric`: μ do sol 4,3865e10, ano da Terra 240.000 ticks, órbita da Terra 4.000.000 blocos; `FlightConstants`:
-G0 0,08, ISP 1.600 ticks = 128 b/t). Onde a fórmula é uma estimativa (Δv de captura com a órbita baixa a 5.000 de
-altitude, tempo com esfera finita), está marcado. Todo número de transferência real sai do planejador em jogo e
-prevalece sobre esta tabela.
+Escrito em 28/10/2026 e revisado no mesmo dia com as decisões do usuário (ver a seção de decisões fechadas). Só plano:
+nenhum código de jogo, nenhum JSON, nenhuma arte nesta etapa. Estado de partida e contexto em `docs/PLANO_TIERS.md`
+(seções 1, 6, 9 e 11), `docs/GERADOR_PLANETAS.md` (formato dos planetas) e `docs/TIER2_IDS.md` (motores do Tier 2). Os
+números abaixo saem de fórmulas de Kepler com as constantes do código (`Heliocentric`: μ do sol 4,3865e10, ano da Terra
+240.000 ticks, órbita da Terra 4.000.000 blocos; `FlightConstants`: G0 0,08, ISP 1.600 ticks = 128 b/t). Onde a fórmula é
+uma estimativa (Δv de captura com a órbita baixa a 5.000 de altitude, tempo com esfera finita), está marcado. Todo número
+de transferência real sai do planejador em jogo e prevalece sobre esta tabela.
 
 ## Decisões fechadas pelo usuário (28/10/2026)
 
@@ -14,21 +14,50 @@ prevalece sobre esta tabela.
   pousáveis) e **Ceres/cinturão**.
 - Viagens longas: **física real** (a mesma da seção 11 do `PLANO_TIERS.md`), **motores do Tier 2** e **`/tick rate` em
   cruzeiro**. Sem comprimir a escala além da atual e sem aceleração automática nova.
+- **Júpiter maior, luas mais longe** (D1 e D2, com números de 5 massas e 3 raios da Terra; ver seção 1). Não vale a proposta
+  de 1,5 massa e 2 raios.
+- **Vênus com densidade 4** (D4), **Ceres no Tier 2** (D5) e **radiação com dano a partir da F5** (D11).
+
+| # | Decisão tomada | Resultado no plano |
+|---|---|---|
+| D1 | Júpiter com massa maior (μ 5 Terras, 0,099 do μ do sol) | Júpiter com 5 massas da Terra, gravidade 0,556 g |
+| D2 | Raio de Júpiter de 3 Terras (não o real de 11,2) | Raio 312.912; luas com compressão 5× (era 8×) |
+| D3 | Dominância por menor r/SOI, Vênus com massa real | Seção 4.1; sobreposição Terra-Vênus tratada pela regra |
+| D4 | Densidade do ar de Vênus = 4 | Paraquedas a 0,25 b/t (seção 3.2.1) |
+| D5 | Ceres no Tier 2 | Seção 2.1 e resumo |
+| D6 | Júpiter só no céu e na física, com zona de espaço, sem dimensão | Seção 4.4 |
+| D7 | Luas com dia síncrono e período orbital do mod | Seções 3.3 a 3.6 (períodos novos) |
+| D8 | Europa sem oceano na F3 | Seção 3.4 |
+| D9 | Gases tóxicos só visuais e vácuo até a F5 | Seção 3.3 |
+| D10 | Calisto pousável, com base de reabastecimento na F5 | Seção 3.6 |
+| D11 | Dano de radiação só a partir da F5 | Seção 3.9 |
+| D12 | Hélio-3 da órbita de Júpiter como item opcional na F5 | Seção 3.8 |
+| D13 | Vênus com dia retrógrado | Seção 4.5 |
+| D14 | Gravidade real de Ceres; salto com teto, medido na F4 | Seção 4.6 |
+| D15 | Eclipses de Júpiter nas luas fora desta etapa | Seção 4.7 |
+
+Regra de tiers (resumo): Mercúrio e Vênus, só ida com o foguete grande do Tier 1; ida e volta com o nuclear (Tier 2). Ceres,
+Tier 2 (D5). Júpiter, Tier 2. Luas, Tier 2 com ressalva de ida e volta (D16).
 
 ## Resumo
 
 - A escala atual (órbitas em razão real, ano de 10 dias do jogo) **cabe para Vênus, Mercúrio e Ceres sem mudança**. Júpiter
   e suas luas **não cabem como a razão real pede**: a massa real de Júpiter (318 vezes a da Terra) daria um μ maior que o
-  do sol deste mod, e o raio real de Júpiter (11,2 vezes o da Terra) deixaria as luas, em órbita comprimida, fora da esfera dele.
-  Por isso Júpiter sai **com 1,5 massa da Terra e 2 raios da Terra** (decisões D1 e D2), e as luas ficam com órbitas
-  comprimidas ~8× em relação aos tamanhos. A gravidade de superfície de cada lua continua real.
+  do sol deste mod. O raio real (11,2 vezes o da Terra) também não serve: com a órbita de Io comprimida, Io ficaria a
+  213.000 da superfície, e a esfera dela encostaria nela.
+- Por isso Júpiter sai com **5 massas da Terra e 3 raios da Terra** (D1 e D2): μ = 0,099 do μ do sol (com 1,5 Terra era
+  0,030), esfera de influência de **8.259.000** e gravidade de superfície de **0,556 g**. As luas ficam com órbitas
+  comprimidas **5×** (era 8×), todas dentro da esfera de Júpiter e sem esferas de luas se tocando. A gravidade de superfície
+  de cada lua continua real.
 - **Conflito de esferas com Vênus**: a esfera da Terra (834.000) e a de Vênus (555.500) se sobrepõem, porque Vênus está a
-  1.108.000 da Terra no conjunção. A solução proposta é a regra de dominância pelo **menor r/SOI**, sem mudar massa de
-  Vênus (D3).
+  1.108.000 da Terra no conjunção. A solução é a regra de dominância pelo **menor r/SOI**, sem mudar massa de Vênus (D3).
+- **Saturno futuro** (D17): com a regra de Júpiter (5 massas), uma esfera de Saturno na distância real (9,54 UA) sobrepõe a de
+  Júpiter. A recomendação é tratar como o caso Terra-Vênus (seção 6).
 - Tempo de viagem com esfera finita (estimativa a calibrar com Marte, que deu 0,39 do Hohmann): Vênus ~32 min, Mercúrio
-  ~23 min, Ceres ~1h43, Júpiter ~3h38 a 20 ticks/s. Com `/tick rate 300`: 2 min, 1,5 min, 7 min e 15 min.
-- Tier por destino (com os motores do Tier 2): Mercúrio e Vênus, só ida com o foguete grande do Tier 1; ida e volta com o
-  nuclear (Tier 2). Ceres cabe no Tier 1 (ida e volta, D5). Júpiter e luas, Tier 2 (nuclear no limite, fusão com folga).
+  ~23 min, Ceres ~1h43, Júpiter ~3h38 a 20 ticks/s. Com `/tick rate 300`: 2 min, 1,5 min, 7 min e 15 min. Dentro de Júpiter,
+  as luas levam de 31 min (Io) a 3h52 (Calisto) a 20 ticks/s, e de 2 a 15 min com `/tick rate 300` (seção 2.3).
+- Ida (Terra → superfície): Mercúrio ~176 b/t, Vênus ~160, Ceres ~129, Júpiter (até a órbita) ~164, luas entre ~227 e ~237.
+  Ida e volta de Júpiter com o nuclear (425) tem folga; ida e volta de Ganimedes e Calisto não cabem no nuclear (D16).
 
 ---
 
@@ -48,34 +77,45 @@ Terra. Esfera de influência (Laplace, `SOI = a·(μ/μ_sol)^0,4`).
 | Terra | 4.000.000 | 1,000 | 240.000 (10 dias) | 104.304 | 655.360 | 1 | 1 | 833.852 | 8,0 |
 | Marte | 6.096.000 | 1,524 | 451.532 (18,8 dias) | 55.510 | 348.160 | 0,107 | 0,38 | 520.268 | 9,4 |
 | Ceres | 11.080.000 | 2,77 | 1.106.448 (46,1 dias) | 7.688 | 48.304 | 1,57e-4 | 0,029 | 69.500 | 9,0 |
-| **Júpiter** (decisão) | 20.812.000 | 5,203 | 2.848.341 (118,7 dias) | **208.608** (2 Terras) | 1.310.720 | **1,5** (D1) | **0,375** | **≈5.105.000** | 24 |
+| **Júpiter** (D1, D2) | 20.812.000 | 5,203 | 2.848.341 (118,7 dias) | **312.912** (3 Terras) | 1.966.080 | **5** (D1) | **0,556** | **≈8.259.000** | 26 |
 
-Luas de Júpiter (órbita comprimida, raio e massa reais em razão à Terra; μ_J = 1,5 Terra):
+Júpiter: μ = 5 × 8,703e8 = 4,3515e9, μ/μ_sol = 0,0992, SOI = 20.812.000 × 0,0992^0,4 = 20.812.000 × 0,3968. O período não
+muda (depende só do sol). A densidade média fica perto da de antes (5/3³ = 0,185 da Terra, ~1,0 g/cm³, igual ao 1,5/2³ do
+plano anterior), com 3,3 vezes mais massa. Gravidade de superfície = 5/3² = 0,556 g.
+
+Luas de Júpiter (órbita comprimida **5×**, era 8×; raio e massa reais em razão à Terra; μ_J = 5 Terras):
 
 | Lua | a (blocos) | a (raios de Júpiter) | Período orbital (dias do jogo) | Raio | Circunferência | μ (vs Terra) | μ / μ_J | g (× Terra) | SOI | SOI / raio | Pousável |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Io | 834.000 | 4,0 | 132.400 (5,5) | 29.823 | 187.376 | 0,0149 | 1,0% | 0,183 | 132.000 | 4,4 | sim |
-| Europa | 1.327.000 | 6,4 | 265.900 (11,1) | 25.553 | 160.560 | 0,0080 | 0,5% | 0,134 | 163.800 | 6,4 | sim |
-| Ganimedes | 2.117.000 | 10,2 | 535.600 (22,3) | 43.125 | 270.944 | 0,0248 | 1,7% | 0,145 | 410.000 | 9,5 | sim |
-| Calisto | 3.723.000 | 17,9 | 1.249.000 (52,0) | 39.461 | 247.936 | 0,0180 | 1,2% | 0,126 | 634.500 | 16 | sim (talvez) |
+| Io | 1.381.000 | 4,4 | 154.600 (6,4) | 29.823 | 187.376 | 0,0149 | 0,30% | 0,183 | 134.900 | 4,5 | sim |
+| Europa | 2.197.000 | 7,0 | 310.250 (12,9) | 25.553 | 160.560 | 0,0080 | 0,16% | 0,134 | 167.300 | 6,5 | sim |
+| Ganimedes | 3.505.000 | 11,2 | 625.000 (26,0) | 43.125 | 270.944 | 0,0248 | 0,50% | 0,145 | 419.400 | 9,7 | sim |
+| Calisto | 6.165.000 | 19,7 | 1.457.900 (60,7) | 39.461 | 247.936 | 0,0180 | 0,36% | 0,126 | 648.700 | 16 | sim (D10) |
 
-Os períodos das luas são para μ_J = 1,5 Terra (escalam com a raiz de 1,08/1,5 se D1 mudar). A massa de cada lua está em
-razão real à Terra, então a gravidade de superfície é a real; isso pesa 1 a 2% da massa de Júpiter, contra ~0,005% na
-vida real (é a consequência da D1).
+Como a compressão é a mesma para as quatro luas (5×), as distâncias saem da razão real de cada uma (Io 66,2 raios da Terra,
+Calisto 295,5) divididas por 5, e o raio de Júpiter (3 Terras) entra só no cálculo em raios de Júpiter. Os períodos são
+para μ_J = 5 Terras (T = 2π·√(a³/μ_J)): se D1 mudar, escalam com a raiz da razão de μ. A massa de cada lua está em razão real
+à Terra, então a gravidade de superfície é a real; a massa de cada lua fica em 0,16 a 0,5% da de Júpiter, contra 0,002 a
+0,008% na vida real (é a consequência da D1).
 
 ### 1.2 Verificação de que as esferas não se tocam e contêm os corpos
 
 | Verificação | Conta | Resultado |
 |---|---|---|
-| Esfera de cada corpo contém o próprio raio com folga | menor SOI/raio: Mercúrio 2,5; Io 4,4 | ok, mas as esferas de Mercúrio e de Io ficam justas: a zona de espaço (4,8% do raio, como Marte) cabe |
+| Esfera de cada corpo contém o próprio raio com folga | menor SOI/raio: Mercúrio 2,5; Io 4,5 | ok, mas as esferas de Mercúrio e de Io ficam justas: a zona de espaço (4,8% do raio, como Marte) cabe |
 | Esfera da Terra contém a Lua | 600.000 + 96.270 × 1,05 = 701.000 ≤ 834.000 | ok (como hoje) |
 | Esfera de Marte não toca a da Terra | distância mínima 2.096.000 vs soma 1.353.600 | ok |
-| **Esfera de Vênus não toca a da Terra** | distância mínima 1.108.000 (conjunção) vs soma 1.389.400 | **falha: 281.000 de sobreposição** (D3) |
-| Esfera de Júpiter contém as luas | Calisto: 3.723.000 + 634.500 = 4.357.500 ≤ 5.105.000 | ok com folga (com histerese de 5%: 4.850.000 de entrada) |
-| Esferas das luas não se tocam | Io 834k+132k vs Europa 1.327k−164k: folga 360k; Europa 1.327k+164k vs Ganimedes 2.117k−410k: folga 216k; Ganimedes 2.117k+410k vs Calisto 3.723k−635k: folga 561k | ok |
-| Esfera de cada lua fica longe da superfície de Júpiter | Io: 834.000 − 132.000 = 702.000 vs raio de Júpiter 208.608 | ok |
-| Júpiter e Terra não se tocam | distância mínima 16.800.000 | ok |
-| Luas inteiras dentro da esfera de Júpiter (raio de Júpiter de 2 Terras, não 11,2) | com 11,2 Terras, a esfera teria ~1,3 milhão e a Calisto ficaria fora | motivo da D2 |
+| **Esfera de Vênus não toca a da Terra** | distância mínima 1.108.000 (conjunção) vs soma 1.389.400 | **falha: 281.000 de sobreposição** (D3, regra de dominância) |
+| Esfera de Júpiter contém as luas | Calisto: 6.165.000 + 648.700 = 6.813.700 ≤ 8.259.000 (entrada a 95%: 7.846.000) | ok, com folga de ~1,0 milhão |
+| Esferas das luas não se tocam | Io 1.381k+135k vs Europa 2.197k−167k: folga 513k; Europa 2.197k+167k vs Ganimedes 3.505k−419k: folga 722k; Ganimedes 3.505k+419k vs Calisto 6.165k−649k: folga 1.592k | ok |
+| Esfera de cada lua fica longe da superfície de Júpiter | Io: 1.381.000 − 135.000 = 1.246.000 vs raio de Júpiter 312.912 (folga de 933.000) | ok |
+| Júpiter e Terra não se tocam | distância mínima 16.800.000 vs soma 8.259.000 + 833.852 = 9.093.000 | ok |
+| Esfera de Júpiter não toca a de Ceres | distância mínima 9.732.000 (conjunção) vs soma 8.259.000 + 69.500 = 8.329.000 | ok, folga 1,4 milhão |
+| Esfera de Júpiter e a de Saturno futuro (9,537 UA = 38.148.000) | distância mínima 17.336.000 vs soma com Saturno de massa igual à de Júpiter (SOI ~15.140.000): 23.400.000 | **sobrepõe** (D17): cabe só se μ_Saturno ≤ 1,4 Terra (SOI ≤ 9.077.000) |
+| Raio real de Júpiter (11,2 Terras = 1.168.200) com a órbita comprimida | Io a 1.381.000 − 1.168.200 = 213.000 da superfície; a esfera de Io (135.000) chega a 78.000 dela | ruim: a D2 (raio real) continua fora |
+
+Nota sobre o raio: a esfera de influência depende só de μ e de a, não do raio. O que o raio muda é a folga entre a órbita da
+lua e a superfície, que é o que a linha do raio real mostra.
 
 ### 1.3 Por que a massa de Júpiter não é a real
 
@@ -98,9 +138,9 @@ Dias do jogo = 24.000 ticks. Um ano da Terra = 10 dias. Júpiter: 118,7 dias por
 | Foguete | Isp (ticks) | ve (b/t) | Δv cheio do painel | O que cabe |
 |---|---|---|---|---|
 | Tier 1, o da missão M (`MarsSimTest`) | 1.600 | 128 | 292,6 | Marte ida e volta com folga (166,8 para ir a Marte e pousar) |
-| Tier 1, maior químico (2x2x2 + tanque 2x2x8) | 1.700 | 136 | 346 | ida para qualquer destino desta etapa; ida e volta no limite |
-| Tier 2, nuclear 2x2x2 + hidrogênio 2x2x8 (8 barras) | 3.400 | 272 | 425 | ida e volta de Vênus, Mercúrio e luas |
-| Tier 2, fusão 3x3x3 (27.000 mB de He-3) | 11.000 | 880 | 708 | folga para ida e volta de qualquer destino |
+| Tier 1, maior químico (2x2x2 + tanque 2x2x8) | 1.700 | 136 | 346 | ida para qualquer destino desta etapa; ida e volta de Vênus e Mercúrio no limite; ida e volta de Júpiter no limite (274 a 315) |
+| Tier 2, nuclear 2x2x2 + hidrogênio 2x2x8 (8 barras) | 3.400 | 272 | 425 | ida e volta de Vênus e Mercúrio; ida e volta de Júpiter com folga; luas só na ida, ou ida e volta de Io com aerofreio (D16) |
+| Tier 2, fusão 3x3x3 (27.000 mB de He-3) | 11.000 | 880 | 708 | folga para ida e volta de qualquer destino, luas inclusas (D16) |
 
 Isp do nuclear e da fusão: `EngineType` (2x2x2 do nuclear: 3.400; da fusão: 11.000 ticks). O nuclear 2x2x2 tem a vida de 8
 barras (256.000 mB de hidrogênio).
@@ -111,26 +151,41 @@ Saída da Terra: órbita baixa de 5.000 de altitude (v circular 89,2), Δv até 
 `√(v∞² + v_esc²) − v_c`, com v_esc = 126,2. O desconto de apoastro (~8 b/t, medido em Marte: 37,4 raw contra 29,6
 medido) é aplicado nas injeções.
 
+Captura em Júpiter e nas luas: mesmo método, com a órbita baixa a 5.000 de altitude do corpo (estimativa, como a da Terra).
+Em Júpiter, `r = 312.912 + 5.000`, μ_J = 4,3515e9, v_c = 117,0, v_esc = 165,5. Transferência de Júpiter para a lua:
+Hohmann a partir da órbita baixa de Júpiter, com `v_p − v_c` na saída e `v_m − v_a` de chegada (v∞ da lua).
+
 | Destino | Δv heliocêntrico de saída (v∞) | Δv de injeção (raw → com desconto) | Δv de captura (órbita a 5.000 de altitude) | Δv de pouso (vácuo) | Total ida (Terra → superfície) | Total ida e volta |
 |---|---|---|---|---|---|---|
 | Marte (de referência) | 10,4 | 37,4 → 29,6 (medido) | 22,7 (com freio) + 5,3 | 0,7 (medido) | 166,8 (medido) | — |
 | **Mercúrio** | 26,5 | 39,7 → **~32** | 24,6 | ~40 (sem ar) | **~176** | ~236–276 |
 | **Vênus** | 8,8 | 37,3 → **~29** | 34,6 | ~15 (aerofreio e paraquedas, D4) | **~160** | ~287–327 |
 | **Ceres** | 22,2 | 38,9 → **~31** | 14,4 | ~5 | **~129** | ~147–189 |
-| **Júpiter** (órbita) | 30,9 | 40,7 → **~33** | 34,1 (com μ_J = 1,5 Terra) | — | **~148** (até a órbita) | — |
-| **Europa** (pouso) | — | Júpiter → órbita de Europa: 24,4 + 11,0 (captura) | — | ~15 | **~198** | — |
-| **Io** (pouso) | — | 20,5 + 11,5 | — | ~15 | **~195** | — |
-| **Ganimedes** (pouso) | — | 27,2 + 12,0 | — | ~15 | **~202** | — |
-| **Calisto** (pouso) | — | 29,2 + 10,6 | — | ~15 | **~203** | — |
+| **Júpiter** (órbita) | 30,9 | 40,7 → **~33** | **49,6** (era 34,1; μ_J = 5 Terras, raio 3 Terras) | — | **~164** (até a órbita) | — |
+| **Europa** (pouso) | — | Júpiter → órbita de Europa: **37,6** + **15,7** (captura) | — | ~15 | **~232** | — |
+| **Io** (pouso) | — | Júpiter → órbita de Io: **32,2** + **15,6** | — | ~15 | **~227** | — |
+| **Ganimedes** (pouso) | — | Júpiter → órbita de Ganimedes: **41,4** + **15,3** | — | ~15 | **~236** | — |
+| **Calisto** (pouso) | — | Júpiter → órbita de Calisto: **44,4** + **13,4** | — | ~15 | **~237** | — |
+
+Os valores de Júpiter e das luas foram recalculados nesta revisão (antes: Europa 24,4 + 11,0; Io 20,5 + 11,5; Ganimedes
+27,2 + 12,0; Calisto 29,2 + 10,6). A viagem da Terra até Júpiter (saída, injeção e v∞ de chegada) não muda: a órbita de
+Júpiter é a mesma. A captura é o que mudou (34,1 para 49,6), porque μ_J triplicou e a órbita baixa tem mais velocidade de
+escape. As luas sobem 5 a 10 b/t de Δv por causa da órbita de Júpiter mais profunda.
 
 Volta (estimativa): subida ao espaço da superfície (Vênus ~92, Mercúrio ~35, Ceres ~4, luas de 15 a 20) + reinjeção para a
-Terra (Vênus 35, Mercúrio 25, Ceres 14, Júpiter 34) + captura na Terra (0 com aerofreio, até 41 sem). Para a volta de Júpiter
-e das luas, a viagem Júpiter → Terra soma ~94 a 135 b/t, contando a captura.
+Terra (Vênus 35, Mercúrio 25, Ceres 14, Júpiter 34) + captura na Terra (0 com aerofreio, até 41 sem). Para a volta de Júpiter,
+a viagem Júpiter → Terra soma **~110 a 151 b/t** (era 94 a 135): a parte da captura em Júpiter subiu 15,5 b/t e o resto é o
+mesmo. Para a volta de cada lua: subida (15 a 20) + transferência para a órbita de Júpiter (da mesma ordem da ida, 32 a 44) +
+Júpiter → Terra (110 a 151).
+
+Ida e volta, Tier 2 (faixas): Júpiter, 274 a 315 b/t (164 + 110 a 151); Io, 384 a 425 (227 + 157 a 198); Ganimedes, 402 a 448;
+Calisto, 406 a 452. A faixa de cada lua vai do aerofreio na Terra (volta pela captura de 0) até a captura sem aerofreio.
 
 Leitura do quadro: ida a Mercúrio, Vênus e Ceres cabe no maior químico do Tier 1; ida e volta de Vênus e Mercúrio cabem no
-Tier 1 só no limite e sem folga de massa; Júpiter e as luas exigem o nuclear (ida e volta ~300 a 340 b/t, no limite com o
-químico grande, folga com o nuclear de 425) ou a fusão (708). A separação de estágios (`PLANO_SOBREVIVENCIA.md`, etapa 6)
-não é pré-requisito para nenhum destino, mas daria folga para as viagens de Júpiter.
+Tier 1 só no limite e sem folga de massa. **Júpiter** exige o nuclear: ida e volta de 274 a 315 b/t, com folga de 110 a 150
+no nuclear de 425 (o químico grande de 346 cabe só no limite). **As luas** só cabem com a fusão (708) na ida e na volta; o
+nuclear serve à ida das luas, e à ida e volta de Io só com aerofreio na Terra (D16). A separação de estágios
+(`PLANO_SOBREVIVENCIA.md`, etapa 6) não é pré-requisito para nenhum destino, mas daria folga para as viagens de Júpiter e luas.
 
 ### 2.3 Tempo de transferência (ticks, a 20 ticks/s e a `/tick rate 300`)
 
@@ -145,6 +200,19 @@ Hohmann (a calibrar na F1).
 | Ceres | 310.562 | ~124.200 | 1 h 44 min | 6,9 min |
 | Júpiter | 655.449 | ~262.200 | 3 h 38 min | 14,6 min |
 | (Marte, medido) | 170.126 | 66.888 | 56 min | 3,7 min |
+
+A viagem até Júpiter muda pouco: o Hohmann heliocêntrico é o mesmo, e a esfera maior (8,26 milhões, era 5,1) só adianta a
+entrada no trecho final. O fator 0,4 segue como estimativa a calibrar na F3, sem mudança de número.
+
+Transferências entre luas (Hohmann dentro de Júpiter, a partir da órbita baixa de 5.000 de altitude até a órbita da lua,
+`π·√(a_t³/μ_J)`, sem fator de esfera: é o trecho inteiro dentro da esfera de Júpiter. Estimativa a calibrar na F3):
+
+| Destino | Hohmann (ticks) | a 20 ticks/s | com `/tick rate 300` |
+|---|---|---|---|
+| Io | 37.300 | 31 min | 2,1 min |
+| Europa | 67.150 | 56 min | 3,7 min |
+| Ganimedes | 125.900 | 1 h 45 min | 7,0 min |
+| Calisto | 277.900 | 3 h 52 min | 15,4 min |
 
 Captura, pouso, espera e correções somam poucos minutos a mais. Espera pela janela (abaixo) é o custo real.
 
@@ -164,7 +232,8 @@ Sinódico = `1/|1/T_Terra − 1/T_planeta|`. A janela é o ponto em que o planet
 A janela dura uma fração do sinódico: Marte, ~10% (52.000 de 512.300, medido). Para os outros, a largura é calculada pelo
 planejador genérico (F1) e não deve ser suposta. O relógio 0 ajusta a fase inicial de cada corpo (`MARS_PHASE0` hoje) para
 que a primeira janela abra entre 5.000 e 15.000 ticks de um mundo novo, como em Marte. O cálculo sai de
-`Heliocentric`, sem mudar o relógio.
+`Heliocentric`, sem mudar o relógio. As luas de Júpiter não têm janela: saem de órbita baixa de Júpiter quando o jogador
+quer, e a fase delas só importa para a chegada.
 
 Em síntese: **a espera costuma ser maior que a viagem**. Com `/tick rate 300`, a viagem a Júpiter leva ~15 min e a espera
 média ~7 min; a sessão inteira é dominada pela espera, que o `/tick rate` acelera na mesma proporção.
@@ -198,7 +267,7 @@ Perigos: calor de dia (~430 °C) e frio à noite (~−180 °C); sem ar (vácuo d
 |---|---|---|
 | `circumference` | 622.528 | razão real 0,950 |
 | `gravity` | 0,903 | real |
-| `day_length_ticks` | 76.740 (dia solar, retrógrado) | 116,75 dias terrestres; o sentido retrógrado é decisão de céu (ver 4.5) |
+| `day_length_ticks` | 76.740 (dia solar, retrógrado) | 116,75 dias terrestres; o sentido retrógrado é decisão de céu (D13, ver 4.5) |
 | Relevo | amplitude ~60; **planície basáltica** (`mare`) ampla, **tesserae** (terra alta fraturada, `highland`) com cordilheiras, vulcões em escudo densos (`volcanic`), crateras poucas e rasas | Vênus tem poucas crateras (superfície jovem) e muita lava |
 | `surface.types` | `mare` (basalto `minecraft:basalt`, reserva `blackstone`), `highland` (tesserae, `minecraft:terracotta` amarelado, reserva), `volcanic` (lava escura), `regolith` (crosta de enxofre, `minecraft:yellow_terracotta`) | cores amarelas e ocre |
 | `atmosphere` | presente, `surface_density` **4** (D4), `breathable: false`, `optical_depth` 2,0, `sky_color` `#d9c27a`, `fog_color` `#e8d49a`, nuvens `true` (véu espesso) | ver 3.2.1 |
@@ -217,7 +286,7 @@ depois).
 |---|---|---|
 | `circumference` | 187.376 | razão real 0,286 |
 | `gravity` | 0,183 | real |
-| `day_length_ticks` | 132.400 (síncrono, D7) | o período orbital do mod (5,5 dias) |
+| `day_length_ticks` | 154.600 (síncrono, D7) | o período orbital do mod com μ_J = 5 Terras (6,4 dias) |
 | Relevo | amplitude ~80; **vulcanismo**: muitos vulcões (`probability` alta, `height` ~110 com caldeira), planícies `mare` com `volcanic` em volta das calderas; montanhas curtas (`mountains`) | Io é o corpo mais vulcânico do sistema |
 | `surface.types` | `volcanic` (`minecraft:magma_block` no topo das calderas, reserva `red_terracotta`), `mare` (basalto), `highland` (enxofre amarelo, `minecraft:yellow_terracotta`) | enxofre amarelo |
 | `atmosphere` | `{"present": false}` (SO₂ rarefeito tratado como vácuo) | o traje trata como vácuo |
@@ -232,7 +301,7 @@ Perigos: lava e calor de caldeira, gases de SO₂ (tratados como vácuo na F3, D
 |---|---|---|
 | `circumference` | 160.560 | razão real 0,245 |
 | `gravity` | 0,134 | real |
-| `day_length_ticks` | 265.900 (síncrono, D7) | |
+| `day_length_ticks` | 310.250 (síncrono, D7) | período orbital do mod (12,9 dias) |
 | Relevo | amplitude ~30 (quase plana, baixo relevo); fissuras (`lineae`): sulcos longos feitos como `craters` estreitas e alinhadas (aproximação), `polar_ice` em grandes áreas | Europa é lisa e gelada |
 | `surface.types` | `polar_ice` (`minecraft:packed_ice`, topo `minecraft:ice`), `highland` (gelo sujo, reserva `minecraft:snow_block`), `crater_floor` (gelo azul `minecraft:blue_ice` nas fissuras) | |
 | `atmosphere` | `{"present": false}` | O₂ de 10⁻¹² bar, tratado como vácuo |
@@ -247,26 +316,26 @@ Perigos: radiação forte de Júpiter (ver 3.9); frio (~−160 °C), e a superf�
 |---|---|---|
 | `circumference` | 270.944 | razão real 0,413 |
 | `gravity` | 0,145 | real |
-| `day_length_ticks` | 535.600 (síncrono, D7) | |
+| `day_length_ticks` | 625.000 (síncrono, D7) | período orbital do mod (26,0 dias) |
 | Relevo | amplitude ~70; **sulcos** (terreno de gelo partido) e crateras de todos os tamanhos; planícies escuras (`mare` de gelo sujo) e claras (`highland`) | mistura de terreno antigo e novo |
 | `surface.types` | `highland` (gelo claro, `minecraft:snow_block`), `mare` (gelo escuro, `minecraft:dirt`/`minecraft:gray_concrete` reserva), `crater_floor` (gelo `minecraft:blue_ice`) | |
 | `atmosphere` | `{"present": false}` | |
 
 Perigos: radiação menor que Europa, frio (~−160 °C). Recurso: gelo e amônia (ideia, ver 3.8).
 
-### 3.6 Calisto (`callisto.json`) (talvez pousável, D10)
+### 3.6 Calisto (`callisto.json`) (pousável, D10)
 
 | Campo | Valor | Por quê |
 |---|---|---|
 | `circumference` | 247.936 | razão real 0,378 |
 | `gravity` | 0,126 | real |
-| `day_length_ticks` | 1.249.000 (síncrono, D7; 52 dias) | o dia mais longo entre os corpos pousáveis |
+| `day_length_ticks` | 1.457.900 (síncrono, D7; 60,7 dias) | o dia mais longo entre os corpos pousáveis |
 | Relevo | amplitude ~60; **crateras antigas** (as mais densas do sistema, tipo lunar), `highland` escuro, pouco relevo | Calisto é a mais craterizada das luas |
 | `surface.types` | `regolith` (gelo sujo, `minecraft:blackstone` com reserva), `crater_floor` (`minecraft:dark_prismarine`), `highland` (gelo claro) | cores escuras |
 | `atmosphere` | `{"present": false}` | |
 
 Perigos: frio (~−190 °C), radiação baixa (Calisto é a mais longe de Júpiter). É o destino de uma base de reabastecimento
-(gelo para hidrogênio), se D10 aprovar.
+(gelo para hidrogênio), como decidido em D10 (base na F5).
 
 ### 3.7 Ceres (`ceres.json`)
 
@@ -313,7 +382,7 @@ O traje de hoje trata oxigênio e vácuo (`PLANO_SOBREVIVENCIA.md`, etapa 2), co
 | Ganimedes | −160 °C | média | vácuo | isolamento |
 | Calisto | −190 °C | baixa | vácuo | isolamento |
 | Ceres | −100 °C | nenhuma | vácuo | isolamento; gravidade quase zero: propulsor do traje (ou cordas) |
-| Júpiter | não pousável | **muito alta** | — | blindagem (a nave do Tier 3 e o foguete); o dano na órbita é decisão (D11) |
+| Júpiter | não pousável | **muito alta** | — | blindagem (a nave do Tier 3 e o foguete); o dano na órbita entra na F5 (D11) |
 
 Consequência de design: dois atributos novos no traje, **temperatura** e **radiação**, cada um com faixa e isolamento
 (peças de Tier 2 de arte nova). O sol a 5,2 UA dá 3,7% da luz da Terra: **painel solar não serve em Júpiter nem nas luas**
@@ -360,7 +429,7 @@ Só I gira com a Terra (`Ry(θ_T)`). H e J não giram: a troca entre eles é tra
 ### 4.4 Zonas e dimensões
 
 - **Zona de espaço por corpo**: 4,8% do raio, como Marte (2.656 para 55.510 de raio). Mercúrio: ~1.910; Vênus: ~4.750;
-  Ceres: ~370; Io: ~1.425; Júpiter: sem zona de pouso (ver D6).
+  Ceres: ~370; Io: ~1.425; Júpiter: sem zona de pouso (D6).
 - **Dimensões novas** (`dimension_type`, mesmo id do planeta): `venus`, `mercury`, `io`, `europa`, `ganymede`, `callisto`,
   `ceres` (7). Júpiter sem dimensão (D6). Cada uma com a regra de `GERADOR_PLANETAS.md` (world preset, biomas, `Planets`).
 - **Mundos antigos não ganham dimensões novas** (`GERADOR_PLANETAS.md`): as dimensões novas aparecem só em mundos novos.
@@ -370,10 +439,11 @@ Só I gira com a Terra (`Ry(θ_T)`). H e J não giram: a troca entre eles é tra
 
 - Hoje: o céu desenha Sol, Terra, Lua e Marte (`SolarSystem.skyBodyOf` e `DETACHED` para planetas sem órbita).
 - Proposta: o céu desenha **o corpo pai da esfera atual, os irmãos e o sol**, em um orçamento de quadros. Ex.: do Europa,
-  Júpiter tem ~29° de diâmetro, Io ~5°, o sol ~0,1°. Do Vênus, a Terra tem o tamanho de um ponto a 1,1 milhão.
-- **Sentido do dia de Vênus** (retrógrado): decisão de céu (D13): sol nasce a oeste; recomendação: sim (fiel), com
-  custo de uma rotação negativa no `SkyBody`.
-- Distant Horizons: o planeta inteiro para Júpiter tem circunferência de 1,31 milhão e não tem superfície de chunk; a malha
+  Júpiter tem ~16° de diâmetro (2 × 312.912 / 2.197.000 rad), Io ~4°, o sol ~0,1°. Do Vênus, a Terra tem o tamanho de um
+  ponto a 1,1 milhão.
+- **Sentido do dia de Vênus** (retrógrado): decisão de céu (D13, decidido: sim, sol nasce a oeste, fiel), com custo de uma
+  rotação negativa no `SkyBody`.
+- Distant Horizons: o planeta inteiro para Júpiter tem circunferência de 1,97 milhão e não tem superfície de chunk; a malha
   orbital já cuida de planetas sem chunk (como Marte), e Júpiter sai só pela malha. Não há LOD de chunk para ele.
 
 ### 4.6 Precisão, física e gravidade
@@ -386,12 +456,12 @@ Só I gira com a Terra (`Ry(θ_T)`). H e J não giram: a troca entre eles é tra
 - **Limite do mundo**: o vanilla vai até ±29.999.984 de coordenada. Júpiter a 20,8 milhões está dentro desse limite.
   Confirmar que nenhum corpo fica além dele.
 - **Gravidade de Ceres** (0,029 g): o salto do jogador e a queda do voo precisam de teto (com a gravidade real, um pulo
-  leva minutos). Decisão de atributo `GRAVITY` por corpo, com salto de 1 a 2 blocos de altura? (D14: recomendação de
-  manter a gravidade real e medir o salto antes).
+  leva minutos). Decisão de atributo `GRAVITY` por corpo, com salto de 1 a 2 blocos de altura? (D14: gravidade real e medir
+  o salto antes).
 - **Dano de queda**: o `gravity` do JSON já escala o dano de queda; em Ceres, a queda vale quase nada (confirmar).
 - **Relógio e fase**: o relógio é o `SpaceClock` (ticks), e cada corpo tem fase inicial (`*_PHASE0`) com a primeira janela
-  entre 5.000 e 15.000. Períodos de Júpiter e das luas somam o 2,8 milhões do ano de Júpiter; o relógio é `long`/`double`
-  e não estoura.
+  entre 5.000 e 15.000. Os períodos das luas (6,4 a 60,7 dias de jogo) e o de Júpiter (118,7 dias) cabem no relógio; o relógio
+  é `long`/`double` e não estoura.
 - **`/tick rate` em cruzeiro**: 300 ticks/s, cada tick do voo precisa caber em ~3 ms (sem chunk e sem render). O cliente
   acompanha o relógio (como hoje). Medir o custo por tick do voo a 300 ticks/s na F1.
 
@@ -400,6 +470,7 @@ Só I gira com a Terra (`Ry(θ_T)`). H e J não giram: a troca entre eles é tra
 | Risco | Efeito | Mitigação |
 |---|---|---|
 | Overlap Terra-Vênus no `SoiTracker` | troca de esfera oscila entre dois corpos | dominância por r/SOI (D3) + autoteste `overlap` na F1 |
+| Overlap Júpiter-Saturno futuro (D17) | a mesma oscilação, com Saturno | a mesma regra de D3; decidir a massa de Saturno quando ele entrar no plano |
 | Júpiter fora da escala real (D1, D2) | a física de Júpiter não bate com os livros | documentar no README e no painel; é o trade-off aprovado |
 | Precisão do float no céu e no voo | a nave treme a 20 milhões | double no estado, float só relativo à câmera |
 | Custo de tick a 300 ticks/s | servidor atrasa e o cruzeiro vira lento | medir na F1; se estourar, o `/tick rate` vai até 150 em cruzeiro |
@@ -420,9 +491,9 @@ resultado em `run-test/`).
 |---|---|---|---|
 | **F1** | Vênus e Mercúrio no céu e na física (sem pouso): JSON de planeta (sem superfície final), `Orbit` na árvore, dominância por r/SOI, `Planner` genérico (com Marte como caso de regressão), janela e fase inicial, céu com Vênus e Mercúrio | ida Terra → esfera de Vênus e captura em órbita; Δv de injeção e captura dentro de ±3 b/t da estimativa da seção 2.2; tempo de ida dentro de ±25% de 38.400 ticks; 0 mudanças de quadro na órbita (como `marsorbit`); a nave atravessa a sobreposição com Terra sem trocar de corpo fora da regra; `/tick rate 300` sem atraso de tick acima de 3 ms | `venustrip`, `mercurytrip`, `overlap` (novo, 3 trechos) |
 | **F2** | Pouso em Vênus e Mercúrio: dimensões `venus` e `mercury`, world preset, biomas, zona de espaço, pouso com paraquedas em Vênus, pouso a motor em Mercúrio | pouso vertical < 1,0 b/t em Vênus (com paraquedas) e Mercúrio; traje de temperatura em Mercúrio (sem dano em 20 min de dia, com o traje) | `venusland`, `mercuryland` |
-| **F3** | Júpiter e as luas: árvore de três níveis, `Planner` para lua, dimensões de Io, Europa e Ganimedes (e Calisto se D10), zonas, pouso | Júpiter em órbita (sem pouso) com o Tier 2 (nuclear ou fusão), pouso em Io, Europa e Ganimedes; esfera da lua contida em Júpiter; cruzeiro Júpiter → lua a 300 ticks/s | `jupitertrip`, `moonsland` |
+| **F3** | Júpiter e as luas: árvore de três níveis, `Planner` para lua, dimensões de Io, Europa e Ganimedes (e Calisto, D10), zonas, pouso | Júpiter em órbita (sem pouso) com o Tier 2 (nuclear ou fusão), pouso em Io, Europa e Ganimedes; esfera da lua contida em Júpiter; cruzeiro Júpiter → lua a 300 ticks/s; Δv de captura de Júpiter dentro de ±3 b/t de 49,6 | `jupitertrip`, `moonsland` |
 | **F4** | Ceres: JSON, dimensão, pouso de gravidade mínima, sais e gelo | pouso em Ceres com velocidade < 1 b/t; salto e queda com teto (D14) | `ceres` |
-| **F5** | Conteúdo e recursos: materiais da seção 3.8 (enxofre, nióbio, tório, gelo, sais, amônia), geradores geotérmico e de radiação, traje de temperatura e radiação (arte nova pela skill), receitas, conquistas, hélio-3 da órbita de Júpiter (D12), trecho da história ligado ao sistema externo | receitas e itens em `TIER2_IDS.md` (contrato de ids para a arte); conquistas de primeiro pouso; regressão `ship*`, `tier2`, `mars`, `marsorbit` sem falhas | `planetcontent` (novo) |
+| **F5** | Conteúdo e recursos: materiais da seção 3.8 (enxofre, nióbio, tório, gelo, sais, amônia), geradores geotérmico e de radiação, traje de temperatura e radiação (arte nova pela skill), dano de radiação (D11), receitas, conquistas, hélio-3 da órbita de Júpiter (D12), trecho da história ligado ao sistema externo | receitas e itens em `TIER2_IDS.md` (contrato de ids para a arte); conquistas de primeiro pouso; regressão `ship*`, `tier2`, `mars`, `marsorbit` sem falhas | `planetcontent` (novo) |
 
 **Ordem por dependência**: F1 antes de tudo (é a árvore de corpos). F2 e F3 podem andar em paralelo depois da F1
 (Júpiter depende da árvore de três níveis, que é da F1). F4 depois de F3 (usa o mesmo caminho de lua). F5 em paralelo
@@ -435,23 +506,12 @@ novos e fica perto de 30 minutos (a regressão de hoje é de 24).
 
 ## 6. Decisões em aberto (para o usuário)
 
+Restaram só as decisões que surgiram das contas desta revisão. As D1 a D15 estão fechadas (seção de decisões fechadas).
+
 | # | Decisão | Opções | Recomendação |
 |---|---|---|---|
-| **D1** | Massa de Júpiter | (a) 1,5 Terras, gravidade 0,375 g; (b) 3 Terras, 0,75 g, esfera de 6,7 milhões; (c) 10 Terras, 2,5 g, esfera de 10,9 milhões | **(a)**: menor esfera que contém as luas; gravidade de Júpiter só aparece no painel (não pousável) |
-| **D2** | Raio de Júpiter | (a) 2 Terras (208.608); (b) real, 11,2 Terras (1,17 milhão), que não cabe na esfera | **(a)**: a Calisto ficaria fora da esfera com (b) |
-| **D3** | Vênus e a esfera da Terra se sobrepõem | (a) regra de dominância por r/SOI, Vênus com massa real; (b) reduzir a massa de Vênus a ~0,24 Terra (quebra a gravidade real de 0,9 g) | **(a)** |
-| **D4** | Densidade do ar de Vênus (`surface_density`) | (a) 4 (paraquedas 0,25 b/t); (b) 65 (real, paraquedas a 0,06 b/t, ~27 min de queda); (c) 1 (Terra) | **(a)**: a queda fica jogável e a atmosfera ainda é densa no visual |
-| **D5** | Ceres: Tier 1 ou Tier 2 | (a) Tier 2 (como os destinos distantes); (b) Tier 1 (ida e volta cabem em 292,6 b/t, ~147 a 189) | **(a)**, para seguir a regra de que destinos distantes abrem o Tier 2 |
-| **D6** | Júpiter tem dimensão? | (a) só no céu e na física, com zona de espaço (sem pouso); (b) dimensão de nuvens sem chão | **(a)** |
-| **D7** | Dia das luas (síncrono ou real) | (a) síncrono com o período orbital do mod (5,5 a 52 dias de jogo); (b) dias reais de cada lua (1,8 a 16,7 dias de jogo, sem sincronia) | **(a)**: é o que a física pede; dias reais dão 1,8 dia de jogo a Io, que não cabe no mod |
-| **D8** | Oceano sob o gelo de Europa | (a) fora desta etapa; (b) bloco de água subterrânea com mecânica nova | **(a)** |
-| **D9** | Gases tóxicos (SO₂ de Io, CO₂ de Vênus) | (a) só visual e vácuo; (b) dano de gás no traje | **(a)** até a F5; o traje de temperatura já cobre Vênus |
-| **D10** | Calisto pousável | (a) sim, com base de reabastecimento na F5; (b) não, só órbita | **(a)**: é a lua mais craterizada e fica longe de Júpiter, então a radiação é baixa |
-| **D11** | Dano de radiação | (a) sem dano na F3, só barra no HUD; (b) dano real e blindagem | **(b)** a partir da F5 (é a razão de ir a Europa e Io, mas precisa de traje antes) |
-| **D12** | Hélio-3 da atmosfera de Júpiter | (a) coletor em órbita na F5; (b) só He-3 da Lua | **(a)** como item opcional na F5 |
-| **D13** | Vênus com dia retrógrado | (a) sim; (b) prógrado | **(a)** |
-| **D14** | Gravidade de Ceres (salto e queda) | (a) gravidade real e salto com teto; (b) gravidade de 0,1 g (mais jogável) | **(a)**, medir o salto na F4 antes de mudar |
-| **D15** | Eclipses de Júpiter nas luas | (a) fora desta etapa; (b) sombra com efeito de luz | **(a)** |
+| **D16** | Tier para ida e volta das luas | (a) fusão (708 b/t) para ida e volta das luas; (b) nuclear (425) com aerofreio na volta: cabe só Io (384 a 425), não cabe Ganimedes (402 a 448) nem Calisto (406 a 452) | **(a)**: com as órbitas novas, o nuclear serve à ida das luas. Io é o único que cabe, e só no limite |
+| **D17** | Saturno futuro e a esfera de Júpiter (5 massas) | (a) aceitar a sobreposição com a regra de dominância por r/SOI (D3), como Terra-Vênus; (b) limitar a massa de Saturno a 1,4 Terra; (c) Júpiter de 2 Terras (esfera de 5,7 milhões), que deixa Saturno de até 2,4 Terras | **(a)**: Saturno na distância real não tem massa real nesta escala (μ de 95 Terras é maior que o μ do sol). Tratar a sobreposição como a de Terra-Vênus, sem mudar massas; decidir o Saturno quando ele entrar no plano |
 
 ---
 
@@ -460,3 +520,5 @@ novos e fica perto de 30 minutos (a regressão de hoje é de 24).
 - Nenhuma mudança de código, JSON ou arte nesta etapa. Os números são de fórmula com as constantes do código; o planejador
   e os autotestes da F1 medem o que aqui é estimativa (fator 0,4 do Hohmann, desconto de apoastro, janelas, Δv de pouso).
 - Antes da F1: rodar o planejador de Marte com a nova árvore e checar que `marstrip` e `marsorbit` continuam verdes.
+- Revisão de 28/10/2026: os números de Júpiter e das luas foram recalculados com as fórmulas da seção 1 e 2 (μ_J = 5
+  Terras, raio de 3 Terras, compressão 5×). A viagem da Terra até Júpiter não muda, porque depende só do sol.
