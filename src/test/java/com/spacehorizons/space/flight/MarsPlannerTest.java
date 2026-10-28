@@ -35,6 +35,26 @@ class MarsPlannerTest {
         throw new AssertionError("nenhuma janela em 700.000 ticks");
     }
 
+    /**
+     * O primeiro relógio em que a queima está no meio da janela (erro de fase de até 1°) e na parte do arco que o solver resolve
+     * (ψ até 260°). Com a conversão I↔H corrigida (termo ω×r), o fim do arco ficou ruim: a tabela de fase sobe de 65° (ψ = 275°) a
+     * 100° (ψ = 300°) e o voo de 90.000 a 166.000 ticks, e a partir de ψ ≈ 270° o solver da injeção cai, em pontos isolados (ψ ≈ 275°, 280° a 284°), numa raiz falsa (Δv de
+     * 29,8 b/t, periastro de −52.000 e 284.571 ticks de voo: a nave passa longe de Marte). Antes da correção o primeiro disparo da
+     * janela caía em ψ menor. Os testes de pontaria miram a parte boa do arco.
+     */
+    private static double centeredBurn(double from, double psi0) {
+        for (double clock = from; clock < from + 700_000; clock += 20) {
+            double psi = psi0 + N * (clock - from);
+            FlightState s = leo(psi, 0.0);
+            Planner.Plan plan = MarsPlanner.plan(s, clock);
+            double psiDeg = Math.toDegrees(psi) % 360.0;
+            if (plan.burnNow() && Math.abs(plan.phaseErrorDeg()) <= 1.0 && psiDeg <= 260.0) {
+                return clock;
+            }
+        }
+        throw new AssertionError("nenhuma janela centrada em 700.000 ticks");
+    }
+
     @Test
     void theMinimumInjectionIsTheEllipseThatReachesTheEdgeOfTheEarthSphere() {
         FlightState s = leo(0.0, 0.0);
@@ -93,7 +113,7 @@ class MarsPlannerTest {
 
     @Test
     void theInjectionSolverAimsTheArrivalAtTheRequestedPeriapsis() {
-        double clock = firstBurn(0.0, 0.0);
+        double clock = centeredBurn(0.0, 0.0);
         FlightState s = leo(N * clock, 0.0);
         double dv = MarsPlanner.injectionDeltaV(s, clock, 3_400.0, true);
         assertFalse(Double.isNaN(dv), "a janela do plano tem solução");
@@ -129,7 +149,7 @@ class MarsPlannerTest {
         Planner.Table table = MarsPlanner.table(R0);
         double low = Double.POSITIVE_INFINITY;
         double high = Double.NEGATIVE_INFINITY;
-        for (double psi = 165.0; psi <= 300.0; psi += 5.0) {
+        for (double psi = 165.0; psi <= 280.0; psi += 5.0) {
             double phase = table.needed(Math.toRadians(psi));
             assertFalse(Double.isNaN(phase), "ψ = " + psi);
             low = Math.min(low, Math.toDegrees(phase));

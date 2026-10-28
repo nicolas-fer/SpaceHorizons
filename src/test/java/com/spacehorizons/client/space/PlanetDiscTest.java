@@ -18,8 +18,8 @@ class PlanetDiscTest {
         // a normal perpendicular à luz (o meio do terminador): metade do brilho
         double half = PlanetDisc.brightness(1, 0, 0, 0, 0, 1);
         assertEquals(0.5, half, 0.05);
-        double a = PlanetDisc.brightness(0.02, 0, 1, 0, 0, 1);
-        double b = PlanetDisc.brightness(0.04, 0, 1, 0, 0, 1);
+        double a = PlanetDisc.brightness(Math.sqrt(1 - 0.0004), 0, 0.02, 0, 0, 1);
+        double b = PlanetDisc.brightness(Math.sqrt(1 - 0.0016), 0, 0.04, 0, 0, 1);
         assertTrue(a < b, "o brilho cresce ao longo do terminador");
     }
 

@@ -1,7 +1,6 @@
 package com.spacehorizons.client.space;
 
 import java.nio.ByteBuffer;
-import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -51,14 +50,14 @@ public final class PlanetDisc {
     static final int VERTEX_COUNT = SEGMENTS * 3 + (RING.length - 2) * SEGMENTS * 6;
 
     /** Cor (0xRRGGBB) de cada planeta do céu, provisória. */
-    private static final Map<SolarSystem.Body, Integer> RGB = new EnumMap<>(SolarSystem.Body.class);
+    private static final Map<SolarSystem.Body, Integer> RGB = new java.util.IdentityHashMap<>();
 
     static {
         RGB.put(SolarSystem.VENUS, 0xF5E6B3);
         RGB.put(SolarSystem.MERCURY, 0xB8B0A2);
     }
 
-    private static final Map<SolarSystem.Body, PlanetDisc> DISCS = new EnumMap<>(SolarSystem.Body.class);
+    private static final Map<SolarSystem.Body, PlanetDisc> DISCS = new java.util.IdentityHashMap<>();
 
     private final int rgb;
     private @Nullable GpuBuffer buffer;

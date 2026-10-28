@@ -47,23 +47,23 @@ class PlannerInternosTest {
 
     @Test
     void theIdealPhaseAtTheBurnPointIsTheMeasuredOne() {
-        // medido (não o Hohmann do plano, que supõe a saída do centro da Terra): Vênus 314° (−46°) em ψ = 0; Mercúrio 157° em ψ = 30°
+        // medido (não o Hohmann do plano, que supõe a saída do centro da Terra), com o termo ω×r da rotação de I: Vênus 311,4° (−48,6°) em ψ = 0; Mercúrio 12,0° em ψ = 30° (antes da correção: 314,4° e 156,6°)
         Planner.Estimate venus = Planner.EARTH_TO_VENUS.estimate(R0, 0.0);
         Planner.Estimate mercury = Planner.EARTH_TO_MERCURY.estimate(R0, 30.0);
         assertNotNull(venus);
         assertNotNull(mercury);
-        assertEquals(314.4, venus.idealPhaseDeg(), 0.5);
-        assertEquals(156.6, mercury.idealPhaseDeg(), 0.5);
-        assertEquals(52_371.0, venus.transferTicks(), 500.0);
-        assertEquals(50_828.0, mercury.transferTicks(), 500.0);
+        assertEquals(311.4, venus.idealPhaseDeg(), 0.5);
+        assertEquals(12.0, mercury.idealPhaseDeg(), 0.5);
+        assertEquals(49_038.0, venus.transferTicks(), 500.0);
+        assertEquals(76_523.0, mercury.transferTicks(), 500.0);
     }
 
     @Test
     void theFirstWindowsOpenWhereTheMeasuredArcSaysAndAreNotTheHohmannOnes() {
         double venus = firstWindow(Planner.EARTH_TO_VENUS);
         double mercury = firstWindow(Planner.EARTH_TO_MERCURY);
-        assertEquals(970.0, venus, 20.0);
-        assertEquals(1_920.0, mercury, 20.0);
+        assertEquals(520.0, venus, 20.0); // antes do ω×r: 970
+        assertEquals(47_680.0, mercury, 20.0); // antes do ω×r: 1.920
         // a janela de Vênus e a de Mercúrio caem no arco medido (Vênus de −30° a 110°; Mercúrio de 0° a 100°)
         Planner.Plan pv = Planner.EARTH_TO_VENUS.plan(leo(N * venus, 0.0), venus);
         Planner.Plan pm = Planner.EARTH_TO_MERCURY.plan(leo(N * mercury, 0.0), mercury);
@@ -84,10 +84,10 @@ class PlannerInternosTest {
 
     @Test
     void theHeliocentricExitOfMercuryIsTheHohmannOne() {
-        // plano, seção 2.2: v∞ de saída de Mercúrio 26,5 (é o que a injeção dimensionada pela transferência dá)
+        // plano, seção 2.2: v∞ de saída de Mercúrio 26,5 pelo Hohmann (a estimativa do arco, com o ω×r, dá 37,8; antes da correção, 26,5)
         Planner.Estimate e = Planner.EARTH_TO_MERCURY.estimate(R0, 30.0);
         assertNotNull(e);
-        assertEquals(26.5, e.departureVinf(), 26.5 * 0.15);
+        assertEquals(37.8, e.departureVinf(), 0.5);
         assertEquals(26.5, Planner.EARTH_TO_MERCURY.hohmannDepartureVinf(), 0.1);
     }
 

@@ -659,3 +659,61 @@ de queima diferentes, para o planejamento, a injeção, a chegada, o erro de pon
   de meio de curso 0,003, 0,019, 0,003 e 0,009 b/t (as mesmas da seção 11.5), pouso em Marte no tick 91.496 (11.5: 91.506).
 - `marsorbit`: 9/0 (CHECK PASSOU em todos os marcos e no pisca "0 mudanças do conjunto de corpos em 12 sequências").
 - `mars`: 10/0 (CHECK PASSOU).
+
+## 10. F1, rodada 3: resultado parcial
+
+Escopo desta rodada: corrigir o termo ω×r da conversão I↔H, conferir Marte em jogo e pôr o disco de Vênus e Mercúrio no céu. Ficam
+para a próxima: painel com destino, piloto genérico (`MissionPilot`) para Vênus e Mercúrio e os autotestes `venustrip`, `mercurytrip`
+e `overlap`. A F1 continua em andamento.
+
+**A correção (confirmada).** `SoiTracker.earthToSun`/`sunToEarth` e `FrameBridge.absoluteVelocityInEarthSystem`/`stateRelativeTo`
+convertiam a velocidade de I para H só com a rotação, sem o termo ω×r da rotação de I (a Terra gira em volta do sol, e I com ela).
+Novo `Heliocentric.earthSystemFrameTerm`. `SoiTrackerFrameTest` compara a conversão com a diferença finita da posição absoluta, nos
+dois sentidos: antes da correção vx saía −68,34 contra −79,81 e vz −2,54 contra −20,0; depois, iguais. A correção fica (decisão do
+coordenador) porque Marte continuou funcionando em jogo.
+
+**Marte em jogo com a correção (antes → depois)**
+
+| Teste | Antes | Depois |
+|---|---|---|
+| `marstrip` (viagem completa, `-PshOnly=marstrip`) | injeção 30,53 b/t; pouso no tick 91.496 | injeção 30,54 b/t; correções de meio de curso 0,002, 0,019, 0,007 e 0,019 b/t; chegada com periastro 3.488, corrigido para 3.398 (0,181 b/t); captura de 42,85 b/t; **pouso no tick 77.125** (voo 14.371 ticks mais curto; combustível restante 32.906 mB) |
+| `marsorbit` | 9/0 | 9/0 |
+| `mars` | 10/0 | 10/0 |
+
+O voo ficou mais curto porque a velocidade heliocêntrica de quem sai da esfera da Terra agora inclui o arrasto de I; a janela cai em
+outra fase (a tabela de fase ideal de Marte em ψ = 225° passou de 37,6° para 43,1° e o tempo de voo de 61.657 para 56.674 ticks).
+
+**Os 284.571 ticks do `MarsPlannerTest` não são o voo de Marte: são uma raiz falsa do solver da injeção.** O teste queimava na
+primeira janela do plano (relógio 6.040, ψ = 280°, fase 70,8°). Ali o solver devolve Δv de 29,83 b/t (abaixo do plano, 30,64),
+periastro de −52.271 e 284.571 ticks: a nave não chega a Marte. Varrendo as janelas: em ψ ≈ 280° a 284° (e em pontos isolados desde
+ψ ≈ 270°, como o relógio 13.680 com 300.935 ticks) o solver cai nessa raiz; fora desses pontos a mesma janela dá Δv de 30,5 a 30,9 e 60.000
+a 83.000 ticks (relógio 13.640: 75.134 ticks, periastro 2.880). Antes da correção o primeiro disparo da janela caía em ψ menor. Também
+a tabela de fase ideal sobe no fim do arco: ψ = 275° dá 65,0° e 84.080 ticks; 285° dá 73,1° e 99.509; 300° dá 100,3° e 166.454 (antes,
+o teste exigia máximo de 60° a 75° e voo abaixo de 160.000). O teste de pontaria passou a mirar a parte boa do arco (ψ até 260°, meio
+da janela) e a tabela é conferida até ψ = 280°. **Pendência para a próxima rodada**: tornar o solver robusto no fim do arco ou
+encurtar o arco de queima de Marte (e o piloto não deve queimar ali); o `marstrip` não foi afetado porque queimou em ψ menor.
+
+**Números novos de Vênus e Mercúrio (física corrigida)** (em parênteses, o valor da seção 9 antes da correção)
+
+| Grandeza | Vênus | Mercúrio |
+|---|---|---|
+| Fase ideal (Vênus em ψ = 0°; Mercúrio em ψ = 30°) | 311,4° (314,4°) | 12,0° (156,6°) |
+| Tempo de voo na estimativa | 49.038 (52.371) | 76.523 (50.828) |
+| v∞ de saída (estimativa do arco) | não remedido | 37,8 (26,5) |
+| Primeira janela | relógio 520, ψ = 24° (970) | relógio 47.680, ψ = 52° (1.920) |
+| Δv de injeção na janela | 29,64 | 29,64 |
+
+Vênus: a janela em 520 fica (decisão do coordenador: fases iniciais mantidas); a F1 não a move para 5.000 a 15.000. Mercúrio: a primeira
+janela foi para 47.680 (quase um período sinódico depois: 76.101) porque a fase ideal mudou de 157° para 12°; também fica. Não foram
+remedidos nesta rodada: arco com solução, v∞ de chegada e Δv de captura de Vênus e Mercúrio (a estimativa de Mercúrio da seção 9, item
+5, depende disso). Os números da seção 9 que usam a conversão I↔H antiga valem como "antes da correção"; **os medidos aqui substituem as
+estimativas do plano nos itens de fase, tempo e v∞ de saída** (decisão do coordenador).
+
+**Testes que mudaram de referência**: `MarsPlannerTest` (2), `PlannerInternosTest` (3: fase ideal, janelas, v∞ de Mercúrio) e
+`PlannerMarsIgualdadeTest` (3: a igualdade bit a bit com o `MarsPlanner` anterior deixou de valer; os valores são agora a referência
+do código corrigido, com pontos da janela no lugar dos que ficaram sem solução).
+
+**Céu.** `client/space/PlanetDisc` desenha Vênus e Mercúrio como disco com fase (sombreado de Lambert com terminador suave, cor chapada
+provisória; a arte final de nuvens e crateras é de outra etapa), por `BodyRenderer.drawPlanetDiscs`, com a lista em
+`SolarSystem.SKY_PLANETS`. `PlanetDiscTest` (4) cobre brilho, terminador, halo e a contagem de vértices. Compila e passa nos testes
+unitários; **não foi visto em jogo** (🧪): falta o autoteste `overlap`/print do céu.
