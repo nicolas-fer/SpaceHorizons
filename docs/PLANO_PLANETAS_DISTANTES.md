@@ -35,9 +35,11 @@ de transferência real sai do planejador em jogo e prevalece sobre esta tabela.
 | D13 | Vênus com dia retrógrado | Seção 4.5 |
 | D14 | Gravidade real de Ceres; salto com teto, medido na F4 | Seção 4.6 |
 | D15 | Eclipses de Júpiter nas luas fora desta etapa | Seção 4.7 |
+| D16 | Ida e volta das luas de Júpiter exige o motor de fusão (708 b/t); o nuclear serve só à ida | Seção 2 |
+| D17 | Saturno futuro na distância real com a regra de dominância por r/SOI (como Terra-Vênus, D3) | Seção 1 |
 
 Regra de tiers (resumo): Mercúrio e Vênus, só ida com o foguete grande do Tier 1; ida e volta com o nuclear (Tier 2). Ceres,
-Tier 2 (D5). Júpiter, Tier 2. Luas, Tier 2 com ressalva de ida e volta (D16).
+Tier 2 (D5). Júpiter, Tier 2. Luas: ida com o nuclear, ida e volta só com fusão (D16).
 
 ## Resumo
 
@@ -506,12 +508,7 @@ novos e fica perto de 30 minutos (a regressão de hoje é de 24).
 
 ## 6. Decisões em aberto (para o usuário)
 
-Restaram só as decisões que surgiram das contas desta revisão. As D1 a D15 estão fechadas (seção de decisões fechadas).
-
-| # | Decisão | Opções | Recomendação |
-|---|---|---|---|
-| **D16** | Tier para ida e volta das luas | (a) fusão (708 b/t) para ida e volta das luas; (b) nuclear (425) com aerofreio na volta: cabe só Io (384 a 425), não cabe Ganimedes (402 a 448) nem Calisto (406 a 452) | **(a)**: com as órbitas novas, o nuclear serve à ida das luas. Io é o único que cabe, e só no limite |
-| **D17** | Saturno futuro e a esfera de Júpiter (5 massas) | (a) aceitar a sobreposição com a regra de dominância por r/SOI (D3), como Terra-Vênus; (b) limitar a massa de Saturno a 1,4 Terra; (c) Júpiter de 2 Terras (esfera de 5,7 milhões), que deixa Saturno de até 2,4 Terras | **(a)**: Saturno na distância real não tem massa real nesta escala (μ de 95 Terras é maior que o μ do sol). Tratar a sobreposição como a de Terra-Vênus, sem mudar massas; decidir o Saturno quando ele entrar no plano |
+Nenhuma: D16 e D17 foram fechadas pelo usuário em 28/10/2026 (seção de decisões fechadas).
 
 ---
 
