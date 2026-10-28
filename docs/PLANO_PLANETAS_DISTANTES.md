@@ -791,3 +791,6 @@ buracos. `VenusSimTest`. Referências atualizadas: `PlannerInternosTest` (fase, 
 - `overlap` (Terra-Vênus): a sobreposição das esferas não foi tocada nesta rodada.
 - Painel: `RocketTelemetryBuilder` ainda usa o planejador de Marte; o par vem de `Planner` (`destination()`).
 - Marte: o arco de queima encurtou para 272,5° e o piloto queima com |erro de fase| ≤ 1° e ψ fora dos 10% das pontas.
+
+**Marte em jogo depois da rodada 4 (sem regressão):** `marstrip` (`-PshOnly=marstrip`) pousa no tick 76.744 (rodada 3: 77.125; injeção 30,65 b/t em fase 57,3°, 32.848 mB sobrando);
+`marsorbit` 9/0; `mars` 10/0. `./gradlew build` verde.
