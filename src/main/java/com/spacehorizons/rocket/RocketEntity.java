@@ -198,6 +198,22 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         return this.stats;
     }
 
+    /** O destino do planejador interplanetário do painel (índice em {@code Planner.DESTINATIONS}: Marte, Vênus, Mercúrio); só o servidor o guarda. */
+    private int destination;
+
+    public int destination() {
+        return this.destination;
+    }
+
+    public void setDestination(int index) {
+        this.destination = Math.floorMod(index, com.spacehorizons.space.flight.Planner.DESTINATIONS.size());
+    }
+
+    /** A tecla de destino do painel: passa para o próximo (Marte, Vênus, Mercúrio, Marte...). */
+    public void cycleDestination() {
+        this.setDestination(this.destination + 1);
+    }
+
     /** Autoteste: a nave obedece ao comando do teste mesmo sem ninguém sentado (a tripulação fica em pé no convés). */
     public void setDevtestPilot(boolean on) {
         this.flight.setDevtestPilot(on);
@@ -1052,6 +1068,7 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         output.putByte("FlightMode", this.flightMode().id());
         output.putByte("SasMode", this.sasMode());
         output.putFloat("Heat", this.heat());
+        output.putByte("Destination", (byte) this.destination);
         output.store("Attitude", QUATERNION_CODEC, List.of(this.attitude.x, this.attitude.y, this.attitude.z, this.attitude.w));
         if (this.isVirtual()) {
             // a posição real (virtual) acompanha a entidade na troca de dimensão, que a recria por NBT, até o primeiro passo do voo
@@ -1085,6 +1102,7 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         this.setFlightMode(FlightMode.byId(input.getByteOr("FlightMode", FlightMode.LANDED.id())));
         this.entityData.set(SAS_MODE, input.getByteOr("SasMode", (byte) 0));
         this.entityData.set(HEAT, input.getFloatOr("Heat", 0.0F));
+        this.setDestination(input.getByteOr("Destination", (byte) 0));
         input.read("Attitude", QUATERNION_CODEC).ifPresent(q -> this.setAttitude(new Quaternionf(q.get(0), q.get(1), q.get(2), q.get(3))));
         this.flight.load(input);
         double virtualY = input.getDoubleOr("VirtualY", Double.NaN);

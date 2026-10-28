@@ -21,7 +21,7 @@ import com.spacehorizons.space.flight.FrameBridge.Local;
 import com.spacehorizons.space.flight.HorizontalBurn;
 import com.spacehorizons.space.flight.Kepler;
 import com.spacehorizons.space.flight.LunarPlanner;
-import com.spacehorizons.space.flight.MarsPlanner;
+import com.spacehorizons.space.flight.Planner;
 import com.spacehorizons.space.flight.Orbit;
 import com.spacehorizons.space.flight.RocketStats;
 import com.spacehorizons.space.flight.TransferPlanner;
@@ -75,9 +75,18 @@ final class MissionPilot {
     private final Terrain terrain;
     private final Consumer<String> log;
 
-    /** A missão é a de Marte (depois da órbita baixa vai à janela da injeção interplanetária, não à da TLI). */
+    /**
+     * A missão é interplanetária (depois da órbita baixa vai à janela da injeção, não à da TLI): Marte por padrão, ou o destino de
+     * {@link #toPlanet}. As fases e os campos {@code mars*} servem a qualquer destino do {@link Planner} (os nomes são de quando só havia Marte).
+     */
     private boolean mars;
-    private MarsPlanner.@Nullable Plan marsPlan;
+    private Planner.@Nullable Plan marsPlan;
+    /** O par origem → destino que o piloto usa: janela, injeção, correções e previsão da chegada. */
+    private Planner planner = Planner.EARTH_TO_MARS;
+    /** Altitude do periastro da chegada e da órbita de captura no destino. */
+    private double destAltitude = MARS_ORBIT_ALTITUDE;
+    /** O destino tem pouso (Marte)? Vênus e Mercúrio na F1 não: a missão termina na órbita capturada. */
+    private boolean destLand = true;
     /** Decolagem DE Marte até a órbita de espera (cenário {@code marsorbit}): sobe, circulariza, fica em órbita e desce de volta. */
     private boolean marsLaunch;
     /** Ticks que o piloto fica na órbita de Marte antes de frear para descer. */
@@ -151,6 +160,101 @@ final class MissionPilot {
         this.mars = true;
         return this;
     }
+
+    /**
+     * Faz do piloto o da missão ao destino de {@code planner} (Vênus, Mercúrio): as mesmas fases {@code MARS_*} (janela, injeção, voo com
+     * correções, captura), com o periastro e a órbita em {@code orbitAltitude} sobre o destino. Sem pouso (é da F2): a missão termina com a
+     * nave em órbita do destino, {@code orbitTicks} ticks depois da captura.
+     */
+    MissionPilot toPlanet(Planner planner, double orbitAltitude, int orbitTicks) {
+        this.mars = true;
+        this.planner = planner;
+        this.destAltitude = orbitAltitude;
+        this.destLand = false;
+        this.orbitWait = orbitTicks;
+        return this;
+    }
+
+    /**
+     * Restringe a queima da injeção ao trecho {@code [psiMinDeg, psiMaxDeg]} do arco de queima (ψ em I, graus). Para Mercúrio, onde o Δv de
+     * captura vai de 38 a 94 b/t ao longo do arco (menor perto da ponta final), o piloto espera o ponto em que a captura é menor.
+     */
+    MissionPilot burnPsiRange(double psiMinDeg, double psiMaxDeg) {
+        this.burnPsiMin = psiMinDeg;
+        this.burnPsiMax = psiMaxDeg;
+        return this;
+    }
+
+    private double burnPsiMin = Double.NaN;
+    private double burnPsiMax = Double.NaN;
+
+    private boolean psiAllowed(double psiDeg) {
+        if (Double.isNaN(this.burnPsiMin)) {
+            return true;
+        }
+        double span = this.burnPsiMax - this.burnPsiMin;
+        double relative = Math.toDegrees(Math.atan2(Math.sin(Math.toRadians(psiDeg - this.burnPsiMin)), Math.cos(Math.toRadians(psiDeg - this.burnPsiMin))));
+        return relative >= 0.0 && relative <= span;
+    }
+
+    /**
+     * O que a viagem interplanetária mediu, para o autoteste conferir contra o {@link Planner} (NaN/0 onde a fase ainda não aconteceu).
+     *
+     * @param injectionTick tick do piloto em que a injeção começou; {@code injectionClock} o relógio
+     * @param injectionPlannedDv Δv da injeção que o plano sugeria (painel) e {@code injectionSolvedDv} o que o solver achou para o periastro pedido
+     * @param injectionSpentDv Δv que a queima gastou de fato (equação do foguete, em cima do combustível)
+     * @param plannedTransferTicks tempo de voo até a órbita do destino que o plano previa
+     * @param plannedCaptureDv Δv de captura que a estimativa do plano previa para o ponto da queima
+     * @param entryTick tick em que a nave entrou na esfera do destino; {@code entryPeriapsis} o periastro (altitude) da hipérbole nessa hora
+     * @param entryRelativeSpeed velocidade relativa ao destino na entrada
+     * @param captureSpentDv Δv que a queima de captura gastou; {@code captureTick} o tick em que a órbita fechou
+     * @param orbitBound a órbita final em volta do destino é ligada; {@code orbitApoapsis}/{@code orbitPeriapsis} em altitude
+     * @param orbitBody o corpo em volta do qual a nave termina
+     */
+    record Report(int injectionTick, double injectionClock, double injectionPlannedDv, double injectionSolvedDv, double injectionSpentDv,
+            double plannedTransferTicks, double plannedCaptureDv, int entryTick, double entryPeriapsis, double entryRelativeSpeed,
+            double captureSpentDv, int captureTick, boolean orbitBound, double orbitApoapsis, double orbitPeriapsis,
+            SolarSystem.@Nullable Body orbitBody, double destAltitude) {
+    }
+
+    private int repInjectionTick;
+    private double repInjectionClock = Double.NaN;
+    private double repPlannedDv = Double.NaN;
+    private double repSolvedDv = Double.NaN;
+    private double repSpentDv = Double.NaN;
+    private double repPlannedTransfer = Double.NaN;
+    private double repPlannedCapture = Double.NaN;
+    private int repEntryTick;
+    private double repEntryPeriapsis = Double.NaN;
+    private double repEntrySpeed = Double.NaN;
+    private double repCaptureSpent = Double.NaN;
+    private int repCaptureTick;
+    private boolean repOrbitBound;
+    private double repOrbitApo = Double.NaN;
+    private double repOrbitPeri = Double.NaN;
+    private SolarSystem.@Nullable Body repOrbitBody;
+
+    Report report() {
+        return new Report(this.repInjectionTick, this.repInjectionClock, this.repPlannedDv, this.repSolvedDv, this.repSpentDv, this.repPlannedTransfer,
+                this.repPlannedCapture, this.repEntryTick, this.repEntryPeriapsis, this.repEntrySpeed, this.repCaptureSpent, this.repCaptureTick,
+                this.repOrbitBound, this.repOrbitApo, this.repOrbitPeri, this.repOrbitBody, this.destAltitude);
+    }
+
+    /** O planejador do destino (testes e o autoteste conferem a viagem contra ele). */
+    Planner planner() {
+        return this.planner;
+    }
+
+    /** O nome do destino nos logs. */
+    private String destName() {
+        SolarSystem.Body d = this.planner.destination();
+        return d == SolarSystem.MARS ? "Marte" : d == SolarSystem.VENUS ? "Vênus" : d == SolarSystem.MERCURY ? "Mercúrio" : d.planet().id().getPath();
+    }
+
+    /** Fração do arco de queima, nas duas pontas, em que o piloto não queima (perto das pontas a janela é estreita e o solver perde a solução). */
+    static final double ARC_MARGIN = 0.10;
+    /** Erro de fase máximo (graus) da queima: o meio da janela de ±2° do plano. */
+    static final double BURN_PHASE_TOLERANCE_DEG = 1.0;
 
     /**
      * Taxa do relógio do voo (relógio por tick), a mesma que o voo usa para o chão girar: 0 com o relógio pausado (o autoteste pausa). Usada no
@@ -921,26 +1025,36 @@ final class MissionPilot {
             this.marsPlan = null;
         }
         if (this.marsPlan == null || this.ticks - this.planTick >= 20) {
-            this.marsPlan = MarsPlanner.plan(st, clock, 1.0);
+            this.marsPlan = this.planner.plan(st, clock, 1.0);
             this.planTick = this.ticks;
             if (!this.marsPlan.usable()) {
-                fail(s, "o planejador de Marte não vale: " + this.marsPlan.status());
+                fail(s, "o planejador de " + destName() + " não vale: " + this.marsPlan.status());
                 return Out.IDLE;
             }
             if (this.phaseTicks <= 2) {
-                this.log.accept(String.format(Locale.ROOT, "PLANEJADOR de Marte: fase atual=%.1f ideal aqui=%.1f, Δv=%.2f b/t, voo=%.0f ticks, próxima queima em %.0f ticks",
+                this.log.accept(String.format(Locale.ROOT, "PLANEJADOR de " + destName() + ": fase atual=%.1f ideal aqui=%.1f, Δv=%.2f b/t, voo=%.0f ticks, próxima queima em %.0f ticks",
                         this.marsPlan.currentPhaseDeg(), this.marsPlan.idealPhaseDeg(), this.marsPlan.injectionDeltaV(), this.marsPlan.transferTicks(),
                         this.marsPlan.timeToWindowTicks()));
             }
         }
-        if (this.marsPlan.burnNow()) {
+        // queima no MEIO da janela (erro de fase de até 1°, não os ±2° do plano) e longe das pontas do arco (ψ): perto delas a janela é estreita e o
+        // solver da injeção tem menos raízes (na rodada 3 ele caía numa raiz falsa ali)
+        if (this.marsPlan.burnNow() && Math.abs(this.marsPlan.phaseErrorDeg()) <= BURN_PHASE_TOLERANCE_DEG
+                && this.planner.insideArc(this.marsPlan.burnAngleDeg(), ARC_MARGIN) && psiAllowed(this.marsPlan.burnAngleDeg())) {
             BodyPhysics bp = BodyPhysics.of(st.body());
             double burn = this.stats.burnTime(s.fuelMb(), this.marsPlan.injectionDeltaV());
             Kepler.State mid = Kepler.propagate(bp.mu(), st.r(), st.v(), 0.5 * burn);
-            double dv = MarsPlanner.injectionDeltaV(st.withRV(mid.r(), mid.v()), clock + 0.5 * burn, MARS_ORBIT_ALTITUDE, true);
+            double dv = this.planner.injectionDeltaV(st.withRV(mid.r(), mid.v()), clock + 0.5 * burn, this.destAltitude, true);
             if (!Double.isNaN(dv)) {
                 this.plannedDv = dv;
                 this.burnFuel = s.fuelMb();
+                this.repInjectionTick = this.ticks;
+                this.repInjectionClock = clock;
+                this.repPlannedDv = this.marsPlan.injectionDeltaV();
+                this.repSolvedDv = dv;
+                this.repPlannedTransfer = this.marsPlan.transferTicks();
+                Planner.Estimate estimate = this.planner.estimate(st.r().length(), this.marsPlan.burnAngleDeg());
+                this.repPlannedCapture = estimate == null ? Double.NaN : estimate.captureDeltaV();
                 next(Phase.MARS_TMI, s, st);
                 this.log.accept(String.format(Locale.ROOT, "INJEÇÃO: queima prógrada de %.3f b/t (%.0f ticks), fase %.1f", dv, burn, this.marsPlan.currentPhaseDeg()));
             }
@@ -953,6 +1067,7 @@ final class MissionPilot {
         double[] c = steer(s, st.v().unit());
         double aTick = this.stats.acceleration(s.fuelMb(), 1.0);
         if (remaining <= 0.005 || s.fuelMb() < 50.0) {
+            this.repSpentDv = dv(this.burnFuel, s.fuelMb());
             next(Phase.MARS_COAST, s, st);
             return new Out(c[0], c[1], 0.0, false, false);
         }
@@ -960,7 +1075,7 @@ final class MissionPilot {
     }
 
     private Out marsCoast(Snapshot s, FlightState st, double clock) {
-        if (st.body() == SolarSystem.MARS) {
+        if (st.body() == this.planner.destination()) {
             next(Phase.MARS_CAPTURE_COAST, s, st);
             return Out.IDLE;
         }
@@ -971,10 +1086,10 @@ final class MissionPilot {
         int[] schedule = {400, 15_000, 35_000, 55_000};
         if (this.nextCorrection < schedule.length && this.phaseTicks >= schedule[this.nextCorrection]) {
             this.nextCorrection++;
-            MarsPlanner.Arrival now = MarsPlanner.arrival(st, clock, MarsPlanner.DEFAULT_HORIZON);
-            MarsPlanner.Correction corr = MarsPlanner.correction(st, clock, MARS_ORBIT_ALTITUDE, true, 6.0, MarsPlanner.DEFAULT_HORIZON);
-            this.log.accept(String.format(Locale.ROOT, "CORREÇÃO %d de meio de curso (Marte): chegada prevista %s | solução %s", this.nextCorrection,
-                    now == null ? "fora da esfera de Marte" : String.format(Locale.ROOT, "em %.0f ticks, periastro=%.0f, v relativa=%.2f, %s", now.ticksToEntry(),
+            Planner.Arrival now = this.planner.arrival(st, clock, Planner.DEFAULT_HORIZON);
+            Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, 6.0, Planner.DEFAULT_HORIZON);
+            this.log.accept(String.format(Locale.ROOT, "CORREÇÃO %d de meio de curso (%s): chegada prevista %s | solução %s", this.nextCorrection, destName(),
+                    now == null ? "fora da esfera de " + destName() : String.format(Locale.ROOT, "em %.0f ticks, periastro=%.0f, v relativa=%.2f, %s", now.ticksToEntry(),
                             now.periapsisAltitude(), now.relativeSpeed(), now.prograde() ? "prógrada" : "retrógrada"),
                     corr == null ? "nenhuma" : String.format(Locale.ROOT, "Δv=%.3f b/t -> periastro %.0f", corr.deltaV().length(), corr.arrival().periapsisAltitude())));
             if (corr != null && corr.deltaV().length() > 0.01) {
@@ -982,14 +1097,14 @@ final class MissionPilot {
             }
         }
         if (this.phaseTicks > 320_000) {
-            fail(s, "a viagem a Marte não chegou à esfera dele");
+            fail(s, "a viagem a " + destName() + " não chegou à esfera dele");
         }
         double[] c = steer(s, st.v().unit());
         return new Out(c[0], c[1], 0.0, false, false);
     }
 
     private @Nullable V3 resolveMarsCorrection(FlightState st, double clock) {
-        MarsPlanner.Correction corr = MarsPlanner.correction(st, clock, MARS_ORBIT_ALTITUDE, true, 6.0, MarsPlanner.DEFAULT_HORIZON);
+        Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, 6.0, Planner.DEFAULT_HORIZON);
         return corr == null ? null : corr.deltaV();
     }
 
@@ -998,7 +1113,10 @@ final class MissionPilot {
         Orbit o = Orbit.of(st, clock);
         double[] c = steer(s, st.v().unit().negate());
         if (this.phaseTicks == 1) {
-            this.log.accept(String.format(Locale.ROOT, "CHEGADA A MARTE: %s | inclinação=%.1f graus", orbitText(st, clock), Math.toDegrees(o.inclination())));
+            this.repEntryTick = this.ticks;
+            this.repEntryPeriapsis = o.periapsis() - bp.radius();
+            this.repEntrySpeed = st.v().length();
+            this.log.accept(String.format(Locale.ROOT, "CHEGADA A " + destName().toUpperCase(Locale.ROOT) + ": %s | inclinação=%.1f graus", orbitText(st, clock), Math.toDegrees(o.inclination())));
         }
         Out burnOut = runManeuver(s, st, clock);
         if (burnOut != null) {
@@ -1007,12 +1125,12 @@ final class MissionPilot {
         int[] schedule = {200, 4_000};
         if (this.nextCorrection < schedule.length && this.phaseTicks >= schedule[this.nextCorrection]) {
             this.nextCorrection++;
-            V3 dvCorr = earthPeriapsisCorrection(st, clock, MARS_ORBIT_ALTITUDE);
+            V3 dvCorr = earthPeriapsisCorrection(st, clock, this.destAltitude);
             this.log.accept(String.format(Locale.ROOT, "CORREÇÃO %d da chegada: periastro %.0f (alvo %.0f), Δv=%s", this.nextCorrection, o.periapsis() - bp.radius(),
-                    MARS_ORBIT_ALTITUDE, dvCorr == null ? "nenhum" : String.format(Locale.ROOT, "%.3f b/t", dvCorr.length())));
+                    this.destAltitude, dvCorr == null ? "nenhum" : String.format(Locale.ROOT, "%.3f b/t", dvCorr.length())));
             if (dvCorr != null && dvCorr.length() > 0.004) {
-                this.maneuverPeriapsis = MARS_ORBIT_ALTITUDE;
-                startManeuver(s, dvCorr, "MCC-Marte" + this.nextCorrection, false, false);
+                this.maneuverPeriapsis = this.destAltitude;
+                startManeuver(s, dvCorr, "MCC-" + destName() + this.nextCorrection, false, false);
             }
         }
         double vPeri = o.speedAt(o.periapsis());
@@ -1020,14 +1138,14 @@ final class MissionPilot {
         double burn = this.stats.burnTime(s.fuelMb(), dvCapture);
         double toPeri = o.timeTo(0.0);
         if (Double.isNaN(toPeri) || toPeri < 0.0) {
-            fail(s, "passou do periastro de Marte sem capturar");
+            fail(s, "passou do periastro de " + destName() + " sem capturar");
             return Out.IDLE;
         }
         if (toPeri < 0.5 * burn + 2.0 && this.maneuver == null) {
             this.burnFuel = s.fuelMb();
             this.plannedDv = dvCapture;
             next(Phase.MARS_CAPTURE, s, st);
-            this.log.accept(String.format(Locale.ROOT, "CAPTURA em Marte: queima retrógrada de %.2f b/t em %.0f ticks no periastro (%.0f de altitude)", dvCapture, burn,
+            this.log.accept(String.format(Locale.ROOT, "CAPTURA em " + destName() + ": queima retrógrada de %.2f b/t em %.0f ticks no periastro (%.0f de altitude)", dvCapture, burn,
                     o.periapsis() - bp.radius()));
         }
         return new Out(c[0], c[1], 0.0, false, false);
@@ -1039,11 +1157,13 @@ final class MissionPilot {
         double[] c = steer(s, st.v().unit().negate());
         double aTick = this.stats.acceleration(s.fuelMb(), 1.0);
         if (remaining <= 0.02 && Orbit.of(st, clock).bound() || s.fuelMb() < 50.0) {
+            this.repCaptureSpent = dv(this.burnFuel, s.fuelMb());
+            this.repCaptureTick = this.ticks;
             next(Phase.MARS_ORBIT, s, st);
             return new Out(c[0], c[1], 0.0, false, false);
         }
         if (this.phaseTicks > 3_000) {
-            fail(s, "a captura em Marte não fechou");
+            fail(s, "a captura em " + destName() + " não fechou");
         }
         return new Out(c[0], c[1], Math.max(0.05, Math.min(1.0, remaining / aTick)), false, false);
     }
@@ -1051,10 +1171,20 @@ final class MissionPilot {
     private Out marsOrbit(Snapshot s, FlightState st, double clock) {
         double[] c = steer(s, st.v().unit().negate());
         if (this.phaseTicks == 1) {
-            this.log.accept("ÓRBITA DE MARTE: " + orbitText(st, clock));
+            this.log.accept("ÓRBITA DE " + destName().toUpperCase(Locale.ROOT) + ": " + orbitText(st, clock));
+        }
+        {
+            // a órbita final: a última medida antes de a fase acabar
+            Orbit last = Orbit.of(st, clock);
+            BodyPhysics fbp = BodyPhysics.of(st.body());
+            this.repOrbitBound = last.bound();
+            this.repOrbitApo = last.bound() ? last.apoapsis() - fbp.radius() : Double.NaN;
+            this.repOrbitPeri = last.periapsis() - fbp.radius();
+            this.repOrbitBody = st.body();
         }
         if (this.phaseTicks > this.orbitWait) {
-            next(Phase.MARS_BRAKE, s, st);
+            // sem pouso (Vênus e Mercúrio na F1): a missão termina na órbita capturada
+            next(this.destLand ? Phase.MARS_BRAKE : Phase.DONE, s, st);
         }
         return new Out(c[0], c[1], 0.0, false, false);
     }

@@ -273,6 +273,22 @@ public final class AutoTest {
             marsOrbitScenario();
             return;
         }
+        if ("venustrip".equals(ONLY)) {
+            venusTripScenario();
+            return;
+        }
+        if ("overlap".equals(ONLY)) {
+            overlapScenario();
+            return;
+        }
+        if ("skydiscs".equals(ONLY)) {
+            skyDiscsScenario();
+            return;
+        }
+        if ("mercurytrip".equals(ONLY)) {
+            mercuryTripScenario();
+            return;
+        }
         if ("ship".equals(ONLY)) {
             shipScenario();
             return;
@@ -6478,6 +6494,157 @@ public final class AutoTest {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    /** Relógio (ticks do Overworld) do lançamento das viagens a Vênus e Mercúrio: a janela de Vênus abre ~6.500 ticks depois (docs/PLANO_PLANETAS_DISTANTES.md, seção 11). */
+    private static final int VENUS_CLOCK = 0;
+    /** Altitude da órbita de captura de Vênus e quanto ficar nela (ticks). */
+    private static final double VENUS_ORBIT_ALTITUDE = 5_000.0;
+    private static final int VENUS_ORBIT_WAIT = 400;
+
+    /**
+     * A VIAGEM A VÊNUS com o foguete de verdade (F1, rodada 4; docs/PLANO_PLANETAS_DISTANTES.md): Terra, órbita baixa, espera da janela, injeção,
+     * voo interplanetário com correções, entrada na esfera de Vênus, captura em órbita. Sem pouso (é da F2). Como o {@code marstrip}, o piloto roda
+     * no servidor a {@value #MARS_RATE} ticks/s (o {@code /tick rate} do voo de cruzeiro) e volta a 20 ticks/s em cada marco para o print. No fim,
+     * {@link MissionDevtest} escreve as verificações (injeção, chegada à esfera, periastro, captura, Δv e tempo contra o {@code Planner}).
+     */
+    private void venusTripScenario() {
+        planetTripScenario("vt", com.spacehorizons.space.flight.Planner.EARTH_TO_VENUS, "Vênus", VENUS_CLOCK, Double.NaN, Double.NaN);
+    }
+
+    /** Trecho do arco de queima de Mercúrio em que o piloto injeta: o fim do arco (27,5° a 57,5°), onde o Δv de captura é de ~47 a 65 b/t e não de 90. */
+    private static final double MERCURY_PSI_MIN = 46.0;
+    private static final double MERCURY_PSI_MAX = 54.5;
+    /** Relógio do começo do cenário {@code mercurytrip}: escolhido (com {@code MercurySimTest}) para a janela com ψ no trecho bom abrir cedo. */
+    private static final int MERCURY_CLOCK = 50_000;
+
+    /**
+     * A VIAGEM A MERCÚRIO com o foguete de verdade (F1, rodada 5): como o {@code venustrip}, com o Planner Terra → Mercúrio e a injeção só no trecho
+     * de ψ do fim do arco ({@value #MERCURY_PSI_MIN}° a {@value #MERCURY_PSI_MAX}°), onde a captura custa menos.
+     */
+    private void mercuryTripScenario() {
+        planetTripScenario("mt", com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, "Mercúrio", MERCURY_CLOCK, MERCURY_PSI_MIN, MERCURY_PSI_MAX);
+    }
+
+    private void planetTripScenario(String p, com.spacehorizons.space.flight.Planner planner, String name, int clock, double psiMin, double psiMax) {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "time set " + clock);
+        cmd(5, "gamerule advance_time true");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma"));
+        shot(40, p + "_01_pad");
+        step(0, mc -> MissionDevtest.goPlanet(mc, planner, VENUS_ORBIT_ALTITUDE, VENUS_ORBIT_WAIT, psiMin, psiMax));
+        marsShot("phase_ASCENT", p + "_02_liftoff", 400);
+        marsShot("phase_MARS_LEO_WAIT", p + "_03_leo", 3_000);
+        marsShot("phase_MARS_TMI", p + "_04_injection_burn", 40_000);
+        marsShot("phase_MARS_COAST", p + "_05_coast_start", 1_000);
+        marsShot("phase_MARS_CAPTURE_COAST", p + "_06_dest_soi", 120_000);
+        marsShot("phase_MARS_CAPTURE", p + "_07_capture_burn", 30_000);
+        marsShot("phase_MARS_ORBIT", p + "_08_dest_orbit", 2_000);
+        marsShot("phase_DONE", p + "_09_dest_orbit_end", 6_000);
+        tickerStep(0, waitFor("end", 6_000));
+        step(20, mc -> FlightDevtest.clientCheck(mc, "M em órbita de " + name));
+        cmd(2, "tick rate 20");
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * A SOBREPOSIÇÃO DAS ESFERAS TERRA-VÊNUS (F1, rodada 5; docs/PLANO_PLANETAS_DISTANTES.md, D3): no relógio da conjunção as esferas de influência
+     * dos dois se sobrepõem, e o corpo dominante de quem está na sobreposição é o de menor r/SOI (histerese de 5%). O foguete de teste, sem empuxo,
+     * cruza a fronteira da Terra para Vênus e depois de Vênus para a Terra, a 300 b/t sobre a linha que liga os dois, a 20 ticks/s; o servidor mede o
+     * corpo dominante e a posição e velocidade absolutas, o cliente a direção do sol, da Terra e de Vênus no céu ({@link OverlapDevtest}).
+     */
+    private void overlapScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        step(1, mc -> mc.player.connection.sendCommand("time set " + (long) OverlapDevtest.conjunctionClock(1_000.0)));
+        cmd(5, "gamerule advance_time true");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma"));
+        step(0, mc -> OverlapDevtest.start(mc, "ida", true));
+        tickerStep(10, mc -> OverlapDevtest.sample(mc));
+        shot(2, "ov_01_ida_depois_da_troca");
+        step(2, mc -> OverlapDevtest.evaluate(mc, "ida", true));
+        step(0, mc -> OverlapDevtest.start(mc, "volta", false));
+        tickerStep(10, mc -> OverlapDevtest.sample(mc));
+        shot(2, "ov_02_volta_depois_da_troca");
+        step(2, mc -> OverlapDevtest.evaluate(mc, "volta", false));
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private static long skyVenusClock = -1;
+    private static long skyMercuryClock = -1;
+
+    /**
+     * OS DISCOS DE VÊNUS E MERCÚRIO NO CÉU (F1, rodada 5; arte provisória, cor chapada): da Terra ao entardecer (cada planeta no relógio em que é
+     * estrela vespertina) e do espaço aberto, a câmera aponta para a direção esperada do planeta; o quadro sem os discos e com eles tem de mudar
+     * onde o disco devia estar ({@link SkyDiscDevtest}). Os prints {@code skydiscs_*} mostram o resultado.
+     */
+    private void skyDiscsScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "gamerule advance_time false");
+        fly(10);
+        step(5, mc -> {
+            mc.options.fov().set(90);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        });
+        tickerStep(0, waitForMap(24000));
+        step(5, mc -> {
+            skyVenusClock = SkyDiscDevtest.eveningClock(mc, SolarSystem.VENUS, -9.0, -4.0, 8.0);
+            skyMercuryClock = SkyDiscDevtest.eveningClock(mc, SolarSystem.MERCURY, -8.0, -3.0, 4.0);
+            ShipDevtest.check("SKYDISC há um entardecer com Vênus visível e outro com Mercúrio", skyVenusClock >= 0 && skyMercuryClock >= 0,
+                    "relógios " + skyVenusClock + " e " + skyMercuryClock);
+        });
+        discView("a1_venus_terra_entardecer", SolarSystem.VENUS, () -> skyVenusClock);
+        discView("a2_mercurio_terra_entardecer", SolarSystem.MERCURY, () -> skyMercuryClock);
+        cmd(10, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + 30_000.0 + SpaceDimension.Y_BIAS));
+        step(300, mc -> logSpace(mc, "skydiscs no espaço"));
+        discView("b1_venus_espaco", SolarSystem.VENUS, () -> skyVenusClock);
+        discView("b2_mercurio_espaco", SolarSystem.MERCURY, () -> skyMercuryClock);
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** Uma visada do disco de {@code planet}: o relógio posto, a câmera apontada, o quadro sem os discos, o quadro com eles e a comparação. */
+    private void discView(String name, SolarSystem.Body planet, java.util.function.LongSupplier clock) {
+        step(2, mc -> mc.player.connection.sendCommand("time set " + clock.getAsLong()));
+        step(20, mc -> SkyDiscDevtest.aim(mc, planet));
+        step(2, mc -> com.spacehorizons.client.space.PlanetDisc.setEnabled(false));
+        step(8, mc -> {
+            SkyDiscDevtest.aim(mc, planet);
+            ShipSeeDevtest.capture(mc);
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(1, mc -> {
+            seeBase = ShipSeeDevtest.take();
+            com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
+        });
+        step(8, mc -> {
+            SkyDiscDevtest.aim(mc, planet);
+            ShipSeeDevtest.capture(mc);
+            grab(mc, "skydiscs_" + name);
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(1, mc -> SkyDiscDevtest.evaluate(mc, name, planet, seeBase, ShipSeeDevtest.take()));
     }
 
     /** O marco da viagem a Marte: como {@link #missionShot}, no ritmo da viagem e com o céu no log. */

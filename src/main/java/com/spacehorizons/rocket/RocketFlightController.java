@@ -86,6 +86,11 @@ final class RocketFlightController {
         f.trackPilot(pilot != null);
         RocketControlPayload control = f.control(now);
         int edges = f.takeEdges();
+        if ((edges & RocketControlPayload.FLAG_NEXT_DESTINATION) != 0) {
+            // a tecla de destino do painel é do servidor (o destino fica no foguete); a borda não volta com restoreEdges
+            rocket.cycleDestination();
+            edges &= ~RocketControlPayload.FLAG_NEXT_DESTINATION;
+        }
 
         // ---- desmontar (só pousado): os blocos voltam; o foguete some
         if ((edges & RocketControlPayload.FLAG_DISASSEMBLE) != 0 && snap.mode() == FlightMode.LANDED) {
@@ -539,7 +544,7 @@ final class RocketFlightController {
         }
         RocketFlight flight = rocket.flight();
         RocketTelemetryPayload payload = RocketTelemetryBuilder.build(state, s.mode(), s.sas(), s.throttle(), s.zoneBody() == null,
-                rocket.stats(), clock, rate, held, LandingPreloadDriver.telemetryState(flight), (byte) flight.landing.percent());
+                rocket.stats(), clock, rate, held, LandingPreloadDriver.telemetryState(flight), (byte) flight.landing.percent(), rocket.destination());
         PacketDistributor.sendToPlayer(pilot, payload);
     }
 

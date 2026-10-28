@@ -11,7 +11,7 @@ import com.spacehorizons.space.SolarSystem;
  *   <li>{@code mu = G0 · gravidade de superfície · R²} (blocos³/tick²), coerente com a gravidade que o jogador sente.
  *       Terra 8,7034e8; Lua 8,9754e6.</li>
  *   <li>Esfera de influência de Laplace: {@code d · (mu/mu_pai)^0,4}, com {@code d} a distância ao corpo-pai. A da Lua tem
- *       96.270 blocos (pai: a Terra); a da Terra, ~834.000 e a de Marte, ~521.000 (pai: o Sol); a do Sol é infinita (é o corpo
+ *       96.270 blocos (pai: a Terra); a da Terra, ~834.000, a de Marte, ~521.000, a de Vênus, ~555.500, e a de Mercúrio, ~101.400 (pai: o Sol); a do Sol é infinita (é o corpo
  *       central de H, {@link Heliocentric}). A regra antiga ({@code SphereOfInfluence}) continua só para o autopiloto
  *       criativo.</li>
  *   <li>Altitude de saída: {@code 5000 · R / R_Terra} (Terra 5.000, Lua 1.250), acima dela o foguete vive na dimensão
@@ -24,6 +24,8 @@ public record BodyPhysics(SolarSystem.Body body, double mu, double radius, doubl
     private static final BodyPhysics EARTH = build(SolarSystem.EARTH);
     private static final BodyPhysics MOON = build(SolarSystem.MOON);
     private static final BodyPhysics MARS = build(SolarSystem.MARS);
+    private static final BodyPhysics VENUS = build(SolarSystem.VENUS);
+    private static final BodyPhysics MERCURY = build(SolarSystem.MERCURY);
     private static final BodyPhysics SUN = build(SolarSystem.SUN);
 
     /** Física de um corpo (as do catálogo ficam em cache). */
@@ -36,6 +38,12 @@ public record BodyPhysics(SolarSystem.Body body, double mu, double radius, doubl
         }
         if (b == SolarSystem.MARS) {
             return MARS;
+        }
+        if (b == SolarSystem.VENUS) {
+            return VENUS;
+        }
+        if (b == SolarSystem.MERCURY) {
+            return MERCURY;
         }
         if (b == SolarSystem.SUN) {
             return SUN;
@@ -57,10 +65,9 @@ public record BodyPhysics(SolarSystem.Body body, double mu, double radius, doubl
         double soi;
         if (b == SolarSystem.SUN) {
             soi = Double.POSITIVE_INFINITY;
-        } else if (b == SolarSystem.EARTH) {
-            soi = Heliocentric.EARTH_ORBIT_RADIUS * Math.pow(mu / Heliocentric.MU_SUN, 0.4);
-        } else if (b == SolarSystem.MARS) {
-            soi = Heliocentric.MARS_ORBIT_RADIUS * Math.pow(mu / Heliocentric.MU_SUN, 0.4);
+        } else if (b.orbit() != null) {
+            // planeta do sol: a esfera de Laplace contra o sol, a = raio da órbita (Terra, Marte, Vênus e Mercúrio)
+            soi = b.orbit().radius() * Math.pow(mu / Heliocentric.MU_SUN, 0.4);
         } else {
             double distance = Math.sqrt(b.x() * b.x() + b.y() * b.y() + b.z() * b.z());
             soi = distance * Math.pow(mu / muOf(SolarSystem.EARTH), 0.4);
@@ -104,16 +111,21 @@ public record BodyPhysics(SolarSystem.Body body, double mu, double radius, doubl
         return gravityAt(radius);
     }
 
+    /**
+     * A atmosfera do corpo. Sem parâmetros no catálogo (Vênus e Mercúrio, até a F2) é {@link AtmosphereModel#NONE}: na física de voo da F1 eles
+     * não têm ar. A atmosfera densa de Vênus (arrasto, calor e paraquedas) entra com o JSON do planeta, na F2; a F1 só chega à órbita.
+     */
     public AtmosphereModel atmosphere() {
-        return body == SolarSystem.SUN ? AtmosphereModel.NONE : AtmosphereModel.of(body.planet());
+        return body == SolarSystem.SUN || !com.spacehorizons.planet.Planets.hasSpec(body.planet()) ? AtmosphereModel.NONE : AtmosphereModel.of(body.planet());
     }
 
     /**
      * Densidade relativa (a da Terra ao nível do mar = 1) da atmosfera na superfície, para o arrasto e o calor do voo: Marte tem
-     * ar de verdade para o céu, mas fino, então o paraquedas e o arrasto valem uma fração do da Terra. 1 onde não há ar.
+     * ar de verdade para o céu, mas fino, então o paraquedas e o arrasto valem uma fração do da Terra. 1 onde não há ar (e onde o corpo ainda
+     * não tem JSON: Vênus e Mercúrio na F1, tratados como sem atmosfera na física de voo).
      */
     public double surfaceDensity() {
-        return body == SolarSystem.SUN ? 1.0 : com.spacehorizons.planet.Planets.spec(body.planet()).atmosphere().surfaceDensity();
+        return body == SolarSystem.SUN || !com.spacehorizons.planet.Planets.hasSpec(body.planet()) ? 1.0 : com.spacehorizons.planet.Planets.spec(body.planet()).atmosphere().surfaceDensity();
     }
 
     /** Densidade do ar para o arrasto e o calor na altitude dada: a curva do modelo vezes a densidade de superfície do corpo. */

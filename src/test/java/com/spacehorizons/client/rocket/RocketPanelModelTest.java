@@ -188,4 +188,36 @@ class RocketPanelModelTest {
         assertEquals("36%", RocketPanelModel.throttle(0.36, 0.36, false));
         assertEquals("36% (real 0%)", RocketPanelModel.throttle(0.36, 0.0, true));
     }
+
+    private static RocketTelemetryPayload withDestination(int destination, float flightTicks) {
+        RocketTelemetryPayload t = plain();
+        return new RocketTelemetryPayload(t.body(), t.inSpace(), t.altitude(), t.verticalSpeed(), t.horizontalSpeed(), t.orbitalSpeed(),
+                t.apoapsisAltitude(), t.periapsisAltitude(), t.inclination(), t.timeToApoapsis(), t.fuelMb(), t.fuelCapacityMb(), t.deltaV(), t.twr(),
+                t.throttle(), t.sasMode(), t.flightMode(), t.heat(), t.chute(), t.plannerStatus(), t.phaseNow(), t.phaseIdeal(), t.tliDeltaV(),
+                t.burnNow(), t.heldForChunks(), (byte) 0, (byte) 0, (byte) 0, 311.4F, 324.0F, 29.7F, false, 12_000.0F, (byte) destination, flightTicks);
+    }
+
+    @Test
+    void oPlanejadorInterplanetarioMostraDestinoFaseDvTempoDeVooEProximaQueima() {
+        RocketTelemetryPayload venus = withDestination(1, 49_038.0F);
+        assertEquals("hud.spacehorizons.rocket.body.venus", RocketPanelModel.destinationBodyKey(venus));
+        assertEquals("hud.spacehorizons.rocket.body.mercury", RocketPanelModel.destinationBodyKey(withDestination(2, 70_000.0F)));
+        assertEquals("hud.spacehorizons.rocket.body.mars", RocketPanelModel.destinationBodyKey(withDestination(0, 60_000.0F)));
+        assertEquals("hud.spacehorizons.rocket.body.mars", RocketPanelModel.destinationBodyKey(null));
+        List<Row> rows = RocketPanelModel.marsPlannerRows(venus);
+        assertEquals(List.of("hud.spacehorizons.rocket.mars.phase", "hud.spacehorizons.rocket.mars.dv", "hud.spacehorizons.rocket.mars.flight",
+                "hud.spacehorizons.rocket.mars.next"), rows.stream().map(Row::labelKey).toList());
+        assertEquals("311.4° / 324.0°", rows.get(0).value());
+        assertEquals("594 b/s", rows.get(1).value());
+        assertEquals("40:52", rows.get(2).value(), "49.038 ticks = 2.452 s");
+        assertEquals("10:00", rows.get(3).value());
+        assertEquals("—", RocketPanelModel.marsPlannerRows(withDestination(1, Float.NaN)).get(2).value(), "sem previsão de voo: traço");
+    }
+
+    @Test
+    void cadaDestinoTemOSeuNomeNaTelemetriaAntigaSemDestino() {
+        // a telemetria sem o destino (construtor de 27 argumentos) é a de Marte
+        assertEquals(0, plain().marsDestination());
+        assertTrue(Float.isNaN(plain().marsTransferTicks()));
+    }
 }

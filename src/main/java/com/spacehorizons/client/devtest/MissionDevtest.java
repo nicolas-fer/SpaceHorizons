@@ -12,7 +12,9 @@ import com.spacehorizons.rocket.RocketControlPayload;
 import com.spacehorizons.rocket.RocketEntity;
 import com.spacehorizons.space.SolarSystem;
 import com.spacehorizons.space.SpaceClock;
+import com.spacehorizons.space.flight.BodyPhysics;
 import com.spacehorizons.space.flight.FlightState;
+import com.spacehorizons.space.flight.Planner;
 import com.spacehorizons.space.travel.TravelTransfers;
 
 import net.minecraft.client.Minecraft;
@@ -74,6 +76,34 @@ final class MissionDevtest {
 
     private static int marsLaunchTicks = -1;
 
+    /** Viagem a um destino interno sem pouso (cenário {@code venustrip}): o par do {@link Planner}, a altitude da órbita e quanto ficar nela. */
+    private static @Nullable Planner tripPlanner;
+    private static double tripAltitude;
+    private static double tripPsiMin = Double.NaN;
+    private static double tripPsiMax = Double.NaN;
+    private static int tripOrbitTicks;
+    /** O cenário pediu as conferências da viagem ao fim (cada uma vai ao log como {@code CHECK PASSOU/FALHOU}). */
+    private static boolean tripChecks;
+
+    /**
+     * O piloto da viagem Terra → órbita baixa → janela → injeção → voo → captura em órbita do destino de {@code planner} (Vênus), sem pouso
+     * (é da F2). No fim da missão confere os números contra o próprio {@link Planner} e escreve as {@code CHECK} no log.
+     */
+    static void goPlanet(Minecraft mc, Planner planner, double orbitAltitude, int orbitTicks) {
+        goPlanet(mc, planner, orbitAltitude, orbitTicks, Double.NaN, Double.NaN);
+    }
+
+    /** Como {@link #goPlanet(Minecraft, Planner, double, int)}, com a queima restrita ao trecho de ψ pedido ({@link MissionPilot#burnPsiRange}); NaN = o arco todo. */
+    static void goPlanet(Minecraft mc, Planner planner, double orbitAltitude, int orbitTicks, double psiMinDeg, double psiMaxDeg) {
+        tripPsiMin = psiMinDeg;
+        tripPsiMax = psiMaxDeg;
+        tripPlanner = planner;
+        tripAltitude = orbitAltitude;
+        tripOrbitTicks = orbitTicks;
+        tripChecks = true;
+        goFrom(mc, null, true);
+    }
+
     private static void goFrom(Minecraft mc, MissionPilot.@Nullable Phase from, boolean mars) {
         MinecraftServer server = mc.getSingleplayerServer();
         if (server == null) {
@@ -94,7 +124,13 @@ final class MissionDevtest {
             }
             double hy = rocket.portrait().sizeY / 2.0;
             pilot = new MissionPilot(rocket.stats(), hy, MissionDevtest::surfaceY, line -> SpaceHorizons.LOGGER.info(TAG + line));
-            if (mars) {
+            if (tripPlanner != null) {
+                pilot.toPlanet(tripPlanner, tripAltitude, tripOrbitTicks);
+                if (!Double.isNaN(tripPsiMin)) {
+                    pilot.burnPsiRange(tripPsiMin, tripPsiMax);
+                }
+                tripPlanner = null;
+            } else if (mars) {
                 pilot.toMars();
             }
             if (marsLaunchTicks >= 0) {
@@ -199,6 +235,10 @@ final class MissionDevtest {
             if (p.phase() == MissionPilot.Phase.FAILED) {
                 FlightDevtest.mark("failed");
             }
+            if (tripChecks) {
+                tripChecks = false;
+                tripConferences(p, rocket);
+            }
             FlightDevtest.mark("end");
             SpaceHorizons.LOGGER.info("{}FIM da missão: fase {}, {} ticks, combustível restante {} mB, calor máximo {}, tempo de relógio real {} s", TAG, p.phase(), ticks,
                     fmt(rocket.fuelMb()), fmt(p.maxHeat()), (System.nanoTime() - startNanos) / 1_000_000_000L);
@@ -215,6 +255,54 @@ final class MissionDevtest {
             msptSum = 0.0;
             msptMax = 0.0;
         }
+    }
+
+    private static void check(boolean ok, String name, String detail) {
+        SpaceHorizons.LOGGER.info(TAG + "CHECK {} {}: {}", ok ? "PASSOU" : "FALHOU", name, detail);
+    }
+
+    private static boolean near(double value, double expected, double fraction) {
+        return !Double.isNaN(value) && !Double.isNaN(expected) && Math.abs(value - expected) <= fraction * Math.abs(expected);
+    }
+
+    /**
+     * As conferências da viagem a um destino interno, no fim da missão: injeção, chegada à esfera, periastro de chegada, captura, Δv e tempo
+     * reais contra o {@link Planner} (a janela e o Δv que o painel mostra ao jogador). Os números são os que o piloto mediu em voo
+     * ({@link MissionPilot#report}); o combustível e a posição vêm da nave de verdade.
+     */
+    private static void tripConferences(MissionPilot p, RocketEntity rocket) {
+        MissionPilot.Report r = p.report();
+        Planner planner = p.planner();
+        SolarSystem.Body dest = planner.destination();
+        String name = dest.planet().id().getPath() + "trip: ";
+        BodyPhysics bp = BodyPhysics.of(dest);
+        boolean flew = p.phase() == MissionPilot.Phase.DONE;
+        check(flew, name + "missão completa (sem falha)", "fase " + p.phase());
+        check(r.injectionTick() > 0 && !Double.isNaN(r.injectionSpentDv()) && r.injectionSpentDv() > 20.0, name + "injeção interplanetária feita",
+                String.format(Locale.ROOT, "tick %d, relógio %.0f, gastou %.3f b/t", r.injectionTick(), r.injectionClock(), r.injectionSpentDv()));
+        check(r.entryTick() > 0, name + "a nave entra na esfera de " + dest.planet().id().getPath(),
+                String.format(Locale.ROOT, "tick %d, v relativa %.2f b/t", r.entryTick(), r.entryRelativeSpeed()));
+        double tolerance = Planner.AIM_TOLERANCE * (bp.radius() + r.destAltitude());
+        check(!Double.isNaN(r.entryPeriapsis()) && Math.abs(r.entryPeriapsis() - r.destAltitude()) <= tolerance, name + "periastro de chegada perto do alvo",
+                String.format(Locale.ROOT, "periastro %.0f de altitude, alvo %.0f (tolerância %.0f)", r.entryPeriapsis(), r.destAltitude(), tolerance));
+        check(r.orbitBody() == dest && r.orbitBound() && r.orbitPeriapsis() > 0.0, name + "captura: órbita ligada ao destino",
+                String.format(Locale.ROOT, "corpo %s, ligada=%s, Ap=%.0f Pe=%.0f", r.orbitBody() == null ? "?" : r.orbitBody().planet().id().getPath(), r.orbitBound(),
+                        r.orbitApoapsis(), r.orbitPeriapsis()));
+        check(near(r.injectionSpentDv(), r.injectionSolvedDv(), 0.05), name + "Δv da injeção gasto contra o solver (±5%)",
+                String.format(Locale.ROOT, "gasto %.3f, solver %.3f", r.injectionSpentDv(), r.injectionSolvedDv()));
+        check(near(r.injectionSolvedDv(), r.injectionPlannedDv(), 0.10), name + "Δv da injeção contra o Planner (±10%)",
+                String.format(Locale.ROOT, "solver %.3f, plano %.3f", r.injectionSolvedDv(), r.injectionPlannedDv()));
+        // a estimativa do Planner é a do cruzamento da órbita do destino a partir do ponto da queima; o solver da injeção acha o encontro com o
+        // destino mais tarde e com v∞ menor (Mercúrio: voo 24% mais longo, captura 32% mais barata), então a estimativa é o teto da captura
+        check(r.captureSpentDv() <= 1.25 * r.plannedCaptureDv() && r.captureSpentDv() >= 0.5 * r.plannedCaptureDv(),
+                name + "Δv da captura contra o Planner (de 50% a 125% da estimativa, que é o teto)",
+                String.format(Locale.ROOT, "gasto %.3f, estimativa %.3f (%.0f%%)", r.captureSpentDv(), r.plannedCaptureDv(),
+                        100.0 * r.captureSpentDv() / r.plannedCaptureDv()));
+        double flight = r.captureTick() - r.injectionTick();
+        check(near(flight, r.plannedTransferTicks(), 0.25), name + "tempo da injeção à captura contra o Planner (±25%)",
+                String.format(Locale.ROOT, "real %.0f ticks, plano %.0f", flight, r.plannedTransferTicks()));
+        SpaceHorizons.LOGGER.info("{}VIAGEM {}: Δv injeção {} + captura {} b/t, voo {} ticks, combustível restante {} mB", TAG, dest.planet().id().getPath(),
+                fmt(r.injectionSpentDv()), fmt(r.captureSpentDv()), (long) flight, fmt(rocket.fuelMb()));
     }
 
     /**

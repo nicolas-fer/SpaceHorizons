@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Locale;
 
 import com.spacehorizons.rocket.RocketTelemetryPayload;
-import com.spacehorizons.space.flight.MarsPlanner;
+import com.spacehorizons.space.flight.Planner;
 import com.spacehorizons.space.flight.TransferPlanner;
 
 import org.jspecify.annotations.Nullable;
@@ -211,20 +211,28 @@ public final class RocketPanelModel {
         return rows;
     }
 
+    /** A chave do nome (corpo) do destino que o planejador interplanetário do painel mostra: Marte, Vênus ou Mercúrio ({@code hud...rocket.body.<id>}). */
+    public static String destinationBodyKey(@Nullable RocketTelemetryPayload t) {
+        int index = t == null ? 0 : t.marsDestination();
+        return "hud.spacehorizons.rocket.body." + Planner.destinationAt(index).destination().planet().id().getPath();
+    }
+
     /**
-     * As linhas do planejador de Marte (Terra → Marte), vazio se não há plano a mostrar: fase atual contra a ideal do ponto da órbita, Δv da
-     * injeção interplanetária e o tempo até a próxima queima possível; com a órbita errada, a dica do que falta.
+     * As linhas do planejador interplanetário (Terra → o destino escolhido: Marte, Vênus ou Mercúrio), vazio se não há plano a mostrar: fase
+     * atual contra a ideal do ponto da órbita, Δv da injeção, tempo de voo previsto e tempo até a próxima queima possível; com a órbita
+     * errada, a dica do que falta. O nome do método e dos campos {@code mars*} é de quando só havia Marte.
      */
     public static List<Row> marsPlannerRows(@Nullable RocketTelemetryPayload t) {
         List<Row> rows = new ArrayList<>();
-        if (t == null || t.marsStatus() < 0 || t.marsStatus() >= MarsPlanner.Status.values().length) {
+        if (t == null || t.marsStatus() < 0 || t.marsStatus() >= Planner.Status.values().length) {
             return rows;
         }
-        switch (MarsPlanner.Status.values()[t.marsStatus()]) {
+        switch (Planner.Status.values()[t.marsStatus()]) {
             case OK -> {
                 rows.add(new Row("hud.spacehorizons.rocket.mars.phase", degrees(t.marsPhaseNow()) + " / "
                         + (Float.isNaN(t.marsPhaseIdeal()) ? NONE : degrees(t.marsPhaseIdeal())), t.marsBurnNow() ? Tone.GOOD : Tone.NORMAL));
                 rows.add(new Row("hud.spacehorizons.rocket.mars.dv", speed(t.marsDeltaV()), Tone.NORMAL));
+                rows.add(new Row("hud.spacehorizons.rocket.mars.flight", time(t.marsTransferTicks()), Tone.NORMAL));
                 rows.add(new Row("hud.spacehorizons.rocket.mars.next", t.marsBurnNow() ? "0" : Float.isNaN(t.marsTimeToBurn()) ? NONE : time(t.marsTimeToBurn()),
                         t.marsBurnNow() ? Tone.GOOD : Tone.NORMAL));
             }

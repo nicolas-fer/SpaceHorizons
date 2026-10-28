@@ -107,6 +107,18 @@ final class MissionSim {
         return this;
     }
 
+    /** Faz da missão a de um destino interno (Vênus, Mercúrio): sem pouso, termina em órbita (ver {@link MissionPilot#toPlanet}). */
+    MissionSim toPlanet(com.spacehorizons.space.flight.Planner planner, double orbitAltitude, int orbitTicks) {
+        this.pilot.toPlanet(planner, orbitAltitude, orbitTicks);
+        return this;
+    }
+
+    /** A queima da injeção só no trecho {@code [psiMinDeg, psiMaxDeg]} do arco (ver {@link MissionPilot#burnPsiRange}). */
+    MissionSim burnPsiRange(double psiMinDeg, double psiMaxDeg) {
+        this.pilot.burnPsiRange(psiMinDeg, psiMaxDeg);
+        return this;
+    }
+
     /** Roda até o fim da missão (ou {@code maxTicks}). */
     void run(int maxTicks) {
         while (this.tick < maxTicks && !this.pilot.finished() && !this.crashed) {

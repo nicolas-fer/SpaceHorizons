@@ -1,5 +1,7 @@
 package com.spacehorizons.space;
 
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,6 +38,11 @@ import net.minecraft.resources.Identifier;
  * os eixos do corpo giram com a órbita, de modo que o ponto lon=π (x = ±C/2 na dimensão da Lua) aponta sempre para a
  * Terra.
  *
+ * <h2>Os planetas do sol</h2>
+ * A Terra, Marte, Vênus e Mercúrio orbitam o sol em H ({@link Heliocentric}): o estado de voo deles vive em H e a árvore de
+ * esferas ({@link #parent()}, {@link #childrenOf}) é sol ⊃ planeta, com a Lua sob a Terra. Vênus e Mercúrio ainda não têm
+ * dimensão nem zona (F2 dos planetas distantes): são corpos da física, fora de {@link #BODIES}, como o sol.
+ *
  * <h2>Eixos</h2>
  * Cada corpo tem eixos próprios fixos nele: o ponto (lat 0, lon 0) aponta para +X, leste (+lon, +X do Minecraft) para
  * +Z e +lat (+Z do Minecraft) para +Y (ver SpaceFrame). A {@link Pose} do corpo num instante leva esses eixos para os
@@ -60,6 +67,12 @@ public final class SolarSystem {
 
     /** Tick da lua cheia do dia 0: meia-noite, como no vanilla (fase 0 = lua cheia). */
     private static final double FULL_MOON_TICK = 18_000.0;
+
+    /** Dia solar de Vênus (ticks): 116,75 dias terrestres, retrógrado (D13). Vem do plano, não do JSON (sem dimensão na F1). */
+    public static final double VENUS_DAY_TICKS = 76_740.0;
+
+    /** Dia solar de Mercúrio (ticks): 2 anos de Mercúrio, prógrado. Vem do plano, não do JSON (sem dimensão na F1). */
+    public static final double MERCURY_DAY_TICKS = 115_600.0;
 
     private static final double[] IDENTITY = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 
@@ -90,7 +103,7 @@ public final class SolarSystem {
     public enum Frame {
         /** I: origem na Terra, o sol fixo em −X ({@link InertialFrame}). A Terra e a Lua. */
         EARTH_SYSTEM,
-        /** H: origem no sol, eixos que não giram ({@link Heliocentric}). O sol e Marte. */
+        /** H: origem no sol, eixos que não giram ({@link Heliocentric}). O sol e os planetas do sol. */
         HELIOCENTRIC
     }
 
@@ -104,10 +117,13 @@ public final class SolarSystem {
         }
 
         private final PlanetDefinition planet;
+        private final Body parent;
+        /** Órbita em volta do sol (raio, fase, giro); null no sol e na Lua, que orbita a Terra. */
+        private final Heliocentric.Orbit orbit;
         private final Frame frame;
         /** Posição do centro em H (heliocêntrico, relativa ao sol); null nos corpos do sistema Terra-Lua que não são a Terra. */
         private final DoubleFunction<Pose> heliocentric;
-        /** Movimento no referencial de estado do corpo (I para a Terra e a Lua, H para o sol e Marte). */
+        /** Movimento no referencial de estado do corpo (I para a Terra e a Lua, H para o sol e os planetas). */
         private final DoubleFunction<Pose> inertialMotion;
         /** Movimento em E (preso à Terra). */
         private final DoubleFunction<Pose> motion;
@@ -116,13 +132,16 @@ public final class SolarSystem {
         private volatile Cached cached;
         private volatile Cached cachedInertial;
 
-        private Body(PlanetDefinition planet, DoubleFunction<Pose> inertialMotion, DoubleFunction<Pose> motion, Pose reference) {
-            this(planet, Frame.EARTH_SYSTEM, null, inertialMotion, motion, reference);
+        private Body(PlanetDefinition planet, Body parent, DoubleFunction<Pose> inertialMotion, DoubleFunction<Pose> motion,
+                Pose reference) {
+            this(planet, parent, null, Frame.EARTH_SYSTEM, null, inertialMotion, motion, reference);
         }
 
-        private Body(PlanetDefinition planet, Frame frame, DoubleFunction<Pose> heliocentric, DoubleFunction<Pose> inertialMotion,
-                DoubleFunction<Pose> motion, Pose reference) {
+        private Body(PlanetDefinition planet, Body parent, Heliocentric.Orbit orbit, Frame frame,
+                DoubleFunction<Pose> heliocentric, DoubleFunction<Pose> inertialMotion, DoubleFunction<Pose> motion, Pose reference) {
             this.planet = planet;
+            this.parent = parent;
+            this.orbit = orbit;
             this.frame = frame;
             this.heliocentric = heliocentric;
             this.inertialMotion = inertialMotion;
@@ -131,8 +150,21 @@ public final class SolarSystem {
         }
 
         /**
+         * O corpo pai na árvore de esferas ({@link SoiTracker}): o sol para a Terra, Marte, Vênus e Mercúrio; a Terra para a Lua; null
+         * para o sol.
+         */
+        public Body parent() {
+            return parent;
+        }
+
+        /** A órbita em volta do sol, se o corpo tem uma (Terra, Marte, Vênus, Mercúrio); null no sol e na Lua. */
+        public Heliocentric.Orbit orbit() {
+            return orbit;
+        }
+
+        /**
          * O referencial em que o estado de voo (posição e velocidade relativas a este corpo) e a pose inercial dele vivem: I (o
-         * sistema Terra-Lua, sol fixo) para a Terra e a Lua; H (heliocêntrico, eixos que não giram) para o sol e Marte.
+         * sistema Terra-Lua, sol fixo) para a Terra e a Lua; H (heliocêntrico, eixos que não giram) para o sol e os planetas.
          */
         public Frame frame() {
             return frame;
@@ -257,40 +289,96 @@ public final class SolarSystem {
         }
     }
 
+    /** O sol como corpo central de H (corpo dominante do espaço interplanetário). Raio e gravidade vêm do mu do sol. */
+    private static final PlanetDefinition SUN_PLANET = sunPlanet();
+
+    /**
+     * O sol como corpo central de H (corpo dominante do espaço interplanetário). Não está em {@link #BODIES}: não tem dimensão,
+     * zona nem céu próprio; só existe como dono do estado de voo fora das esferas dos planetas, e é o pai de todos eles.
+     */
+    public static final Body SUN = new Body(SUN_PLANET, null, null, Frame.HELIOCENTRIC, clock -> new Pose(0, 0, 0, IDENTITY),
+            clock -> new Pose(0, 0, 0, IDENTITY), SolarSystem::sunPose, new Pose(0, 0, 0, IDENTITY));
+
     /**
      * A Terra fica parada na origem com a identidade em E (o referencial dela); em I seus eixos giram: o corpo leva os
-     * eixos presos a ela a I por {@code Ry(−φ)} (ver {@link InertialFrame}).
+     * eixos presos a ela a I por {@code Ry(−φ)} (ver {@link InertialFrame}). Em H ela anda na órbita {@link Heliocentric#EARTH_ORBIT}.
      */
-    public static final Body EARTH = new Body(Planets.EARTH, Frame.EARTH_SYSTEM, clock -> helioPose(Heliocentric::earthPosition, clock),
+    public static final Body EARTH = new Body(Planets.EARTH, SUN, Heliocentric.EARTH_ORBIT, Frame.EARTH_SYSTEM,
+            clock -> orbitPose(Heliocentric.EARTH_ORBIT, clock),
             clock -> new Pose(0, 0, 0, InertialFrame.rotationY(-InertialFrame.angle(clock))),
             clock -> new Pose(0, 0, 0, IDENTITY), new Pose(0, 0, 0, IDENTITY));
-    public static final Body MOON = new Body(Planets.MOON, SolarSystem::moonInertialPose, SolarSystem::moonPose,
+    public static final Body MOON = new Body(Planets.MOON, EARTH, SolarSystem::moonInertialPose, SolarSystem::moonPose,
             new Pose(EARTH_MOON_DISTANCE, 0, 0, IDENTITY));
 
     /** Distância Terra-Marte na configuração de REFERÊNCIA (Marte em oposição, em +X): só para contas estáticas, nunca para o movimento. */
     private static final double MARS_REFERENCE_DISTANCE = Heliocentric.MARS_ORBIT_RADIUS - Heliocentric.EARTH_ORBIT_RADIUS;
 
     /**
-     * Marte em órbita do sol: o estado de voo dele (corpo dominante) vive em H, com a pose inercial {@link #marsHelioPose}; a pose
-     * em E (a que o céu e as zonas usam) é {@link #marsPose}, a posição real relativa à Terra.
+     * Marte em órbita do sol: o estado de voo dele (corpo dominante) vive em H, com a pose inercial {@link #planetHelioPose}; a pose
+     * em E (a que o céu e as zonas usam) é {@link #planetEarthPose}, a posição real relativa à Terra.
      */
-    public static final Body MARS = new Body(Planets.MARS, Frame.HELIOCENTRIC, clock -> helioPose(Heliocentric::marsPosition, clock),
-            SolarSystem::marsHelioPose, SolarSystem::marsPose, new Pose(MARS_REFERENCE_DISTANCE, 0, 0, IDENTITY));
-
-    /** O "planeta" do sol: só dá raio e gravidade à física (a esfera central de H); não tem dimensão, mapa nem parâmetros em JSON. */
-    private static final PlanetDefinition SUN_PLANET = sunPlanet();
+    public static final Body MARS = new Body(Planets.MARS, SUN, Heliocentric.MARS_ORBIT, Frame.HELIOCENTRIC,
+            clock -> orbitPose(Heliocentric.MARS_ORBIT, clock),
+            clock -> planetHelioPose(Heliocentric.MARS_ORBIT, Planets.spec(Planets.MARS).dayLengthTicks(), clock),
+            clock -> planetEarthPose(Heliocentric.MARS_ORBIT, Planets.spec(Planets.MARS).dayLengthTicks(), clock),
+            new Pose(MARS_REFERENCE_DISTANCE, 0, 0, IDENTITY));
 
     /**
-     * O sol como corpo central de H (corpo dominante do espaço interplanetário). Não está em {@link #BODIES}: não tem dimensão,
-     * zona nem céu próprio; só existe como dono do estado de voo fora das esferas dos planetas.
+     * Vênus (F1 dos planetas distantes): razão real de 0,815 da Terra em massa e 0,903 em gravidade, raio de 99.078 (circunferência
+     * 622.528). A atmosfera (D4, densidade 4) entra na F2 com o JSON. Só física e órbita; sem dimensão, zona nem céu.
      */
-    public static final Body SUN = new Body(SUN_PLANET, Frame.HELIOCENTRIC, clock -> new Pose(0, 0, 0, IDENTITY),
-            clock -> new Pose(0, 0, 0, IDENTITY), SolarSystem::sunPose, new Pose(0, 0, 0, IDENTITY));
+    private static final PlanetDefinition VENUS_PLANET = planet("venus", 622_528, 0.903);
 
-    /** Os corpos de superfície do sistema (os que têm dimensão, zona e céu): Terra, Lua e Marte. O sol fica de fora ({@link #SUN}). */
+    /** Vênus em órbita do sol, com o dia retrógrado ({@link Heliocentric#VENUS_ORBIT}, giro −1, D13). */
+    public static final Body VENUS = new Body(VENUS_PLANET, SUN, Heliocentric.VENUS_ORBIT, Frame.HELIOCENTRIC,
+            clock -> orbitPose(Heliocentric.VENUS_ORBIT, clock),
+            clock -> planetHelioPose(Heliocentric.VENUS_ORBIT, VENUS_DAY_TICKS, clock),
+            clock -> planetEarthPose(Heliocentric.VENUS_ORBIT, VENUS_DAY_TICKS, clock),
+            new Pose(Heliocentric.VENUS_ORBIT.radius() - Heliocentric.EARTH_ORBIT_RADIUS, 0, 0, IDENTITY));
+
+    /**
+     * Mercúrio (F1 dos planetas distantes): razão real de 0,055 da Terra em massa e 0,377 em gravidade, raio de 39.938 (circunferência
+     * 250.944). Só física e órbita; sem dimensão, zona nem céu.
+     */
+    private static final PlanetDefinition MERCURY_PLANET = planet("mercury", 250_944, 0.377);
+
+    /** Mercúrio em órbita do sol, com o dia prógrado ({@link Heliocentric#MERCURY_ORBIT}). */
+    public static final Body MERCURY = new Body(MERCURY_PLANET, SUN, Heliocentric.MERCURY_ORBIT, Frame.HELIOCENTRIC,
+            clock -> orbitPose(Heliocentric.MERCURY_ORBIT, clock),
+            clock -> planetHelioPose(Heliocentric.MERCURY_ORBIT, MERCURY_DAY_TICKS, clock),
+            clock -> planetEarthPose(Heliocentric.MERCURY_ORBIT, MERCURY_DAY_TICKS, clock),
+            new Pose(Heliocentric.MERCURY_ORBIT.radius() - Heliocentric.EARTH_ORBIT_RADIUS, 0, 0, IDENTITY));
+
+    /** Os corpos de superfície do sistema (os que têm dimensão, zona e céu): Terra, Lua e Marte. O sol, Vênus e Mercúrio ficam de fora. */
     public static final List<Body> BODIES = List.of(EARTH, MOON, MARS);
 
+/** Planetas com DISCO no céu, sem esfera nesta etapa (F1 dos planetas distantes): Vênus e Mercúrio, fora da física de {@link #BODIES}. */
+public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY);
+
+    /** Os corpos da árvore de esferas exceto o sol (o sol é a raiz). Ver {@link #childrenOf}. */
+    private static final List<Body> TREE = List.of(EARTH, MOON, MARS, MERCURY, VENUS);
+
+    /** Filhos de cada corpo da árvore, lidos do {@link Body#parent()} uma vez. */
+    private static final Map<Body, List<Body>> CHILDREN = childrenMap();
+
     private SolarSystem() {
+    }
+
+    /**
+     * Os filhos de {@code parent} na árvore de esferas, na ordem da lista {@code TREE}: o sol tem Terra, Marte, Mercúrio e Vênus; a
+     * Terra tem a Lua; os outros não têm filhos.
+     */
+    public static List<Body> childrenOf(Body parent) {
+        return CHILDREN.getOrDefault(parent, List.of());
+    }
+
+    private static Map<Body, List<Body>> childrenMap() {
+        Map<Body, List<Body>> map = new IdentityHashMap<>();
+        for (Body b : TREE) {
+            map.computeIfAbsent(b.parent(), k -> new ArrayList<>()).add(b);
+        }
+        map.replaceAll((k, v) -> List.copyOf(v));
+        return map;
     }
 
     public static Optional<Body> bodyOf(PlanetDefinition planet) {
@@ -327,7 +415,7 @@ public final class SolarSystem {
         DoubleFunction<Pose> inertial = clock -> new Pose(0, 0, 0, InertialFrame.rotationY(Math.PI - localSunAngle(clock, day)));
         DoubleFunction<Pose> fixed = clock -> new Pose(0, 0, 0,
                 InertialFrame.rotationY(SunModel.angle(clock) - localSunAngle(clock, day)));
-        return new Body(planet, inertial, fixed, new Pose(0, 0, 0, IDENTITY));
+        return new Body(planet, null, inertial, fixed, new Pose(0, 0, 0, IDENTITY));
     }
 
     /** Ângulo do sol local de um corpo destacado (rad, 0 = meio-dia no ponto (0, 0)) com dia de {@code day} ticks. */
@@ -346,38 +434,46 @@ public final class SolarSystem {
                 TerrainStyle.PARAMETRIC, gravity);
     }
 
-    /** Pose com o centro dado por uma função de H e a orientação identidade. */
-    private static Pose helioPose(java.util.function.BiConsumer<Double, double[]> position, double clock) {
+    /** Planeta só de física (sem JSON do catálogo ainda): circunferência e gravidade de superfície reais em razão à Terra. */
+    private static PlanetDefinition planet(String path, int circumference, double surfaceGravity) {
+        return new PlanetDefinition(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, path), 0L, circumference, 0, 60.0, 0,
+                TerrainStyle.PARAMETRIC, surfaceGravity);
+    }
+
+    /** Pose com o centro na órbita {@code orbit} em H e a orientação identidade. */
+    private static Pose orbitPose(Heliocentric.Orbit orbit, double clock) {
         double[] p = new double[3];
-        position.accept(clock, p);
+        Heliocentric.position(orbit, clock, p);
         return new Pose(p[0], p[1], p[2], IDENTITY);
     }
 
     /**
-     * Pose de Marte em H: o centro na órbita e os eixos do corpo girados por {@code Ry(π − θ_M − β(t))}, onde θ_M é o ângulo de Marte e β
-     * o ângulo do sol local do ponto (0, 0) ({@link #localSunAngle}, com o dia de Marte e a curva do vanilla). Como o sol visto de Marte
-     * é a direção −centro, o sol local do ponto (0, 0) fica EXATAMENTE em β: o céu do chão de Marte segue o dia de
-     * {@code day_length_ticks}, do mesmo jeito que o do corpo destacado de antes, mas com o sol na direção verdadeira.
+     * Pose de um planeta do sol em H: o centro na órbita e os eixos do corpo girados por {@link #spinAngle}. Como o sol visto do
+     * planeta é a direção −centro, o sol local do ponto (0, 0) fica EXATAMENTE no ângulo β do dia do planeta, com a curva do vanilla
+     * ({@link #localSunAngle}).
      */
-    private static Pose marsHelioPose(double clock) {
+    private static Pose planetHelioPose(Heliocentric.Orbit orbit, double day, double clock) {
         double[] p = new double[3];
-        Heliocentric.marsPosition(clock, p);
-        return new Pose(p[0], p[1], p[2], InertialFrame.rotationY(marsSpin(clock)));
+        Heliocentric.position(orbit, clock, p);
+        return new Pose(p[0], p[1], p[2], InertialFrame.rotationY(spinAngle(orbit, day, clock)));
     }
 
-    /** O ângulo {@code π − θ_M − β} da rotação de Marte em H. */
-    private static double marsSpin(double clock) {
-        double day = Planets.spec(Planets.MARS).dayLengthTicks();
-        return Math.PI - Heliocentric.marsAngle(clock) - localSunAngle(clock, day);
+    /**
+     * O ângulo {@code π − θ − s·β} da rotação de um planeta em H: {@code θ} é o ângulo dele na órbita, {@code β} o sol local do ponto
+     * (0, 0) e {@code s} o sentido do giro próprio ({@link Heliocentric.Orbit#spin}). Com {@code s = −1} (Vênus, D13) o sol anda
+     * para trás no céu.
+     */
+    private static double spinAngle(Heliocentric.Orbit orbit, double day, double clock) {
+        return Math.PI - orbit.angle(clock) - orbit.spin() * localSunAngle(clock, day);
     }
 
-    /** Pose de Marte em E: a posição real relativa à Terra (Terra parada) e os eixos girados por {@code Ry(φ + θ_T)} sobre os de H. */
-    private static Pose marsPose(double clock) {
+    /** Pose de um planeta do sol em E: a posição real relativa à Terra (Terra parada) e os eixos girados por {@code Ry(φ + θ_T)} sobre os de H. */
+    private static Pose planetEarthPose(Heliocentric.Orbit orbit, double day, double clock) {
         double[] i = new double[3];
-        Heliocentric.marsInEarthSystem(clock, i);
+        Heliocentric.inEarthSystem(orbit, clock, i);
         double[] e = new double[3];
         InertialFrame.toEarthFixed(clock, i[0], i[1], i[2], e);
-        double total = InertialFrame.angle(clock) + Heliocentric.earthAngle(clock) + marsSpin(clock);
+        double total = InertialFrame.angle(clock) + Heliocentric.earthAngle(clock) + spinAngle(orbit, day, clock);
         return new Pose(e[0], e[1], e[2], InertialFrame.rotationY(total));
     }
 
@@ -391,7 +487,7 @@ public final class SolarSystem {
 
     /**
      * Direção (unitária, nos eixos do espaço E) do centro do corpo ao sol. Terra e Lua usam a aproximação de sempre (a direção do
-     * {@link SunModel}, igual para os dois: o sol no infinito); Marte usa a verdadeira, do centro dele ao sol.
+     * {@link SunModel}, igual para os dois: o sol no infinito); os planetas do sol usam a verdadeira, do centro deles ao sol.
      */
     public static void sunDirectionFrom(Body body, double clock, double[] out) {
         if (body.parallelSun()) {

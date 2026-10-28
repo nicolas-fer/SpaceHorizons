@@ -175,7 +175,8 @@ public final class RocketPilot {
         }
         return new RocketControlLink.Keys(held.forward(), held.backward(), held.left(), held.right(), RocketKeys.ROLL_LEFT.isDown(),
                 RocketKeys.ROLL_RIGHT.isDown(), held.shift(), held.sprint(), consumeClick(RocketKeys.FULL_THROTTLE),
-                consumeClick(RocketKeys.CUT_THROTTLE), consumeClick(RocketKeys.NEXT_SAS), consumeClick(RocketKeys.PARACHUTE), disassemble);
+                consumeClick(RocketKeys.CUT_THROTTLE), consumeClick(RocketKeys.NEXT_SAS), consumeClick(RocketKeys.PARACHUTE), disassemble,
+                consumeClick(RocketKeys.NEXT_DESTINATION));
     }
 
     /** Esvazia a fila de cliques da tecla e diz se houve algum. */
