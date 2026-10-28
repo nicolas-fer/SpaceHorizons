@@ -11,7 +11,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
-| 🟡 | **Planetas distantes, F1 (Vênus e Mercúrio no céu e na física)**: rodada 3 em andamento: ω×r corrigido na conversão I↔H (Marte em jogo: `marstrip` pousa no tick 77.125, `marsorbit` 9/0, `mars` 10/0), disco de Vênus/Mercúrio no céu (🧪, só testes unitários). Rodadas 1 (física) e 2 (planejador genérico) feitas. Falta painel com destino, piloto genérico e autotestes `venustrip`/`mercurytrip`/`overlap` (próxima rodada). Risco: solver da injeção de Marte cai em raiz falsa no fim do arco (ψ > 270°; seção 10 do plano). | `docs/PLANO_PLANETAS_DISTANTES.md` (seções 9 e 10) |
+| 🟡 | **Planetas distantes, F1 (Vênus e Mercúrio no céu e na física)**: rodada 4: solver robusto (sem raiz falsa; arcos remedidos: Marte 165°–272,5°, Vênus −42,5°–55°, Mercúrio 27,5°–57,5°), piloto genérico (`MissionPilot.toPlanet`) e autoteste `venustrip` (9 verificações, 0 falhas: Vênus capturado em órbita). Marte sem regressão em jogo. Pendências: `mercurytrip`, `overlap`, painel com destino, print do céu (disco de Vênus/Mercúrio ainda 🧪) e a captura cara de Mercúrio (38 a 94 b/t, decisão de projeto). | `docs/PLANO_PLANETAS_DISTANTES.md` (seções 9 a 11) |
 | 🟡 | **Desorbitação real e corte proporcional**: o autoteste da descida da nave sai de órbita fechada por queima retrógrada (sem estado posto a 1.000 blocos) e a circularização corta o motor proporcionalmente (órbita da subida não excêntrica). | `docs/PLANO_NAVES.md` |
 | ✅ | **Plano dos planetas distantes revisado com o usuário**: Vênus, Mercúrio, luas de Júpiter (Io, Europa, Ganimedes, Calisto) e Ceres; Júpiter com 5 massas e 3 raios da Terra e luas a 1/5 da distância real; Vênus com densidade 4; Ceres no Tier 2; dano de radiação na F5. Em aberto: D16 (luas de Júpiter só com fusão) e D17 (Saturno futuro). | `docs/PLANO_PLANETAS_DISTANTES.md` |
 | ✅ | **Naves 2g: trocas sem costura**: entrar e sair do convés, sentar e levantar, ancorar e desancorar, pousar e decolar com a câmera abaixo de 0,05 bloco e 0,4° por quadro (antes: até 11,9 blocos e 117°). Mistura do casco e da câmera nas trocas de fonte; montar agachado pela ponte não derruba mais o piloto no tick seguinte. Autoteste `shipseam` 46/0 (roda sozinho no fim da regressão). | `docs/PLANO_NAVE_ATMOSFERA.md` |
@@ -66,7 +66,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | Status | Etapa |
 |---|---|
 | ✅ | Conteúdo: materiais de Marte, combustíveis, motores nucleares, iônicos e de fusão (autoteste `tier2` 37/37, arte final aplicada) |
-| 🟡 | Planetas distantes do sistema solar (Tiers, etapa 4): F1 em andamento (rodada 3: ω×r corrigido, céu de Vênus/Mercúrio) |
+| 🟡 | Planetas distantes do sistema solar (Tiers, etapa 4): F1 em andamento (rodada 4: solver robusto, piloto genérico, `venustrip`) |
 
 ### Tier 3: naves andáveis, `docs/PLANO_NAVES.md`
 

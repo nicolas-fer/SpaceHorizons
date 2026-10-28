@@ -269,6 +269,10 @@ public final class AutoTest {
             marsOrbitScenario();
             return;
         }
+        if ("venustrip".equals(ONLY)) {
+            venusTripScenario();
+            return;
+        }
         if ("ship".equals(ONLY)) {
             shipScenario();
             return;
@@ -6383,6 +6387,48 @@ public final class AutoTest {
         step(20, mc -> FlightDevtest.clientCheck(mc, "M pousado em Marte"));
         step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
         shot(20, "mt_11_mars_landed_first_person");
+        cmd(2, "tick rate 20");
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** Relógio (ticks do Overworld) do lançamento da viagem a Vênus: a janela abre ~6.500 ticks depois (docs/PLANO_PLANETAS_DISTANTES.md, seção 11). */
+    private static final int VENUS_CLOCK = 0;
+    /** Altitude da órbita de captura de Vênus e quanto ficar nela (ticks). */
+    private static final double VENUS_ORBIT_ALTITUDE = 5_000.0;
+    private static final int VENUS_ORBIT_WAIT = 400;
+
+    /**
+     * A VIAGEM A VÊNUS com o foguete de verdade (F1, rodada 4; docs/PLANO_PLANETAS_DISTANTES.md): Terra, órbita baixa, espera da janela, injeção,
+     * voo interplanetário com correções, entrada na esfera de Vênus, captura em órbita. Sem pouso (é da F2). Como o {@code marstrip}, o piloto roda
+     * no servidor a {@value #MARS_RATE} ticks/s (o {@code /tick rate} do voo de cruzeiro) e volta a 20 ticks/s em cada marco para o print. No fim,
+     * {@link MissionDevtest} escreve as verificações (injeção, chegada à esfera, periastro, captura, Δv e tempo contra o {@code Planner}).
+     */
+    private void venusTripScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "time set " + VENUS_CLOCK);
+        cmd(5, "gamerule advance_time true");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma"));
+        shot(40, "vt_01_pad");
+        step(0, mc -> MissionDevtest.goPlanet(mc, com.spacehorizons.space.flight.Planner.EARTH_TO_VENUS, VENUS_ORBIT_ALTITUDE, VENUS_ORBIT_WAIT));
+        marsShot("phase_ASCENT", "vt_02_liftoff", 400);
+        marsShot("phase_MARS_LEO_WAIT", "vt_03_leo", 3_000);
+        marsShot("phase_MARS_TMI", "vt_04_injection_burn", 40_000);
+        marsShot("phase_MARS_COAST", "vt_05_coast_start", 1_000);
+        marsShot("phase_MARS_CAPTURE_COAST", "vt_06_venus_soi", 120_000);
+        marsShot("phase_MARS_CAPTURE", "vt_07_capture_burn", 30_000);
+        marsShot("phase_MARS_ORBIT", "vt_08_venus_orbit", 2_000);
+        marsShot("phase_DONE", "vt_09_venus_orbit_end", 6_000);
+        tickerStep(0, waitFor("end", 6_000));
+        step(20, mc -> FlightDevtest.clientCheck(mc, "M em órbita de Vênus"));
         cmd(2, "tick rate 20");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
