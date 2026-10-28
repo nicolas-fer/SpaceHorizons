@@ -101,6 +101,8 @@ final class BodyRenderer {
     static volatile double @Nullable [] diagView;
     /** Diagnóstico: a vista do estágio do quadro (a do vanilla, com o balanço de andar), a que o halo e o céu usam; {@link #diagView} é a dos corpos. */
     static volatile double @Nullable [] diagStageView;
+    /** Diagnóstico: o maior desvio (elemento da matriz, ~radianos) entre a vista dos corpos e a do estágio desde o último zero, medido a CADA quadro. */
+    static volatile double diagMaxLayerDiff;
     static volatile double diagM00;
     static volatile double diagM11;
     static volatile double @Nullable [] diagEarthNdc;
@@ -201,6 +203,11 @@ final class BodyRenderer {
             diagM00 = m00;
             diagM11 = m11;
             diagEarthNdc = null;
+            double worst = 0.0;
+            for (int i = 0; i < 9; i++) {
+                worst = Math.max(worst, Math.abs(diagView[i] - diagStageView[i]));
+            }
+            diagMaxLayerDiff = Math.max(diagMaxLayerDiff, worst);
         }
         double halfDiagonal = Math.atan(Math.hypot(1.0 / m00, 1.0 / m11));
         List<Candidate> visible = new ArrayList<>();

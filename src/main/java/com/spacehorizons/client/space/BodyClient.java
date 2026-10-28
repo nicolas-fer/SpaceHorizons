@@ -24,6 +24,15 @@ public final class BodyClient {
     /** Liga o diagnóstico do céu (só os autotestes ligam): guarda as vistas e o centro da Terra de cada quadro. */
     public static volatile boolean diagOn;
 
+    /** Diagnóstico do autoteste: maior desvio entre as vistas (corpos x estágio) desde o último {@link #diagResetLayerDiff}, medido a cada quadro. */
+    public static double diagMaxLayerDiff() {
+        return BodyRenderer.diagMaxLayerDiff;
+    }
+
+    public static void diagResetLayerDiff() {
+        BodyRenderer.diagMaxLayerDiff = 0.0;
+    }
+
     /** Diagnóstico do autoteste: a vista do estágio (com o balanço de andar), a do halo e do céu, ou null. */
     public static double @Nullable [] diagStageView() {
         return BodyRenderer.diagStageView;

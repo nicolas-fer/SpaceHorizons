@@ -5477,6 +5477,10 @@ public final class AutoTest {
             step(1, mc -> ShipSkyDevtest.startWalk(mc, false, true));
             tickerStep(0, mc -> ShipSkyDevtest.walked(mc, 14));
             step(40, mc -> ShipSkyDevtest.measure(mc, tag + " órbita voltou de lado"));
+            // giro contínuo do olhar (o bug do vídeo: a camada do halo atrasada durante o giro), medido a cada quadro
+            step(20, ShipSkyDevtest::aimAtLimb);
+            step(1, ShipSkyDevtest::startSpin);
+            tickerStep(0, mc -> ShipSkyDevtest.spun(mc, 30, 6.0, tag + " órbita"));
         }
         // (b) a descida (nave-entidade com o jogador no convés) fica fora: o embarque confiável é o do shipseam; ver STATUS.md
         step(20, mc -> {

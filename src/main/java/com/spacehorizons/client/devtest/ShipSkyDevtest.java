@@ -153,4 +153,29 @@ final class ShipSkyDevtest {
                 "desvio máximo " + f(walkMaxDiff) + " graus (limite " + f(LAYER_LIMIT_DEGREES) + ")");
         return true;
     }
+
+    private static int spinTicks;
+    private static long spinFrames;
+
+    /** Começa o giro contínuo do olhar (como o mouse: {@code degPerTick} de yaw por tick, o vanilla interpola por quadro). */
+    static void startSpin(Minecraft mc) {
+        spinTicks = 0;
+        BodyClient.diagResetLayerDiff();
+        spinFrames = BodyClient.diagFrames();
+    }
+
+    /** Gira até {@code limit} ticks; ao fim exige que, em TODOS os quadros do giro, a vista dos corpos seja a do estágio do vanilla. */
+    static boolean spun(Minecraft mc, int limit, double degPerTick, String label) {
+        spinTicks++;
+        mc.player.setYRot(mc.player.getYRot() + (float) degPerTick);
+        if (spinTicks < limit) {
+            return false;
+        }
+        double deg = Math.toDegrees(BodyClient.diagMaxLayerDiff());
+        long frames = BodyClient.diagFrames() - spinFrames;
+        SpaceHorizons.LOGGER.info(TAG + "{}: giro contínuo {} graus/tick, {} quadros, desvio máximo corpos x estágio {} graus", label, f(degPerTick), frames, f(deg));
+        check(label + ": giro contínuo, camadas na mesma vista", deg < LAYER_LIMIT_DEGREES && frames > 10,
+                "desvio máximo " + f(deg) + " graus em " + frames + " quadros (limite " + f(LAYER_LIMIT_DEGREES) + ")");
+        return true;
+    }
 }
