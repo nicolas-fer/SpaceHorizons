@@ -519,3 +519,68 @@ Nenhuma: D16 e D17 foram fechadas pelo usuário em 28/10/2026 (seção de decis�
 - Antes da F1: rodar o planejador de Marte com a nova árvore e checar que `marstrip` e `marsorbit` continuam verdes.
 - Revisão de 28/10/2026: os números de Júpiter e das luas foram recalculados com as fórmulas da seção 1 e 2 (μ_J = 5
   Terras, raio de 3 Terras, compressão 5×). A viagem da Terra até Júpiter não muda, porque depende só do sol.
+
+---
+
+## 8. F1, rodada 1: resultado
+
+Escopo desta rodada: física pura e testes unitários. Não entram o planejador genérico (rodada 2), o céu, o painel e os
+autotestes de cliente (rodada 3). A F1 continua em andamento; nada foi verificado em jogo.
+
+**O que mudou no código**
+
+- **Órbitas (`Heliocentric`)**: um descritor `Orbit(raio, fase no relógio 0, giro próprio)` por planeta. O período e o
+  movimento médio saem de Kepler com `MU_SUN`. `EARTH_ORBIT` e `MARS_ORBIT` reproduzem o que havia; `VENUS_ORBIT` e
+  `MERCURY_ORBIT` são novos. As constantes antigas (`MARS_*`, `earthPosition`, `marsPosition` etc.) continuam como
+  atalhos, então os chamadores não mudam.
+- **Corpos (`SolarSystem`)**: `VENUS` e `MERCURY` em H, com `parent()` e `orbit()` em cada `Body`. `SUN` foi declarado antes
+  da Terra, porque a Terra agora lê o sol como pai. Vênus e Mercúrio ficam FORA de `BODIES` (como o sol): não têm dimensão,
+  zona nem céu (F2). A pose de um planeta do sol vem de uma função só (`planetHelioPose`, `planetEarthPose`,
+  `spinAngle`), que dá a de Marte bit a bit.
+- **Física (`BodyPhysics`)**: a esfera de influência de todo planeta do sol sai de `a · (μ/μ_sol)^0,4`, com `a` do
+  descritor. Vênus e Mercúrio entram nos caches.
+- **Árvore e dominância (`SoiTracker`)**: os filhos vêm de `SolarSystem.childrenOf(pai)`, lidos do `parent()` dos
+  corpos. Dentro de um nível, o dominante é o de menor `r/SOI` entre as esferas que contêm a nave (D3). Entre irmãos
+  (planetas do sol), a troca só acontece se a razão do irmão ficar abaixo de 0,95 vezes a do corpo atual (a histerese de
+  5%). A troca passa pelo sol em duas trocas exatas. `dominantAt` usa a mesma regra.
+
+**Números (conferidos nos testes)**
+
+| Corpo | Período (ticks) | μ / μ_Terra | Raio (blocos) | SOI (blocos) | g (× Terra) | Fase no relógio 0 | Giro |
+|---|---|---|---|---|---|---|---|
+| Vênus | 147.543 | 0,815 | 99.078 | 555.500 | 0,903 | −63,5° | retrógrado (−1) |
+| Mercúrio | 57.780 | 0,0553 | 39.938 | 101.400 | 0,377 | +61,0° | prógrado (+1) |
+
+A fase de Vênus e a de Mercúrio são as que põem a fase ideal de Hohmann (Vênus 54° atrás da Terra, Mercúrio 108° à
+frente, da seção 2.4) em t = 10.000 ticks. É uma escolha desta rodada: a primeira janela real sai do planejador (rodada 2).
+Os dias do jogo (76.740 de Vênus, retrógrado; 115.600 de Mercúrio) são constantes em `SolarSystem`, porque a F1 não
+tem JSON de planeta novo.
+
+**Testes**
+
+- `OrbitasPlanetasTest` (8): posições e pose de Terra e Marte iguais às de antes (valores do código anterior, a 1e-6 e a
+  1e-12 nas matrizes); períodos de Vênus e Mercúrio pela tabela (±1 tick); fases; μ, raio, SOI e gravidade; Vênus e
+  Mercúrio fora de `BODIES`; a árvore lida dos corpos.
+- `SoiTrackerPlanetasTest` (8): dominância Terra-Vênus no ponto de sobreposição (dos dois lados, pelo `update` e pelo
+  `dominantAt`); a troca da Terra para Vênus conserva a posição absoluta; uma diferença de razão abaixo de 5% não troca;
+  ida e volta pela fronteira dão exatamente duas trocas (Terra para Vênus perto de 678.600 e de volta perto de 652.000);
+  um estado da Terra que vai até a esfera de Vênus muda de corpo UMA vez e o sol não aparece como corpo observado;
+  Mercúrio e Vênus com esfera própria em volta do sol; a Lua continua sob a Terra e a Terra sob o sol.
+- Os testes geométricos usam a segunda conjunção Terra-Vênus (relógio 450.548). Na primeira (67.556), a esfera da Lua
+  cobre o segmento Terra-Vênus e o teste mediria a Lua, não a Terra e Vênus.
+- `./gradlew build` verde, com os 16 testes novos e todos os anteriores.
+
+**Para a rodada 2 (planejador genérico)**
+
+- `SolarSystem.childrenOf`, `Body.parent()` e `Body.orbit()` dão o par de corpos. O planejador deve pedir o descritor
+  pelo `orbit()`, não por constante de Marte.
+- Períodos sinódicos e fases ideais previstos aqui: Vênus 382.992 e 54° atrás; Mercúrio 76.101 e 108° à frente.
+  A fase inicial de Vênus e de Mercúrio é só uma estimativa, a ser conferida no planejador.
+- Vênus e Mercúrio não estão em `BODIES`: o planejador de chegada usa `Body` diretamente, não `SolarSystem.bodyOf`.
+- `BodyPhysics.surfaceDensity()` e `atmosphere()` ainda leem `Planets.spec`, que não tem Vênus nem Mercúrio. Chamar
+  esses métodos para eles dá exceção até a F2 (o JSON).
+
+**Interpretação do critério "muda de pai uma vez só"**: no teste, a troca observada é Terra para Vênus, uma vez. Internamente
+a troca passa pelo sol (Terra para sol, sol para Vênus), mas são duas trocas exatas feitas no mesmo passo, sem o sol
+aparecer como estado observado.
+
