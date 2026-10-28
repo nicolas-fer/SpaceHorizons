@@ -46,16 +46,38 @@ public final class Planner {
     /** Excentricidade máxima da órbita baixa para o planejador valer. */
     public static final double MAX_ECCENTRICITY = 0.15;
     private static final double TABLE_STEP_DEG = 2.5;
+    /**
+     * Margem mínima (blocos/tick) da injeção de destino interno. Sem ela o v∞ de Hohmann pode pedir margem zero (Vênus): o apoastro da órbita
+     * de fuga cai EXATAMENTE na borda da esfera da Terra e a nave sai ou não conforme o último dígito (buracos na tabela de fase ideal).
+     */
+    static final double MIN_INNER_MARGIN = 0.05;
+    /** Resíduo máximo (fração do alvo) do parâmetro de impacto para uma raiz do solver valer (ver {@link #isRoot}). */
+    private static final double ROOT_RESIDUAL = 0.002;
+    /**
+     * Tolerância do periastro da chegada que o solver da injeção devolve, como fração do raio do alvo (raio do destino mais a altitude pedida):
+     * uma injeção só vale se a chegada prevista passa a menos disso do periastro pedido. O resto, a correção de meio de curso fecha.
+     */
+    public static final double AIM_TOLERANCE = 0.05;
+    /** Quanto o tempo até a esfera do destino pode passar do voo da tabela (que é até a órbita do destino, depois da borda da esfera). */
+    private static final double MAX_FLIGHT_FACTOR = 1.6;
 
-    /** Marte: arco de queima do lado do sol da Terra (ψ, em I, graus). */
-    public static final Planner EARTH_TO_MARS = new Planner(SolarSystem.EARTH, SolarSystem.MARS, 165.0, 300.0, false);
+    /**
+     * Marte: arco de queima do lado do sol da Terra (ψ, em I, graus). O arco com solução medido (rodada 4, com o solver que rejeita a raiz
+     * falsa) é de 130° a 272,5°: de 165° a 272,5° o solver acerta o periastro em toda a janela de ±2° (menos nos relógios em que a Lua está
+     * no caminho); acima de 275° ele deixa de ter solução (277,5° a 297,5°, pontos isolados) e a tabela de fase ideal sobe depressa.
+     */
+    public static final Planner EARTH_TO_MARS = new Planner(SolarSystem.EARTH, SolarSystem.MARS, 165.0, 272.5, false);
     /**
      * Vênus: destino interno, com a injeção dimensionada pelo v∞ de Hohmann (a saída para dentro, retrógrada em relação à Terra, como
-     * prevê o plano). Com a margem achada, o arco com solução medido é de −30° a 70° (a tabela vai de −30° a 110°; fora, NaN).
+     * prevê o plano). Arco com solução medido na rodada 4 (margem mínima {@value #MIN_INNER_MARGIN}, solver validado): de −42,5° a 55° em toda
+     * a janela de ±2°; de 58° para cima a solução some.
      */
-    public static final Planner EARTH_TO_VENUS = new Planner(SolarSystem.EARTH, SolarSystem.VENUS, -30.0, 110.0, true);
-    /** Mercúrio: como Vênus, com a órbita mais interna (arco com solução medido de 20° a 90°; a tabela vai de 0° a 100°). */
-    public static final Planner EARTH_TO_MERCURY = new Planner(SolarSystem.EARTH, SolarSystem.MERCURY, 0.0, 100.0, true);
+    public static final Planner EARTH_TO_VENUS = new Planner(SolarSystem.EARTH, SolarSystem.VENUS, -42.5, 55.0, true);
+    /**
+     * Mercúrio: como Vênus, com a órbita mais interna. Arco medido na rodada 4: de 27,5° a 57,5° o solver acerta em toda a janela (salvo a
+     * Lua no caminho). Há trechos bons também de −42,5° a 2,5°, mas com buracos isolados (ψ = −22,5°, 5° a 20°): ficam fora do arco.
+     */
+    public static final Planner EARTH_TO_MERCURY = new Planner(SolarSystem.EARTH, SolarSystem.MERCURY, 27.5, 57.5, true);
     /** Altitude da órbita de captura usada na estimativa do Δv de captura (estimativa, como a órbita baixa da Terra). */
     public static final double CAPTURE_ALTITUDE = 5_000.0;
 
@@ -116,7 +138,7 @@ public final class Planner {
             return INJECTION_MARGIN;
         }
         long key = Math.round(r / 500.0);
-        return margins.computeIfAbsent(key, k -> solveMargin(k * 500.0));
+        return margins.computeIfAbsent(key, k -> Math.max(MIN_INNER_MARGIN, solveMargin(k * 500.0)));
     }
 
     /** v∞ de saída (blocos/tick) da transferência de Hohmann da órbita da origem para a do destino: |v_Terra − v_perihélio|. */
@@ -385,31 +407,53 @@ public final class Planner {
         for (double x = fromDv + step; x <= toDv + 1.0e-9; x += step) {
             double f = miss(s, clock, direction, x, target, horizon);
             if (!Double.isNaN(previousF) && !Double.isNaN(f) && previousF * f <= 0.0 && Math.abs(previousF) + Math.abs(f) < 4.0 * to.soiRadius()) {
-                double lo = previousX;
-                double hi = x;
-                double flo = previousF;
-                for (int i = 0; i < 40; i++) {
-                    double mid = 0.5 * (lo + hi);
-                    double fm = miss(s, clock, direction, mid, target, horizon);
-                    if (Double.isNaN(fm)) {
-                        break;
-                    }
-                    if (flo * fm <= 0.0) {
-                        hi = mid;
-                    } else {
-                        lo = mid;
-                        flo = fm;
-                    }
-                    if (hi - lo < 1.0e-6) {
-                        break;
-                    }
+                double root = bisect(s, clock, direction, target, previousX, x, previousF, horizon);
+                if (isRoot(s, clock, direction, root, target, horizon)) {
+                    return root;
                 }
-                return 0.5 * (lo + hi);
+                // raiz falsa (descontinuidade do erro de pontaria, ou a bissecção parou numa região sem previsão): segue a varredura
+                previousX = x;
+                previousF = f;
+                continue;
             }
             previousX = x;
             previousF = f;
         }
         return Double.NaN;
+    }
+
+    /** Bissecção do erro de pontaria entre {@code lo} e {@code hi} (com {@code flo} em {@code lo}); devolve o ponto médio onde parou. */
+    private double bisect(FlightState s, double clock, V3 direction, double target, double lo, double hi, double flo, double horizon) {
+        for (int i = 0; i < 40; i++) {
+            double mid = 0.5 * (lo + hi);
+            double fm = miss(s, clock, direction, mid, target, horizon);
+            if (Double.isNaN(fm)) {
+                break;
+            }
+            if (flo * fm <= 0.0) {
+                hi = mid;
+            } else {
+                lo = mid;
+                flo = fm;
+            }
+            if (hi - lo < 1.0e-6) {
+                break;
+            }
+        }
+        return 0.5 * (lo + hi);
+    }
+
+    /**
+     * Uma raiz de verdade do erro de pontaria: a nave ENTRA na esfera do destino com Δv {@code x} e o parâmetro de impacto bate com o alvo
+     * (resíduo de até {@value #ROOT_RESIDUAL} do alvo). Descarta a raiz falsa: o salto do erro de pontaria na borda da esfera (passa de
+     * "parâmetro de impacto" para "distância de passagem" e o sinal troca), ou a bissecção parada numa região sem previsão.
+     */
+    private boolean isRoot(FlightState s, double clock, V3 direction, double x, double target, double horizon) {
+        if (Double.isNaN(x)) {
+            return false;
+        }
+        Arrival a = arrival(s.withRV(s.r(), s.v().plus(direction.times(x))), clock, horizon);
+        return a != null && Math.abs(a.bSigned() - target) <= ROOT_RESIDUAL * Math.abs(target) + 50.0;
     }
 
     private double miss(FlightState s, double clock, V3 direction, double x, double target, double horizon) {
@@ -459,26 +503,64 @@ public final class Planner {
 
     /**
      * O Δv prógrado (módulo) que, aplicado AGORA a um estado em órbita da Terra, leva a chegada ao destino ao periastro de altitude
-     * {@code targetPeriapsisAltitude} no sentido pedido; NaN se a janela não está aberta neste ponto da órbita (nenhum Δv até 8 b/t acima do
-     * mínimo acerta).
+     * {@code targetPeriapsisAltitude} no sentido pedido, com tolerância de {@value #AIM_TOLERANCE} do raio do alvo; NaN se a janela não está
+     * aberta neste ponto da órbita (nenhum Δv até 8 b/t acima do mínimo acerta). Nunca devolve uma raiz falsa: o Δv devolvido tem a chegada
+     * conferida (entra na esfera do destino, no sentido pedido, com o periastro dentro da tolerância); sem isso é NaN.
      */
     public double injectionDeltaV(FlightState s, double clock, double targetPeriapsisAltitude, boolean prograde) {
         double min = escapeSpeedGap(s);
-        double target = targetImpact(targetPeriapsisAltitude, 35.0, prograde);
         V3 along = s.v().unit();
-        double first = solveAlong(s, clock, along, target, Math.max(0.0, min - 0.05), min + 8.0, 0.2, DEFAULT_HORIZON);
+        double maxEntry = maxEntryTicks(s);
+        double firstTarget = targetImpact(targetPeriapsisAltitude, 35.0, prograde);
+        // logo acima do mínimo o parâmetro de impacto muda mais de 100.000 blocos por 0,01 b/t (destino interno: a nave passa raspando na esfera,
+        // com a injeção de poucos centésimos acima do mínimo): uma varredura fina na entrada, antes da grossa
+        // o passo acompanha o tamanho da esfera do destino (a de Marte e a de Vênus têm ~520.000, a de Mercúrio ~100.000: com 0,2 b/t por passo
+        // o erro de pontaria de Mercúrio pula a esfera inteira entre duas amostras)
+        double scale = Math.min(1.0, to.soiRadius() / 500_000.0);
+        double first = solveAlong(s, clock, along, firstTarget, min, min + 0.15, 0.005 * scale, DEFAULT_HORIZON);
+        if (Double.isNaN(first)) {
+            first = solveAlong(s, clock, along, firstTarget, Math.max(0.0, min - 0.05), min + 8.0, 0.2 * scale, DEFAULT_HORIZON);
+        }
         if (Double.isNaN(first)) {
             return Double.NaN;
         }
-        // refina com a velocidade de chegada real (o alvo do parâmetro de impacto depende dela)
-        Arrival a = arrival(s.withRV(s.r(), s.v().plus(along.times(first))), clock, DEFAULT_HORIZON);
-        if (a == null) {
-            return first;
+        // refina com a velocidade de chegada real (o alvo do parâmetro de impacto depende dela); a primeira passada usa 35 b/t, o que basta
+        // para Marte e fica longe para os destinos internos (chegada a 60 b/t ou mais), então refaz até a chegada cair na tolerância
+        double dv = first;
+        for (int pass = 0; pass < 4; pass++) {
+            Arrival a = arrival(s.withRV(s.r(), s.v().plus(along.times(dv))), clock, DEFAULT_HORIZON);
+            if (a == null) {
+                return Double.NaN;
+            }
+            if (pass > 0 && aimed(a, targetPeriapsisAltitude, prograde, maxEntry)) {
+                return dv;
+            }
+            double vInf = Math.sqrt(Math.max(1.0, a.relativeSpeed() * a.relativeSpeed() - 2.0 * to.mu() / to.soiEnterRadius()));
+            double next = solveAlong(s, clock, along, targetImpact(targetPeriapsisAltitude, vInf, prograde), Math.max(0.0, dv - 1.0 - pass), dv + 1.0 + pass,
+                    0.05 * scale, DEFAULT_HORIZON);
+            if (Double.isNaN(next)) {
+                return pass == 0 && aimed(a, targetPeriapsisAltitude, prograde, maxEntry) ? dv : Double.NaN;
+            }
+            dv = next;
         }
-        double vInf = Math.sqrt(Math.max(1.0, a.relativeSpeed() * a.relativeSpeed() - 2.0 * to.mu() / to.soiEnterRadius()));
-        double second = solveAlong(s, clock, along, targetImpact(targetPeriapsisAltitude, vInf, prograde), Math.max(0.0, first - 1.0), first + 1.0, 0.05,
-                DEFAULT_HORIZON);
-        return Double.isNaN(second) ? first : second;
+        Arrival last = arrival(s.withRV(s.r(), s.v().plus(along.times(dv))), clock, DEFAULT_HORIZON);
+        return last != null && aimed(last, targetPeriapsisAltitude, prograde, maxEntry) ? dv : Double.NaN;
+    }
+
+    /**
+     * A chegada passa a menos de {@value #AIM_TOLERANCE} do raio do alvo do periastro pedido, no sentido pedido, e na viagem prevista pela tabela
+     * do ponto de queima ({@code maxEntryTicks}: acima de {@value #MAX_FLIGHT_FACTOR} vezes o tempo de voo da tabela a raiz é a de um encontro
+     * da volta seguinte do destino, que também acerta mas leva o triplo).
+     */
+    private boolean aimed(Arrival a, double targetPeriapsisAltitude, boolean prograde, double maxEntryTicks) {
+        return a.prograde() == prograde && a.ticksToEntry() <= maxEntryTicks
+                && Math.abs(a.periapsisAltitude() - targetPeriapsisAltitude) <= AIM_TOLERANCE * (to.radius() + targetPeriapsisAltitude);
+    }
+
+    /** O limite do tempo até a esfera do destino para a queima no ponto de {@code s}: {@value #MAX_FLIGHT_FACTOR} vezes o voo da tabela; sem tabela, sem limite. */
+    private double maxEntryTicks(FlightState s) {
+        double flight = table(s.r().length()).transferTicks(Math.atan2(s.r().z(), s.r().x()));
+        return Double.isNaN(flight) ? Double.POSITIVE_INFINITY : MAX_FLIGHT_FACTOR * flight;
     }
 
     /**
@@ -742,9 +824,11 @@ public final class Planner {
                 double targetAtBurn = Math.atan2(c.r().z(), c.r().x()) - toOrbit.meanMotion() * flight;
                 // v∞ de saída: a velocidade heliocêntrica da nave menos a da Terra no instante da saída; de chegada: menos a do destino
                 double[] earthV = new double[3];
-                double[] targetV = new double[3];
                 Heliocentric.velocity(fromOrbit, ss.offset(), earthV);
-                Heliocentric.velocity(toOrbit, flight, targetV);
+                // o destino, onde a nave cruza a órbita dele: circular, tangente ao ponto do cruzamento (a velocidade pelo relógio daria o destino
+                // na fase da conta, não no ponto em que a nave está, e errava o v∞ de chegada)
+                double crossing = Math.atan2(c.r().z(), c.r().x());
+                double[] targetV = {-toOrbit.speed() * Math.sin(crossing), 0.0, toOrbit.speed() * Math.cos(crossing)};
                 double departure = ss.state().v().minus(V3.of(earthV)).length();
                 double arrival = c.v().minus(V3.of(targetV)).length();
                 return new Crossing(wrap2Pi(targetAtBurn), flight, departure, arrival);

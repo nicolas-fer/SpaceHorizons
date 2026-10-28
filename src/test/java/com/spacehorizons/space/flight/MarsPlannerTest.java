@@ -149,7 +149,7 @@ class MarsPlannerTest {
         Planner.Table table = MarsPlanner.table(R0);
         double low = Double.POSITIVE_INFINITY;
         double high = Double.NEGATIVE_INFINITY;
-        for (double psi = 165.0; psi <= 280.0; psi += 5.0) {
+        for (double psi = 165.0; psi <= 270.0; psi += 5.0) {
             double phase = table.needed(Math.toRadians(psi));
             assertFalse(Double.isNaN(phase), "ψ = " + psi);
             low = Math.min(low, Math.toDegrees(phase));
@@ -157,7 +157,10 @@ class MarsPlannerTest {
             assertTrue(table.transferTicks(Math.toRadians(psi)) > 50_000 && table.transferTicks(Math.toRadians(psi)) < 160_000);
         }
         assertEquals(28.0, low, 3.0);
-        assertTrue(high > 60.0 && high < 75.0, "fase máxima = " + high);
+        assertTrue(high > 60.0 && high < 65.0, "fase máxima = " + high);
+        // o arco termina em 272,5° (rodada 4): acima disso o solver da injeção não tem solução e a tabela sobe depressa
+        assertFalse(Double.isNaN(table.needed(Math.toRadians(272.5))));
+        assertTrue(Double.isNaN(table.needed(Math.toRadians(275.0))));
         // fora da faixa de queima não há fase
         assertTrue(Double.isNaN(table.needed(Math.toRadians(100.0))));
     }

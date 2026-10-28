@@ -47,28 +47,29 @@ class PlannerInternosTest {
 
     @Test
     void theIdealPhaseAtTheBurnPointIsTheMeasuredOne() {
-        // medido (não o Hohmann do plano, que supõe a saída do centro da Terra), com o termo ω×r da rotação de I: Vênus 311,4° (−48,6°) em ψ = 0; Mercúrio 12,0° em ψ = 30° (antes da correção: 314,4° e 156,6°)
+        // medido na rodada 4 (margem mínima da injeção de 0,05 b/t, termo ω×r da rotação de I): Vênus 317,4° (−42,6°) em ψ = 0; Mercúrio 44,5° em ψ = 30°
+        // (rodada 3, margem zero: 311,4° e 12,0°; plano de Hohmann: 54° atrás e 108° à frente)
         Planner.Estimate venus = Planner.EARTH_TO_VENUS.estimate(R0, 0.0);
         Planner.Estimate mercury = Planner.EARTH_TO_MERCURY.estimate(R0, 30.0);
         assertNotNull(venus);
         assertNotNull(mercury);
-        assertEquals(311.4, venus.idealPhaseDeg(), 0.5);
-        assertEquals(12.0, mercury.idealPhaseDeg(), 0.5);
-        assertEquals(49_038.0, venus.transferTicks(), 500.0);
-        assertEquals(76_523.0, mercury.transferTicks(), 500.0);
+        assertEquals(317.4, venus.idealPhaseDeg(), 0.5);
+        assertEquals(44.5, mercury.idealPhaseDeg(), 0.5);
+        assertEquals(44_185.0, venus.transferTicks(), 500.0);
+        assertEquals(68_913.0, mercury.transferTicks(), 500.0);
     }
 
     @Test
     void theFirstWindowsOpenWhereTheMeasuredArcSaysAndAreNotTheHohmannOnes() {
         double venus = firstWindow(Planner.EARTH_TO_VENUS);
         double mercury = firstWindow(Planner.EARTH_TO_MERCURY);
-        assertEquals(520.0, venus, 20.0); // antes do ω×r: 970
-        assertEquals(47_680.0, mercury, 20.0); // antes do ω×r: 1.920
-        // a janela de Vênus e a de Mercúrio caem no arco medido (Vênus de −30° a 110°; Mercúrio de 0° a 100°)
+        assertEquals(740.0, venus, 20.0); // rodada 3 (margem zero): 520; antes do ω×r: 970
+        assertEquals(16_510.0, mercury, 20.0); // rodada 3: 47.680; antes do ω×r: 1.920
+        // a janela de Vênus e a de Mercúrio caem no arco medido (Vênus de −42,5° a 55°; Mercúrio de 27,5° a 57,5°)
         Planner.Plan pv = Planner.EARTH_TO_VENUS.plan(leo(N * venus, 0.0), venus);
         Planner.Plan pm = Planner.EARTH_TO_MERCURY.plan(leo(N * mercury, 0.0), mercury);
-        assertTrue(pv.burnAngleDeg() < 110.0 || pv.burnAngleDeg() > 330.0, "ψ de Vênus = " + pv.burnAngleDeg());
-        assertTrue(pm.burnAngleDeg() > 0.0 && pm.burnAngleDeg() < 100.0, "ψ de Mercúrio = " + pm.burnAngleDeg());
+        assertTrue(pv.burnAngleDeg() <= 55.0 || pv.burnAngleDeg() >= 317.5, "ψ de Vênus = " + pv.burnAngleDeg());
+        assertTrue(pm.burnAngleDeg() >= 27.5 && pm.burnAngleDeg() <= 57.5, "ψ de Mercúrio = " + pm.burnAngleDeg());
     }
 
     @Test
@@ -84,19 +85,29 @@ class PlannerInternosTest {
 
     @Test
     void theHeliocentricExitOfMercuryIsTheHohmannOne() {
-        // plano, seção 2.2: v∞ de saída de Mercúrio 26,5 pelo Hohmann (a estimativa do arco, com o ω×r, dá 37,8; antes da correção, 26,5)
+        // plano, seção 2.2: v∞ de saída de Mercúrio 26,5 pelo Hohmann (a estimativa do arco, com o ω×r, dá 38,0; antes da correção, 26,5)
         Planner.Estimate e = Planner.EARTH_TO_MERCURY.estimate(R0, 30.0);
         assertNotNull(e);
-        assertEquals(37.8, e.departureVinf(), 0.5);
+        assertEquals(38.0, e.departureVinf(), 0.5);
         assertEquals(26.5, Planner.EARTH_TO_MERCURY.hohmannDepartureVinf(), 0.1);
     }
 
     @Test
-    void theCaptureAtTheBestArcPointIsWithinFifteenPercentOfThePlan() {
-        // plano: captura de Vênus 34,6 (órbita de 5.000 de altitude). No ponto ψ = 60° do arco, a chegada tem o v∞ mínimo medido
-        Planner.Estimate e = Planner.EARTH_TO_VENUS.estimate(R0, 60.0);
-        assertNotNull(e);
-        assertTrue(Math.abs(e.captureDeltaV() / 34.6 - 1.0) <= 0.15, "captura de Vênus em ψ = 60 = " + e.captureDeltaV());
+    void theArrivalSpeedAndTheCaptureAreTheMeasuredOnes() {
+        // rodada 4: o v∞ de chegada agora usa a velocidade do destino no ponto do cruzamento (antes, a do relógio, em outra fase: Marte saía com 117
+        // e Mercúrio com 97). Vênus: v∞ de chegada 50 a 64 e captura de 44 a 51 b/t no arco (o plano previa 34,6: a estimativa de Hohmann parte de
+        // uma chegada lenta, e o termo ω×r da saída da Terra põe ~38 b/t de v∞ de saída, não 8,8). Mercúrio: 53 a 118 e 38 a 94 b/t.
+        Planner.Estimate v = Planner.EARTH_TO_VENUS.estimate(R0, 2.5);
+        Planner.Estimate m = Planner.EARTH_TO_MERCURY.estimate(R0, 42.5);
+        assertNotNull(v);
+        assertNotNull(m);
+        assertEquals(64.0, v.arrivalVinf(), 1.0);
+        assertEquals(50.6, v.captureDeltaV(), 1.0);
+        assertEquals(97.3, m.arrivalVinf(), 1.5);
+        assertEquals(75.1, m.captureDeltaV(), 1.5);
+        Planner.Estimate mars = Planner.EARTH_TO_MARS.estimate(R0, 225.0);
+        assertNotNull(mars);
+        assertEquals(71.2, mars.arrivalVinf(), 1.0);
     }
 
     @Test

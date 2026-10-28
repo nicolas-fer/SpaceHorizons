@@ -16,7 +16,9 @@ import com.spacehorizons.space.SolarSystem;
  * mudou: o plano da janela (fase ideal 46,6° → 55,7° em ψ ≈ 177°; tempo de voo 67.675 → 54.439 ticks), o Δv da injeção a 55.555 ticks
  * (33,76 → 36,40) e a tabela em ψ = 225° (fase 0,656 → 0,752 rad; voo 61.657 → 56.674 ticks). Pontos que antes tinham solução
  * arbitrária (ψ = 0 no relógio 0; chegada e correção em relógios fora da janela) foram trocados por pontos da janela (relógio
- * 13.640): fora da janela o solver não tem mais solução (NaN/null), o que é o comportamento certo.
+ * 13.640): fora da janela o solver não tem mais solução (NaN/null), o que é o comportamento certo. Na rodada 4 o arco de queima de
+ * Marte passou de 165°–300° para 165°–272,5° (acima disso o solver não tem solução), então os dois últimos pontos do plano da janela
+ * (a queima possível seguinte, em ψ = 275° e 281° antes) agora caem em ψ = 267° e 265°; o solver, a chegada, a correção e a tabela não mudaram.
  */
 class PlannerMarsIgualdadeTest {
     private static final BodyPhysics EARTH = BodyPhysics.of(SolarSystem.EARTH);
@@ -32,8 +34,8 @@ class PlannerMarsIgualdadeTest {
     @Test
     void theWindowPlanIsTheReference() {
         assertEquals("Plan[status=OK, prograde=true, currentPhaseDeg=35.960690115967054, idealPhaseDeg=55.73120248244962, phaseErrorDeg=-19.770512366482567, injectionDeltaV=30.63542804430425, transferTicks=54438.664649725346, timeToWindowTicks=6026.8964744025925, burnNow=false, burnAngleDeg=177.47958657657384]", MarsPlanner.plan(leo(N * 55_555.0 + 3.5, 0.0), 55_555.0, 1.0).toString());
-        assertEquals("Plan[status=OK, prograde=true, currentPhaseDeg=68.6755685544722, idealPhaseDeg=28.840917206055707, phaseErrorDeg=39.83465134841651, injectionDeltaV=30.635428044304263, transferTicks=84402.88242166305, timeToWindowTicks=2223.0355848206173, burnNow=false, burnAngleDeg=275.25737207343667]", MarsPlanner.plan(leo(N * 9_000.0 + 2.0, 0.0), 9_000.0, 1.0).toString());
-        assertEquals("Plan[status=OK, prograde=true, currentPhaseDeg=74.29728539494137, idealPhaseDeg=NaN, phaseErrorDeg=NaN, injectionDeltaV=30.635428044304263, transferTicks=92885.60763900456, timeToWindowTicks=3828.5612849688387, burnNow=false, burnAngleDeg=281.3052971062732]", MarsPlanner.plan(leo(N * 1_000.0 + 1.0, 0.0), 1_000.0, 1.0).toString());
+        assertEquals("Plan[status=OK, prograde=true, currentPhaseDeg=68.6755685544722, idealPhaseDeg=28.840917206055707, phaseErrorDeg=39.83465134841651, injectionDeltaV=30.635428044304263, transferTicks=76116.60278963023, timeToWindowTicks=9806.056968597644, burnNow=false, burnAngleDeg=267.0534582837633]", MarsPlanner.plan(leo(N * 9_000.0 + 2.0, 0.0), 9_000.0, 1.0).toString());
+        assertEquals("Plan[status=OK, prograde=true, currentPhaseDeg=74.29728539494137, idealPhaseDeg=NaN, phaseErrorDeg=NaN, injectionDeltaV=30.635428044304263, transferTicks=74340.32980998381, timeToWindowTicks=18994.60405252268, burnNow=false, burnAngleDeg=264.8974695269164]", MarsPlanner.plan(leo(N * 1_000.0 + 1.0, 0.0), 1_000.0, 1.0).toString());
     }
 
     @Test
