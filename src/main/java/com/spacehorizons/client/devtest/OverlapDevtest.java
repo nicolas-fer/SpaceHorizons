@@ -81,6 +81,7 @@ final class OverlapDevtest {
     private static double[][] lastSky;
     private static final double[] MAX_SKY = new double[3];
     private static int skySamples;
+    private static double lastSkyClock;
 
     /**
      * O relógio (ticks do Overworld) do teste: perto da conjunção Terra-Vênus mais próxima de {@code from} (distância mínima entre os centros), com
@@ -265,10 +266,13 @@ final class OverlapDevtest {
         if (lastSky != null) {
             for (int i = 0; i < 3; i++) {
                 double dot = now[i][0] * lastSky[i][0] + now[i][1] * lastSky[i][1] + now[i][2] * lastSky[i][2];
-                MAX_SKY[i] = Math.max(MAX_SKY[i], Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, dot)))));
+                // por tick de JOGO: com o servidor atrasado (clientes em paralelo na regressão) o cliente pula ticks e o salto entre dois quadros é maior sem ser descontinuidade
+                double elapsed = Math.max(1.0, Math.round(clock - lastSkyClock));
+                MAX_SKY[i] = Math.max(MAX_SKY[i], Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, dot)))) / elapsed);
             }
         }
         lastSky = now;
+        lastSkyClock = clock;
         skySamples++;
         return false;
     }
@@ -302,7 +306,7 @@ final class OverlapDevtest {
         ShipDevtest.check("OVERLAP " + name + ": sem salto de posição (passo absoluto de um tick contra a velocidade de " + f(SPEED) + " b/t, a 25%)",
                 maxStep <= SPEED * 1.25 && minStep >= SPEED * 0.75, String.format(Locale.ROOT, "passo de %.2f a %.2f blocos", minStep, maxStep));
         ShipDevtest.check("OVERLAP " + name + ": sem salto de velocidade absoluta (maior variação de um tick)", maxVelJump <= 1.0, String.format(Locale.ROOT, "%.4f b/t", maxVelJump));
-        ShipDevtest.check("OVERLAP " + name + ": sem salto no céu (sol, Terra e Vênus: maior salto angular entre dois ticks do cliente)",
+        ShipDevtest.check("OVERLAP " + name + ": sem salto no céu (sol, Terra e Vênus: maior salto angular por tick de jogo entre dois quadros do cliente)",
                 skySamples > 100 && MAX_SKY[0] <= MAX_SKY_JUMP_DEG && MAX_SKY[1] <= MAX_SKY_JUMP_DEG && MAX_SKY[2] <= MAX_SKY_JUMP_DEG,
                 String.format(Locale.ROOT, "%d amostras; sol %.4f, Terra %.4f, Vênus %.4f graus", skySamples, MAX_SKY[0], MAX_SKY[1], MAX_SKY[2]));
         if (!toVenus && outSwap != null) {

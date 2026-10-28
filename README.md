@@ -360,6 +360,20 @@ Detalhes e números em `docs/PLANO_TIERS.md` (seção 11) e `docs/DESIGN_FOGUETE
 Autotestes: `./gradlew runClientTest -PshOnly=marstrip` (viagem completa, ~6 min a 300 ticks/s; prints `mt_01` a `mt_11` e o céu no log) e `-PshOnly=marsorbit` (decolar de Marte,
 órbita e descida de volta, no ritmo normal; prints em sequência e o contador do pisca dos planetas). Sem o jogo: `MarsSimTest` e `MarsLaunchSimTest`.
 
+### Vênus e Mercúrio (planetas distantes, F1)
+
+Vênus (órbita de 2.892.000, esfera de influência de 555.500) e Mercúrio (1.548.000, esfera de 101.400) são corpos do sol na física: janela de lançamento, injeção,
+voo com correções de meio de curso e captura em órbita, como em Marte (`space/flight/Planner` é o planejador por par Terra → destino). **Ainda sem pouso**
+(é da F2) e sem atmosfera na física de voo. No céu aparecem como discos com fase (cor chapada, **arte provisória**; `client/space/PlanetDisc`). As esferas
+da Terra e de Vênus se sobrepõem na conjunção; o corpo dominante é o de menor r/SOI, com histerese de 5% (a troca é única em cada sentido).
+
+O planejador do painel do foguete tem **destino selecionável**: a tecla **N** (remapeável, "Próximo destino do planejador") passa entre Marte, Vênus e Mercúrio; o
+destino fica salvo no foguete e o painel mostra fase atual/ideal, Δv da injeção, tempo de voo e próxima queima do destino escolhido. A captura de Mercúrio é cara
+(36 b/t medido, 38 a 94 estimado ao longo do arco de queima): o foguete M do Tier 1 vai e fica em órbita, mas ida e volta pedem motor melhor que o químico do Tier 1.
+
+Autotestes (em `regressionSuites`): `./gradlew runClientTest -PshOnly=venustrip` (~8 min a 300 ticks/s), `mercurytrip` (~13 min), `overlap` (~2 min) e `skydiscs`
+(~2 min; prints `autotest_skydiscs_*.png`). Sem o jogo: `VenusSimTest`, `MercurySimTest`. Detalhes e números em `docs/PLANO_PLANETAS_DISTANTES.md` (seções 9 a 12).
+
 ## Referenciais: inercial (I) e preso à Terra (E)
 
 A física do foguete e a órbita da Lua vivem num referencial INERCIAL (**I**); tudo que é "lugar" (dimensões, `SpaceDimension`, renderização,

@@ -794,3 +794,72 @@ buracos. `VenusSimTest`. Referências atualizadas: `PlannerInternosTest` (fase, 
 
 **Marte em jogo depois da rodada 4 (sem regressão):** `marstrip` (`-PshOnly=marstrip`) pousa no tick 76.744 (rodada 3: 77.125; injeção 30,65 b/t em fase 57,3°, 32.848 mB sobrando);
 `marsorbit` 9/0; `mars` 10/0. `./gradlew build` verde.
+
+## 12. F1, rodada 5: resultado (fecha a F1)
+
+Escopo: `mercurytrip`, `overlap`, destino selecionável no painel, céu em jogo (Vênus e Mercúrio) e a regressão. Decisão do coordenador sobre
+Mercúrio: aceitar o Δv de captura medido (v∞ de chegada alto é físico) e esperar a queima no trecho do arco em que a captura é menor.
+
+**Mercúrio: a captura medida e o trecho do arco.** Varrendo ψ no arco (27,5° a 57,5°), a estimativa do Δv de captura (órbita de 5.000 de
+altitude) cai de ~94 b/t em ψ = 27,5° para ~38 b/t em ψ = 57,5° (v∞ de chegada de 118 para 53). O piloto (`MissionPilot.burnPsiRange`)
+só injeta com ψ de 46° a 54,5° (captura estimada de 70 a 50 b/t; a margem de 10% do arco continua valendo na ponta final). A janela
+cai nesse trecho de tempos em tempos: com o período da órbita baixa (7.760 ticks) quase igual a 1/10 do sinódico de Mercúrio (76.101), ψ da
+queima anda ~1,4° por ciclo e a espera típica é de 1 a 4 ciclos; o autoteste começa no relógio 50.000 para a janela cair cedo (injeção no
+relógio 134.200).
+
+**`mercurytrip` (em jogo, `./gradlew runClientTest -PshOnly=mercurytrip`, 300 ticks/s, ~13 min): 9 verificações, 0 falhas.** Subida e órbita
+baixa como as de Vênus; injeção de 29,66 b/t em fase 335,8° (solver 29,66, plano 29,63) no tick 84.118; entrada na esfera de Mercúrio no
+tick 190.231 com v relativa 60,9 b/t e periastro 5.172 (alvo 5.000); captura retrógrada de **36,2 b/t** em 88 ticks; órbita 5.186 x 4.790 de
+altitude, ligada a Mercúrio; voo da injeção à captura 107.592 ticks (plano 86.841, +24%); Δv total gasto 65,8 de 323,9 b/t (foguete M), 43.587
+mB sobrando; tempo real 687 s. `MercurySimTest`: a mesma viagem sem o jogo, em 192.000 a 395.000 ticks conforme o relógio de partida.
+
+*A estimativa do Planner é o teto da captura.* A conta de `Planner.estimate` é a do cruzamento da órbita do destino a partir do ponto da
+queima (captura estimada 53,2 b/t aqui). O solver da injeção acha o encontro um pouco mais tarde e com v∞ menor (52,5 b/t contra 80), então a
+captura real (36,2) fica 32% abaixo. A conferência passou a ser "de 50% a 125% da estimativa" (antes ±25%, que `venustrip` cumpria por pouco);
+`venustrip` segue em 43,7 contra 50,3.
+
+**Regra de tiers (Mercúrio).** O Δv de captura de Mercúrio é de 36 b/t medido em jogo (38 a 94 b/t estimados ao longo do arco), contra os 24,6 do plano. O foguete
+M do Tier 1 (323,9 b/t) vai e fica em órbita com folga (65,8 + 78 de subida), mas **ida e volta exigem motor melhor que o químico do Tier 1**: a volta
+de Mercúrio repete a injeção e a captura na Terra (aerofreio) e a subida da superfície de Mercúrio (~35 b/t) não cabe no que sobra. Ida e volta de
+Mercúrio entra, então, como destino do Tier 2 (nuclear, 425 b/t); Vênus e Marte mantêm a regra da seção 2.2.
+
+**Limite conhecido do piloto em Mercúrio.** Em alguns relógios de partida a viagem falha: a janela dispara com ψ no trecho bom, mas a injeção
+acerta um encontro com Mercúrio mais de uma volta adiante (voo de ~220.000 ticks contra ~85.000) e a correção de meio de curso (`Planner.correction`,
+sem o limite de 1,6 vez o voo da tabela que a injeção tem) não volta ao encontro certo; a missão termina em FALHA "não chegou à esfera de Mercúrio".
+Medido em `MercurySimTest` com partida em 20.000 e 60.000; passam 0, 10.000, 30.000, 40.000, 50.000 e 70.000. Pendência da F2: dar à correção o mesmo
+limite de tempo de voo da injeção.
+
+**`overlap` (em jogo, `-PshOnly=overlap`, 20 ticks/s, ~2 min): 9 verificações, 0 falhas.** O relógio de teste é o 79.550 (conjunção em 67.550, centros a
+1.108.000; ali centros a 1.293.883 contra a soma das esferas de 1.389.303, e a Lua a 70° da linha, porque a esfera dela cai no caminho em boa parte
+do mês: a primeira tentativa, sem esse cuidado, trocou Terra → Lua). O foguete de teste (sem empuxo) cruza a 300 b/t sobre a linha Terra-Vênus:
+- ida: **uma** troca Terra → Vênus no tick 1.230, a 816.531 da Terra (r/SOI 0,979) e 516.444 de Vênus (r/SOI 0,930), isto é, o corpo novo a 95% do atual;
+- volta (partindo a 350.000 de Vênus): **uma** troca Vênus → Terra a 792.137 da Terra (r/SOI 0,950, a entrada na esfera) e 568.940 de Vênus (r/SOI 1,024).
+  A histerese aparece: a volta troca 24.000 blocos mais perto da Terra que a ida;
+- posição absoluta contínua (passo de 264 a 300 blocos por tick contra a velocidade de 300; o passo do próprio tick da troca é ~10% menor, ~30
+  blocos, e é a única descontinuidade medida), velocidade absoluta com variação máxima de 0,015 (ida) e 0,028 b/t (volta) por tick;
+- céu sem salto: maior salto angular entre dois ticks do cliente de 0,013° (sol), 0,013° (Terra) e 0,022° (Vênus) na ida e 0,017°, 0,013° e 0,019° na volta.
+
+**Painel.** Tecla **N** (`next_destination`, no contexto do foguete como as demais; remapeável) passa o destino do planejador entre Marte, Vênus e
+Mercúrio. O destino mora no foguete (`RocketEntity.destination()`, NBT `Destination`, só do servidor); a borda `FLAG_NEXT_DESTINATION` do pacote
+de controle o troca. A telemetria leva o destino e o tempo de voo (`marsDestination`, `marsTransferTicks`; os campos `mars*` ficam com o nome de
+quando só havia Marte); o painel mostra "Planejador · <destino>", fase atual/ideal, Δv da injeção, tempo de voo, próxima queima e a dica da tecla. O
+`RocketTelemetryBuilder` guarda o último plano por par, relógio e ponto da órbita (`PlanCache`), para a conta (1 a 40 ms) não se repetir a cada
+telemetria. Testes: `RocketTelemetryBuilderTest` (3 novos: plano por destino, só na Terra, cache), `RocketPanelModelTest` (2 novos),
+`RocketControlPayloadTest`/`RocketFlightControlTest` (o sexto bit).
+
+**Céu em jogo (`skydiscs`, `-PshOnly=skydiscs`, ~2 min): 8 verificações, 0 falhas.** Da Terra ao entardecer (o relógio em que o planeta é estrela vespertina
+é achado pelo teste: Vênus no relógio 118.960 a 40,4° de altura; Mercúrio no 276.980 a 18,0°) e do espaço (30.000 de altitude), a câmera aponta para a
+direção esperada, o quadro é tirado com os discos desligados (`PlanetDisc.setEnabled`) e ligados, e o que mudou fica onde o disco devia estar: Vênus na
+Terra, erro do centro (−0,6; −0,1) px, 2.022 pixels; Mercúrio na Terra, (−0,5; −0,5) px, 216 pixels; Vênus no espaço, (−0,6; 5,6) px, 899 pixels
+(fase de crescente: o centro dos pixels iluminados fica a até 60% do raio do esperado); Mercúrio no espaço, (−0,5; 1,7) px, 82 pixels. Prints:
+`run-test/screenshots/autotest_skydiscs_*.png`. **Arte provisória**: cor chapada (Vênus 0xF5E6B3, Mercúrio 0xB8B0A2) com sombreado de Lambert; a arte final
+(nuvens, crateras) é de outra etapa, pela skill `minecraft-entity`.
+
+**Regressão.** `venustrip`, `mercurytrip`, `overlap` e `skydiscs` entraram em `regressionSuites` (o mais longo, `mercurytrip`, leva ~13 min). REGRESSAO_AQUI
+
+## Resultado da F1
+
+Vênus e Mercúrio são corpos do sol (física, janela, injeção, captura) e discos no céu; o planejador do painel escolhe entre Marte, Vênus e Mercúrio. Provas em
+jogo: `venustrip` 9/0 (Δv 29,71 + 43,70 b/t, voo 48.230 ticks), `mercurytrip` 9/0 (Δv 29,66 + 36,16 b/t, voo 107.592 ticks), `overlap` 9/0, `skydiscs` 8/0;
+Marte sem regressão. O que a F1 deixa: **pouso em Vênus e Mercúrio (F2)**, atmosfera de Vênus na física de voo (hoje sem ar), arte final dos discos,
+a falha do piloto em Mercúrio em alguns relógios (a correção sem limite de tempo de voo) e o passo ~10% menor no tick da troca de esfera.
