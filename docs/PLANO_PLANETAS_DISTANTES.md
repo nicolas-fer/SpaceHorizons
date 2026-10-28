@@ -584,3 +584,78 @@ tem JSON de planeta novo.
 a troca passa pelo sol (Terra para sol, sol para Vênus), mas são duas trocas exatas feitas no mesmo passo, sem o sol
 aparecer como estado observado.
 
+## 9. F1, rodada 2: resultado
+
+Escopo desta rodada: o planejador genérico (par origem → destino), Vênus e Mercúrio no planejador (janela, Δv e tempo), testes
+unitários, `./gradlew build` e a regressão de Marte em jogo. Não entram o céu, o painel de Vênus e Mercúrio e os autotestes
+`venustrip`, `mercurytrip` e `overlap` (rodada 3). A F1 continua em andamento.
+
+**O que mudou no código**
+
+- **`Planner`** (novo) faz a previsão para um par origem → destino. A origem é a Terra (único corpo com órbita baixa no referencial
+  I); as órbitas, μ e esferas vêm de `Body.orbit()`, `BodyPhysics` e `SolarSystem.childrenOf`. Três pares: `EARTH_TO_MARS`,
+  `EARTH_TO_VENUS` e `EARTH_TO_MERCURY`.
+- **`MarsPlanner`** virou fachada fina sobre `Planner.EARTH_TO_MARS`. Os tipos de resultado (`Plan`, `Arrival`, `Correction`,
+  `Status`) são do `Planner`; `MissionPilot`, `RocketTelemetryBuilder` e `RocketPanelModel` foram atualizados.
+- **Destino interno**: a margem da injeção sai do v∞ de Hohmann (bisseção sobre a própria física). Marte mantém a margem fixa de
+  1 b/t. `Planner.Estimate` dá fase ideal, tempo de voo, v∞ de saída e de chegada e o Δv de captura (órbita de 5.000 de altitude).
+- **Voltas** (Marte → Terra, lua → Júpiter) não entram: o `MarsPlanner` de antes não as cobria, e a origem é fixa na Terra (outra
+  origem pede o estado em H, que fica para depois).
+
+**Marte não muda.** `PlannerMarsIgualdadeTest` compara com a saída do `MarsPlanner` anterior (commit 634bfe3), em relógios e pontos
+de queima diferentes, para o planejamento, a injeção, a chegada, o erro de pontaria, a correção e a tabela: igualdade exata
+(`toString` e `double`, bit a bit).
+
+**Números (física do jogo, pelo planejador; em parênteses, a estimativa deste plano)**
+
+| Grandeza | Vênus | Mercúrio |
+|---|---|---|
+| Período sinódico (ticks) | 382.992 (382.992): bate | 76.101 (76.101): bate |
+| Fase ideal (Vênus no ponto ψ = 0°; Mercúrio no ψ = 30°) | 314,4°, ou 45,6° atrás (54° atrás) | 156,6° à frente (108° à frente) |
+| Arco com solução (ψ, em I) | −30° a 70° | 20° a 90° |
+| Primeira janela (relógio 0) | 970, em ψ 45°, fase ideal 298,3° (10.000) | 1.920, em ψ 89°, fase ideal 71,4° (10.000) |
+| Tempo até a órbita do destino | 52.371 em ψ 0°; 63.009 na janela (38.400) | 50.828 em ψ 30° (27.700) |
+| Δv de injeção (blocos/tick) | 29,6 (29): +2% | 31,6 (32): −1% |
+| v∞ de saída (blocos/tick) | 14,9 (8,8): +69% | 26,5 (26,5): bate |
+| v∞ de chegada | 39,6 na janela; 14,0 em ψ 60° | 97 na janela (34) |
+| Δv de captura (5.000 de altitude) | 40,7 na janela (34,6): +18%; 35,0 em ψ 60°: +1% | 75 na janela (24,6) |
+
+**Leitura dos números**
+
+1. **Sinódico bate; fase e tempo não.** O plano supôs a transferência de Hohmann saindo do centro da Terra. A saída real é no
+   ponto de saída da esfera, 834.000 blocos para o lado do sol, e o raio heliocêntrico de partida fica perto de 3,17 milhões, não
+   4,0. Isso muda a fase ideal e o tempo. Os números medidos prevalecem (a regra do plano): a estimativa de fase e de tempo do
+   plano é corrigida aqui.
+2. **Δv de injeção bate nos dois.** A margem achada para Vênus é zero (o v∞ mínimo da física do jogo já é 14,9).
+3. **A primeira janela de Vênus (970) e a de Mercúrio (1.920) não caem entre 5.000 e 15.000**, como pede a seção 2.4. As fases
+   iniciais são da rodada 1 e não foram mexidas; ver a decisão em aberto.
+4. **Causa provável dos v∞ fora do plano (Vênus e Mercúrio), não confirmada por teste.** `SoiTracker.earthToSun` converte a
+   velocidade de I para H só com a rotação e a velocidade da Terra. O referencial I gira com a Terra em volta do sol, e a conversão
+   não soma o termo Ω × r. Com Ω = 2π/240.000 e r = 875.000 (a esfera de saída), Ω × r ≈ 23 blocos/tick: é da ordem da diferença
+   entre os v∞ medidos e os do plano. Corrigir o termo muda o voo a Marte já medido (`marstrip`, `marsorbit`); por isso é decisão
+   do usuário, não ajuste silencioso.
+5. **Mercúrio na chegada.** Com o v∞ de saída de Hohmann (26,5), a chegada à órbita de Mercúrio dá 97 b/t e o Δv de captura 75,
+   nos pontos com solução. O plano estimou 34 e 24,6. Enquanto o item 4 não for resolvido, o número de captura de Mercúrio não serve.
+
+**Decisões em aberto para o usuário**
+
+- Corrigir o termo Ω × r na conversão I ↔ H (`SoiTracker`). Muda Marte, então pede a regressão de `marstrip`, `marsorbit` e `mars`.
+- Fases iniciais de Vênus e de Mercúrio: manter (primeira janela em 970 e 1.920) ou mudar para a janela de 5.000 a 15.000 do plano.
+- Trocar as estimativas de Hohmann do plano pelos números medidos nas seções 2.2 e 2.4.
+
+**Testes**
+
+- `PlannerInternosTest` (9): sinódicos (Vênus, Mercúrio e Marte); fases e tempos medidos; janelas medidas (±20 ticks); Δv de
+  injeção dentro de ±15% dos dois; v∞ de saída de Mercúrio dentro de ±15%; captura de Vênus em ψ 60° dentro de ±15%; a partida
+  na janela entra na esfera de Vênus em tempo dentro de ±25% da estimativa (propagação de Kepler com a esfera, sem cliente); margem
+  da injeção; guardas do construtor.
+- `PlannerMarsIgualdadeTest` (3): igualdade exata com o `MarsPlanner` anterior.
+- `MarsPlannerTest` (7) e os demais testes de voo, sem mudança de valor.
+- `./gradlew build` verde.
+
+**Jogo (regressão de Marte, um trecho por vez)**
+
+- `marstrip` (`./gradlew runClientTest -PshOnly=marstrip`, sem CHECK no roteiro): completou (FIM). Injeção 30,53 b/t, correções
+  de meio de curso 0,003, 0,019, 0,003 e 0,009 b/t (as mesmas da seção 11.5), pouso em Marte no tick 91.496 (11.5: 91.506).
+- `marsorbit`: 9/0 (CHECK PASSOU em todos os marcos e no pisca "0 mudanças do conjunto de corpos em 12 sequências").
+- `mars`: 10/0 (CHECK PASSOU).
