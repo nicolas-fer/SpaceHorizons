@@ -543,6 +543,15 @@ Também verificados: cada observador recebe só os OUTROS (o piloto do foguete s
 - Cliente contra servidor (uma amostra, com o relativo em 69 blocos): `|rel|` do cliente 69,31 contra 69,23 do servidor (diferença de um tick de deriva, ~0,1 b/t).
 - Teste unitário: o relativo vai ao espaço e volta com erro menor que 0,01 bloco e 1e-6 b/t; a conversão é isométrica com o relógio parado (taxa 0) e em outro relógio; a extrapolação do cliente bate com a nave propagada (erro 0 sem empuxo, em 5 e em 200 ticks).
 
+**Posição virtual da EVA ligada (revisão da 2c, 27/10/2026)**: a versão anterior punha a ENTIDADE do jogador em `pose da nave + atitude·rel`. A nave anda ~80 b/t na dimensão de espaço, que gira, e o jogador ligado andava junto: em segundos chegava a centenas de milhares de blocos, e o cliente caía com `IllegalArgumentException` em `LongAVLTreeSet.subSet` (`Entity.collide`). Agora segue o foguete estacionado (`RocketEntity.virtualSpacePosition`):
+
+- **Entidade** na âncora da ligação (`EvaLink.Anchor`): `origem + ex·x + ey·y + ez·z`, onde `(x, y, z)` é o relativo e `ex, ey, ez` a imagem dos eixos do estaleiro na dimensão, tomada na ligação e fixa dali. Assim a entidade anda só o que o jogador anda em relação à nave.
+- **Posição virtual** (céu, desenho dos veículos e observador do `VesselSync`): `pose da nave + atitude·rel` (`EvaLink.Frame.virtualAt`), com a pose extrapolada ao tick (`EvaClient.virtualPosition`, `ShipView.positionInSpace`, `EvaTransfers.virtualPosition`).
+- **Solto** (fora de 512 blocos, ou a nave parou de voar): o jogador fica parado na posição da entidade, com velocidade zero no espaço. A velocidade da órbita não é herdada. Volta ao estaleiro usa `rel` direto, como antes.
+- **Teletransporte enquanto ligado** (comando, outro sistema): salto de posição maior que 1 bloco solta a ligação; e salto maior que o limite do jato num tick não entra como velocidade (senão o relativo nascia com centenas de milhares de blocos por tick).
+
+Números: `shipeva` F2 (600 ticks ligado, solto no espaço, nave andou 48.199 blocos na dimensão): entidade a 64,95 blocos da âncora (limite 600), 0,11 bloco do ponto que o relativo manda, distância virtual 139,898 contra `|rel|` 140,003 (erro 0,105). Teste unitário `ancoraMaisRelMantemAEntidadeLimitadaEAVirtualEAPoseMaisAtitude`: a entidade anda só `|rel − rel0|` em 200 e 2.000 ticks; `virtual − nave = yardToWorld(rel, rel)` com erro menor que 0,01 bloco.
+
 **Maré (linearizada, não integrada)**: o jogador a `d` do centro sente `2·GM·d/r³` a mais que a nave. Medido na órbita de teste da Terra (30 mil blocos de altitude): 3,7e-4 b/t² a 512 blocos (deriva de ~7 blocos em 200 ticks sem jato) e 3,4e-5 b/t² a 48 (~0,7 bloco em 200 ticks). Decisão: a deriva fica linear no relativo, como jogabilidade pede.
 
 **Limitações e não verificado**:
@@ -551,4 +560,4 @@ Também verificados: cada observador recebe só os OUTROS (o piloto do foguete s
 - Raio de ligação de 512 blocos: a maré acima (7 blocos em 200 ticks a 512; 0,7 a 48). Fora do raio o jogador é o livre de sempre (velocidade absoluta), sem compensação.
 - Precisão do cliente com empuxo: não medida. Sem empuxo a extrapolação é exata; com empuxo, o erro esperado é da ordem de metade da aceleração do motor vezes `k²` (com `k` de 0 a 1), estimado e não medido.
 - Só um jogador: sem teste de servidor dedicado nem de dois clientes em EVA.
-- O autoteste `shipsee` falhou em C1 antes desta fase e, nesta rodada, parou com exceção no tick de entidade do cliente (`LongAVLTreeSet`, empacotamento de posição com y de ~157 mil no `space`). Não confirmei se a exceção já existia antes das mudanças da 2c.
+- O autoteste `shipsee` falhava em C1 antes desta fase. Com a posição virtual, C roda até o fim (sem a exceção do `LongAVLTreeSet`); só C1 (a caixa do foguete na tela, visto da nave livre) segue falhando, a pendência de antes.
