@@ -82,6 +82,12 @@ public final class EvaTransfers {
                 LINKS.remove(player.getUUID());
                 continue;
             }
+            if (player.getAbilities().flying || player.isSpectator()) {
+                if (LINKS.containsKey(player.getUUID())) {
+                    unlink(player);
+                }
+                continue;
+            }
             try {
                 if (cooling(server, player)) {
                     follow(server, player);
@@ -96,7 +102,10 @@ public final class EvaTransfers {
         }
     }
 
-    /** Só a EVA troca de lugar: no estaleiro fora das caixas, ou no espaço aberto. */
+    /**
+     * Só a EVA troca de lugar: no estaleiro fora das caixas, ou no espaço aberto. Quem voa no criativo ou é espectador não está em EVA (não
+     * tem jato; o voo do vanilla o move) e fica fora da correia e da ligação.
+     */
     private static boolean inEva(ServerPlayer player) {
         return ShipYard.is(player.level()) || SpaceDimension.is(player.level());
     }

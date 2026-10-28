@@ -91,7 +91,8 @@ public final class EvaClient {
             return;
         }
         EvaSetup.EvaState state = player.getData(EvaSetup.EVA);
-        if (!state.eva()) {
+        // quem voa no criativo ou é espectador não está em EVA: o voo do vanilla o move (ver EvaTransfers)
+        if (!state.eva() || player.getAbilities().flying || player.isSpectator()) {
             velocity = null;
             level = null;
             arrival = null;
@@ -112,7 +113,9 @@ public final class EvaClient {
             apply(in);
         }
         if (velocity == null) {
-            Vec3 dm = player.getDeltaMovement();
+            // no estaleiro o passo de quem sai andando da caixa; no espaço, parado: quem chega por teleporte ou descendo de um foguete traz um
+            // getDeltaMovement que não é velocidade de EVA (e, sem atrito, o levaria embora); a velocidade da correia vem no pacote de ligação
+            Vec3 dm = SpaceDimension.is(player.level()) ? Vec3.ZERO : player.getDeltaMovement();
             velocity = new V3(dm.x, dm.y, dm.z);
         }
         V3 command = command(player.getYRot(), event.getInput().keyPresses);
