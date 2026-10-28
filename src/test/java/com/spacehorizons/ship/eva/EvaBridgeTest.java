@@ -121,6 +121,70 @@ class EvaBridgeTest {
         assertEquals(offset.length(), dist(player, ship), 0.01, "a distância no espaço é a do offset na nave");
     }
 
+    /**
+     * A entidade ligada fica na âncora mais o relativo andado (limitada, mesmo com a nave andando milhares de blocos na dimensão), e a posição
+     * virtual é a da nave mais a atitude vezes o relativo ({@code virtual − nave = yardToWorld(rel, rel)}).
+     */
+    @Test
+    void ancoraMaisRelMantemAEntidadeLimitadaEAVirtualEAPoseMaisAtitude() {
+        V3 rel0 = new V3(12.0, -4.0, 30.0);
+        V3 relVel0 = new V3(0.05, 0.01, -0.04);
+        ShipFlight.State s0 = ShipFlight.testState(CLOCK, 1000.0);
+        EvaLink.Frame f0 = EvaLink.Frame.of(s0, CLOCK, RATE, BOW);
+        EvaLink.Anchor anchor = EvaLink.Anchor.of(f0, new EvaLink.Rel(rel0, relVel0));
+        V3 anchorPos = anchor.entity(rel0);
+        FrameBridge.Local at0 = f0.at(rel0, V3.ZERO);
+        assertEquals(at0.x(), anchorPos.x(), 1e-6, "a entidade começa onde o jogador estava (x)");
+        assertEquals(at0.y(), anchorPos.y(), 1e-6, "a entidade começa onde o jogador estava (y)");
+        assertEquals(at0.z(), anchorPos.z(), 1e-6, "a entidade começa onde o jogador estava (z)");
+
+        double mu = BodyPhysics.of(SolarSystem.EARTH).mu();
+        for (int n : new int[] {200, 2000}) {
+            V3 relN = rel0.plus(relVel0.times(n));
+            Kepler.State truth = Kepler.propagate(mu, s0.orbit().r(), s0.orbit().v(), n);
+            ShipFlight.State sN = s0.withOrbit(s0.orbit().withRV(truth.r(), truth.v()));
+            double clockN = CLOCK + n * RATE;
+            EvaLink.Frame fN = EvaLink.Frame.of(sN, clockN, RATE, BOW);
+
+            V3 entity = anchor.entity(relN);
+            double drift = entity.minus(anchorPos).length();
+            assertTrue(drift <= relN.minus(rel0).length() + 1e-6, "a entidade anda só o relativo (" + n + " ticks): " + drift);
+            assertTrue(drift < 600.0, "a entidade fica perto da âncora (" + n + " ticks): " + drift);
+
+            FrameBridge.Local ship0 = FrameBridge.toSpaceDimension(s0.orbit().body(), CLOCK, RATE, s0.orbit().r(), s0.orbit().v());
+            FrameBridge.Local shipN = FrameBridge.toSpaceDimension(sN.orbit().body(), clockN, RATE, truth.r(), truth.v());
+            if (n == 2000) {
+                assertTrue(dist(ship0, shipN) > 1000.0, "a nave anda milhares de blocos na dimensão em 2000 ticks: " + dist(ship0, shipN));
+            }
+
+            V3 virtual = fN.virtualAt(relN);
+            V3 shipPos = shipN.position();
+            V3 offset = virtual.minus(shipPos);
+            V3 expected = fN.yardToWorld(relN, relN);
+            assertEquals(relN.length(), offset.length(), 0.01, "a posição virtual está à distância |rel| da nave (" + n + " ticks)");
+            assertEquals(expected.x(), offset.x(), 0.01, "virtual − nave = pose + atitude·rel (x, " + n + " ticks)");
+            assertEquals(expected.y(), offset.y(), 0.01, "virtual − nave = pose + atitude·rel (y, " + n + " ticks)");
+            assertEquals(expected.z(), offset.z(), 0.01, "virtual − nave = pose + atitude·rel (z, " + n + " ticks)");
+        }
+    }
+
+    /** A âncora atravessa a rede (o cliente recebe a mesma origem e os mesmos eixos, e a entidade sai igual). */
+    @Test
+    void ancoraAtravessaARedeIgual() {
+        ShipFlight.State s = ShipFlight.testState(CLOCK, 1000.0);
+        EvaLink.Frame f = EvaLink.Frame.of(s, CLOCK, RATE, BOW);
+        EvaLink.Rel rel = new EvaLink.Rel(new V3(12.0, -4.0, 30.0), new V3(0.05, 0.01, -0.04));
+        EvaLink.Anchor a = EvaLink.Anchor.of(f, rel);
+        io.netty.buffer.ByteBuf buf = io.netty.buffer.Unpooled.buffer();
+        EvaLink.writeAnchor(buf, a);
+        EvaLink.Anchor back = EvaLink.readAnchor(buf);
+        V3 probe = new V3(3.0, 1.0, -2.0);
+        assertEquals(a.entity(probe).x(), back.entity(probe).x(), 0.0, "x");
+        assertEquals(a.entity(probe).y(), back.entity(probe).y(), 0.0, "y");
+        assertEquals(a.entity(probe).z(), back.entity(probe).z(), 0.0, "z");
+        assertEquals(0, buf.readableBytes(), "a âncora lê exatamente o que escreveu");
+    }
+
     @Test
     void validacaoRecusaSaltoAcimaDoLimiteDoJato() {
         EvaLink.Rel prev = EvaLink.Rel.ZERO;

@@ -14,9 +14,11 @@ import org.jspecify.annotations.Nullable;
 
 import com.spacehorizons.rocket.RocketEntity;
 import com.spacehorizons.rocket.RocketPortrait;
+import com.spacehorizons.ship.eva.EvaTransfers;
 import com.spacehorizons.space.SpaceDimension;
 import com.spacehorizons.space.flight.AttitudeMath;
 import com.spacehorizons.space.flight.FrameBridge;
+import com.spacehorizons.space.flight.V3;
 import com.spacehorizons.space.travel.TravelTransfers;
 import com.spacehorizons.space.vessel.VesselEntry;
 import com.spacehorizons.space.vessel.VesselPose;
@@ -141,6 +143,12 @@ final class VesselSync {
                 SpaceDimension.toSpace(real.x, real.y, real.z, out);
                 return rocket.getUUID();
             }
+            return null;
+        }
+        V3 virtual = EvaTransfers.virtualPosition(server, player);
+        if (virtual != null) {
+            // jogador livre ligado a uma nave (EVA): a posição dele é a virtual, não a da entidade (que fica na âncora)
+            SpaceDimension.toSpace(virtual.x(), virtual.y(), virtual.z(), out);
             return null;
         }
         SpaceDimension.toSpace(player.getX(), player.getY(), player.getZ(), out);

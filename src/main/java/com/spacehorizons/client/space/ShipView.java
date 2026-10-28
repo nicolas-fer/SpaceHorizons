@@ -1,10 +1,12 @@
 package com.spacehorizons.client.space;
 
+import com.spacehorizons.client.eva.EvaClient;
 import com.spacehorizons.client.travel.AutopilotView;
 import com.spacehorizons.rocket.RocketEntity;
 import com.spacehorizons.rocket.SpaceParking;
 import com.spacehorizons.space.InertialFrame;
 import com.spacehorizons.space.SpaceDimension;
+import com.spacehorizons.space.flight.V3;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -50,6 +52,16 @@ final class ShipView {
             if (flight != null) {
                 double[] out = new double[3];
                 SpaceDimension.toSpace(flight.x, flight.y, flight.z, out);
+                return out;
+            }
+        }
+        if (camera == minecraft.player) {
+            // jogador livre ligado a uma nave no espaço (EVA): o céu é visto da posição virtual dele (a da nave mais a atitude vezes o relativo),
+            // não da entidade, que fica na âncora da ligação
+            V3 virtual = EvaClient.virtualPosition();
+            if (virtual != null) {
+                double[] out = new double[3];
+                SpaceDimension.toSpace(virtual.x(), virtual.y(), virtual.z(), out);
                 return out;
             }
         }

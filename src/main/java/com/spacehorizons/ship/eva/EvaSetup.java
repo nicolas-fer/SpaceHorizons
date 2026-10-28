@@ -85,10 +85,12 @@ public final class EvaSetup {
     /**
      * Estado da ligação à nave, do servidor para o cliente. {@code linked}: a pose da nave deste tick (o cliente extrapola daí a posição
      * dele); {@code reset}: a posição e a velocidade relativas são as do servidor (entrada, troca de lugar), e não as do cliente; {@code space}:
-     * o nível em que vale (o cliente só aplica no nível certo, porque a troca de dimensão chega depois do pacote). Quando não está ligado, a
-     * velocidade vai em {@code link.relVel} só no {@code reset} de volta ao estaleiro (ali a nave está parada, então é a velocidade absoluta).
+     * o nível em que vale (o cliente só aplica no nível certo, porque a troca de dimensão chega depois do pacote). {@code anchor}: onde a entidade
+     * fica na dimensão ({@link EvaLink.Anchor}); a posição virtual sai da pose e do relativo. Quando não está ligado, a velocidade vai em
+     * {@code link.relVel} só no {@code reset} de volta ao estaleiro (ali a nave está parada, então é a velocidade absoluta); solto no espaço, a
+     * velocidade é zero.
      */
-    public record EvaLinkPayload(boolean linked, boolean reset, boolean space, EvaLink.Frame frame, EvaLink.Rel link)
+    public record EvaLinkPayload(boolean linked, boolean reset, boolean space, EvaLink.Frame frame, EvaLink.Rel link, EvaLink.Anchor anchor)
             implements CustomPacketPayload {
         public static final Type<EvaLinkPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "eva_link"));
         public static final StreamCodec<ByteBuf, EvaLinkPayload> CODEC = StreamCodec.of(
@@ -99,9 +101,10 @@ public final class EvaSetup {
                     EvaLink.writeFrame(buf, p.frame());
                     EvaLink.writeV(buf, p.link().rel());
                     EvaLink.writeV(buf, p.link().relVel());
+                    EvaLink.writeAnchor(buf, p.anchor());
                 },
                 buf -> new EvaLinkPayload(buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), EvaLink.readFrame(buf),
-                        new EvaLink.Rel(EvaLink.readV(buf), EvaLink.readV(buf))));
+                        new EvaLink.Rel(EvaLink.readV(buf), EvaLink.readV(buf)), EvaLink.readAnchor(buf)));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

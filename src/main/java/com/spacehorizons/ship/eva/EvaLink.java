@@ -26,6 +26,13 @@ import io.netty.buffer.ByteBuf;
  * de andar em linha reta no referencial da dimensão. A conta de {@link Frame#at} e a de {@link Frame#relative} são as mesmas da correia
  * ({@link EvaTransfers}), então ida e volta são inversas exatas.
  *
+ * <p>Ligado, a posição da ENTIDADE do jogador não anda com a nave: a nave anda dezenas de blocos por tick na dimensão de espaço (que gira), e o
+ * jogador ligado que fosse junto chegaria a centenas de milhares de blocos em segundos (o cliente cai). Então a entidade fica numa {@link Anchor}
+ * (o ponto da ligação mais o relativo andado desde ela, nos eixos do estaleiro, com a rotação fixa tomada na ligação). A posição VIRTUAL (a da
+ * nave mais a atitude vezes {@code rel}, {@link Frame#virtualAt}) é a que o céu, o desenho dos veículos e a volta ao estaleiro usam; ela anda com
+ * a nave, sem a entidade viajar. Deslocamentos de EVA são limitados por {@link EvaZones#FREE_RADIUS}, então a entidade fica a menos de ~1.000
+ * blocos da âncora.
+ *
  * <p>Maré (NÃO integrada, pendência): o jogador a {@code d} do centro da nave sente {@code 2·GM·d/r³} a mais que a nave, no relativo. Medido
  * no teste {@code EvaBridgeTest} com a órbita de teste da Terra: {@code 3,7e-4 b/t²} a 512 blocos (deriva de ~7 blocos em 200 ticks sem jato)
  * e {@code 3,4e-5 b/t²} a 48 blocos (~0,7 bloco em 200 ticks). A deriva do relativo segue linear, como a EVA pede.
@@ -42,6 +49,40 @@ public final class EvaLink {
     /** Posição e velocidade do jogador nos eixos da caixa da nave (a posição é a partir do centro da caixa). */
     public record Rel(V3 rel, V3 relVel) {
         public static final Rel ZERO = new Rel(V3.ZERO, V3.ZERO);
+    }
+
+    /**
+     * A âncora da ligação (fase 2c): onde a ENTIDADE do jogador fica na dimensão de espaço. Ela é {@code origin + ex·x + ey·y + ez·z} para o
+     * relativo {@code (x, y, z)} nos eixos do estaleiro: {@code ex}, {@code ey} e {@code ez} são a imagem de cada eixo do estaleiro na dimensão
+     * ({@link Frame#yardToWorld}), tomada no instante da ligação e fixa dali para a frente. A entidade anda só o que o jogador anda em relação à
+     * nave, e não com a nave (ver a classe).
+     */
+    public record Anchor(V3 origin, V3 ex, V3 ey, V3 ez) {
+        /** Sem ligação (pacotes de quem está solto). */
+        public static final Anchor NONE = new Anchor(V3.ZERO, V3.ZERO, V3.ZERO, V3.ZERO);
+
+        /**
+         * A âncora no instante da ligação: a imagem dos eixos do estaleiro no ponto {@code rel} (pela pose {@code f}), e a origem de modo que a
+         * entidade está exatamente em {@code f.at(rel)} nesse instante.
+         */
+        public static Anchor of(Frame f, Rel rel) {
+            V3 ex = f.yardToWorld(rel.rel(), V3.of(new double[] {1, 0, 0}));
+            V3 ey = f.yardToWorld(rel.rel(), V3.of(new double[] {0, 1, 0}));
+            V3 ez = f.yardToWorld(rel.rel(), V3.of(new double[] {0, 0, 1}));
+            V3 pos = f.at(rel.rel(), V3.ZERO).position();
+            V3 along = ex.times(rel.rel().x()).plus(ey.times(rel.rel().y())).plus(ez.times(rel.rel().z()));
+            return new Anchor(pos.minus(along), ex, ey, ez);
+        }
+
+        /** A variação {@code d} (em eixos do estaleiro) na dimensão: a parte linear da rotação fixa. */
+        public V3 delta(V3 d) {
+            return ex.times(d.x()).plus(ey.times(d.y())).plus(ez.times(d.z()));
+        }
+
+        /** A posição da entidade na dimensão de espaço para o relativo {@code rel}. */
+        public V3 entity(V3 rel) {
+            return origin.plus(delta(rel));
+        }
     }
 
     /**
@@ -95,6 +136,14 @@ public final class EvaLink {
             V3 rInertial = this.r.plus(offset);
             V3 vInertial = EvaFrame.toInertialVelocity(this.v, this.spin, offset, q, relVel);
             return FrameBridge.toSpaceDimension(this.body, this.clock, this.rate, rInertial, vInertial);
+        }
+
+        /**
+         * A posição VIRTUAL do jogador ligado na dimensão de espaço: a da nave mais a atitude vezes {@code rel} (o ponto de {@link #at} sem a
+         * velocidade). É o que o céu e o desenho dos veículos veem; não é a posição da entidade ({@link Anchor}).
+         */
+        public V3 virtualAt(V3 rel) {
+            return at(rel, V3.ZERO).position();
         }
 
         /**
@@ -165,6 +214,19 @@ public final class EvaLink {
     /** Lê um vetor escrito por {@link #writeV}. */
     public static V3 readV(ByteBuf buf) {
         return new V3(buf.readDouble(), buf.readDouble(), buf.readDouble());
+    }
+
+    /** Escreve a âncora (origem e os três eixos do estaleiro na dimensão). */
+    public static void writeAnchor(ByteBuf buf, Anchor a) {
+        writeV(buf, a.origin());
+        writeV(buf, a.ex());
+        writeV(buf, a.ey());
+        writeV(buf, a.ez());
+    }
+
+    /** Lê a âncora escrita por {@link #writeAnchor}. */
+    public static Anchor readAnchor(ByteBuf buf) {
+        return new Anchor(readV(buf), readV(buf), readV(buf), readV(buf));
     }
 
     /** Escreve a pose da nave (corpo, relógio, órbita, atitude, giro e proa). */

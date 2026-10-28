@@ -33,9 +33,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * <li>Estaleiro → espaço: o jogador a mais de {@link EvaZones#RADIUS} do casco vai ao espaço já LIGADO à nave, com a posição e a velocidade
  * relativas que ele tinha no estaleiro (sem passar por velocidade absoluta).</li>
  * <li>Espaço → estaleiro: a menos de {@link EvaZones#RETURN_RADIUS} do casco, volta com a mesma posição e velocidade relativas.</li>
- * <li>No espaço, dentro de {@link EvaZones#FREE_RADIUS} de uma nave que voa, o jogador fica ligado: a cada tick o servidor põe o jogador em
- * {@code pose da nave + atitude·rel} e guarda o {@code rel} que o cliente manda (validado por {@link EvaLink#accept}). Fora do raio, ou com a
- * nave parada, ele é solto e a velocidade absoluta do cliente segue.</li>
+ * <li>No espaço, dentro de {@link EvaZones#FREE_RADIUS} de uma nave que voa, o jogador fica ligado. A ENTIDADE dele fica na âncora da ligação
+ * ({@link EvaLink.Anchor}), mais o relativo andado: não viaja com a nave (ela anda dezenas de blocos por tick na dimensão). A posição VIRTUAL dele
+ * é a pose da nave mais a atitude vezes {@code rel} ({@link #virtualPosition}): é ela que o céu, os veículos e a volta usam. O servidor guarda o
+ * {@code rel} que o cliente manda (validado por {@link EvaLink#accept}).</li>
+ * <li>Solto (fora do raio, ou com a nave parada), o jogador fica parado na posição da entidade, sem a velocidade da órbita: a dimensão não
+ * carrega a nave, então a velocidade absoluta dele não tem o que significar.</li>
  * </ul>
  *
  * <p>Entre duas trocas há um intervalo mínimo ({@link EvaZones#MIN_TRANSFER_TICKS}).
@@ -49,10 +52,10 @@ public final class EvaTransfers {
     private static final Map<UUID, Link> LINKS = new HashMap<>();
 
     /**
-     * A ligação de um jogador: a nave, a posição e a velocidade relativas aceitas e o tick da última leitura do cliente (a validação conta os
-     * ticks desde ela).
+     * A ligação de um jogador: a nave, a posição e a velocidade relativas aceitas, a âncora da entidade na dimensão e o tick da última leitura
+     * do cliente (a validação conta os ticks desde ela).
      */
-    private record Link(int shipId, EvaLink.Rel rel, int clientTick) {
+    private record Link(int shipId, EvaLink.Rel rel, EvaLink.Anchor anchor, int clientTick) {
     }
 
 
@@ -78,6 +81,16 @@ public final class EvaTransfers {
             Vec3 pos = player.position();
             Vec3 last = LAST_POS.put(player.getUUID(), pos);
             Vec3 velocity = last == null ? player.getDeltaMovement() : pos.subtract(last);
+            // um salto maior que o jato permite num tick é teletransporte (comando), não velocidade: não entra na correia nem na ligação
+            if (velocity.length() > EvaJet.MAX_SPEED) {
+                velocity = Vec3.ZERO;
+            }
+            // ligado, o servidor põe a posição (follow) e não recebe a do cliente: um salto aqui é teletransporte (comando, outro sistema). A ligação
+            // antiga não vale para o novo lugar: sai, e a correia a refaz pela posição nova no próximo passo.
+            if (last != null && LINKS.containsKey(player.getUUID()) && pos.distanceTo(last) > 1.0) {
+                SpaceHorizons.LOGGER.info("[eva] {} foi teletransportado enquanto ligado; a ligação à nave sai", player.getGameProfile().name());
+                unlink(player);
+            }
             if (!inEva(player)) {
                 LINKS.remove(player.getUUID());
                 continue;
@@ -133,10 +146,12 @@ public final class EvaTransfers {
         V3 local = new V3(player.getX(), player.getY(), player.getZ()).minus(center(ship));
         EvaLink.Frame frame = EvaLink.Frame.of(live);
         EvaLink.Rel rel = new EvaLink.Rel(local, new V3(dv.x, dv.y, dv.z));
-        FrameBridge.Local l = frame.at(rel.rel(), rel.relVel());
-        LINKS.put(player.getUUID(), new Link(ship.id(), rel, server.getTickCount()));
-        teleport(server, player, space, new Vec3(l.x(), l.y(), l.z()), new Vec3(l.vx(), l.vy(), l.vz()),
-                new EvaSetup.EvaLinkPayload(true, true, true, frame, rel));
+        EvaLink.Anchor anchor = EvaLink.Anchor.of(frame, rel);
+        V3 pos = anchor.entity(rel.rel());
+        V3 vel = anchor.delta(rel.relVel());
+        LINKS.put(player.getUUID(), new Link(ship.id(), rel, anchor, server.getTickCount()));
+        teleport(server, player, space, new Vec3(pos.x(), pos.y(), pos.z()), new Vec3(vel.x(), vel.y(), vel.z()),
+                new EvaSetup.EvaLinkPayload(true, true, true, frame, rel, anchor));
         SpaceHorizons.LOGGER.info("[eva] {} saiu para o espaço ligado à nave {}, a {} blocos", player.getGameProfile().name(), ship.id(),
                 String.format(java.util.Locale.ROOT, "%.1f", gap));
     }
@@ -168,7 +183,7 @@ public final class EvaTransfers {
             yard.getChunk(BlockPos.containing(point.x(), point.y(), point.z()));
             LINKS.remove(player.getUUID());
             teleport(server, player, yard, new Vec3(point.x(), point.y(), point.z()), new Vec3(rel.relVel().x(), rel.relVel().y(), rel.relVel().z()),
-                    new EvaSetup.EvaLinkPayload(false, true, false, EvaLink.Frame.NONE, rel));
+                    new EvaSetup.EvaLinkPayload(false, true, false, EvaLink.Frame.NONE, rel, EvaLink.Anchor.NONE));
             SpaceHorizons.LOGGER.info("[eva] {} voltou ao estaleiro, perto da nave {}", player.getGameProfile().name(), ship.id());
             return true;
         }
@@ -176,8 +191,23 @@ public final class EvaTransfers {
     }
 
     /**
-     * O jogador ligado a uma nave: confere que ela ainda voa e que ele está no raio, e põe o jogador na pose dela mais a atitude vezes o
-     * relativo guardado. Manda a pose ao cliente (é a base da posição dele). Retorna false se não há ligação (ou ela caiu agora).
+     * A posição VIRTUAL do jogador ligado, na dimensão de espaço: a pose da nave mais a atitude vezes o relativo. Null se ele não está ligado, ou
+     * a nave não voa agora. É ela que o céu e o desenho dos veículos veem (a entidade fica na âncora).
+     */
+    public static @Nullable V3 virtualPosition(MinecraftServer server, ServerPlayer player) {
+        Link link = LINKS.get(player.getUUID());
+        if (link == null) {
+            return null;
+        }
+        ShipRecord ship = ShipRegistry.get(server).byId(link.shipId());
+        ShipFlightTicker.Live live = ship == null ? null : flying(ship);
+        return live == null ? null : EvaLink.Frame.of(live).virtualAt(link.rel().rel());
+    }
+
+    /**
+     * O jogador ligado a uma nave: confere que ela ainda voa e que ele está no raio, e põe a ENTIDADE dele na âncora mais o relativo guardado
+     * (a posição virtual é outra coisa: ver {@link #virtualPosition}). Manda a pose e a âncora ao cliente. Retorna false se não há ligação (ou ela
+     * caiu agora).
      */
     static boolean follow(MinecraftServer server, ServerPlayer player) {
         Link link = LINKS.get(player.getUUID());
@@ -187,15 +217,17 @@ public final class EvaTransfers {
         ShipRecord ship = ShipRegistry.get(server).byId(link.shipId());
         ShipFlightTicker.Live live = ship == null ? null : flying(ship);
         if (live == null || !EvaLink.linkable(link.rel())) {
+            SpaceHorizons.LOGGER.info("[eva] {} solto da nave {}: {}, relativo {}", player.getGameProfile().name(), link.shipId(),
+                    live == null ? "a nave não voa" : "fora do raio", link.rel().rel());
             unlink(player);
             return false;
         }
         EvaLink.Frame frame = EvaLink.Frame.of(live);
-        FrameBridge.Local l = frame.at(link.rel().rel(), link.rel().relVel());
-        player.setPos(l.x(), l.y(), l.z());
-        LAST_POS.put(player.getUUID(), new Vec3(l.x(), l.y(), l.z()));
-        LINKS.put(player.getUUID(), new Link(link.shipId(), link.rel(), link.clientTick()));
-        PacketDistributor.sendToPlayer(player, new EvaSetup.EvaLinkPayload(true, false, true, frame, link.rel()));
+        V3 pos = link.anchor().entity(link.rel().rel());
+        player.setPos(pos.x(), pos.y(), pos.z());
+        LAST_POS.put(player.getUUID(), new Vec3(pos.x(), pos.y(), pos.z()));
+        LINKS.put(player.getUUID(), new Link(link.shipId(), link.rel(), link.anchor(), link.clientTick()));
+        PacketDistributor.sendToPlayer(player, new EvaSetup.EvaLinkPayload(true, false, true, frame, link.rel(), link.anchor()));
         return true;
     }
 
@@ -213,16 +245,21 @@ public final class EvaTransfers {
             if (!EvaLink.linkable(rel)) {
                 continue;
             }
-            LINKS.put(player.getUUID(), new Link(ship.id(), rel, server.getTickCount()));
-            PacketDistributor.sendToPlayer(player, new EvaSetup.EvaLinkPayload(true, true, true, frame, rel));
+            EvaLink.Anchor anchor = EvaLink.Anchor.of(frame, rel);
+            LINKS.put(player.getUUID(), new Link(ship.id(), rel, anchor, server.getTickCount()));
+            PacketDistributor.sendToPlayer(player, new EvaSetup.EvaLinkPayload(true, true, true, frame, rel, anchor));
             return;
         }
     }
 
-    /** Solta o jogador da nave: a velocidade absoluta dele passa a valer (o cliente a guardou no último tick ligado). */
+    /**
+     * Solta o jogador da nave: ele fica parado na posição da entidade (a da âncora mais o relativo do último tick), sem a velocidade da órbita (o
+     * cliente zera a velocidade ao receber o pacote solto no espaço).
+     */
     private static void unlink(ServerPlayer player) {
         LINKS.remove(player.getUUID());
-        PacketDistributor.sendToPlayer(player, new EvaSetup.EvaLinkPayload(false, false, true, EvaLink.Frame.NONE, EvaLink.Rel.ZERO));
+        PacketDistributor.sendToPlayer(player,
+                new EvaSetup.EvaLinkPayload(false, false, true, EvaLink.Frame.NONE, EvaLink.Rel.ZERO, EvaLink.Anchor.NONE));
     }
 
     /**
@@ -236,7 +273,7 @@ public final class EvaTransfers {
         }
         int ticks = player.level().getServer().getTickCount() - prev.clientTick();
         EvaLink.Rel accepted = EvaLink.accept(prev.rel(), next, ticks);
-        LINKS.put(player.getUUID(), new Link(prev.shipId(), accepted, player.level().getServer().getTickCount()));
+        LINKS.put(player.getUUID(), new Link(prev.shipId(), accepted, prev.anchor(), player.level().getServer().getTickCount()));
     }
 
     /** O centro da caixa da nave (o ponto de onde o relativo é contado). */
