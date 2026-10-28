@@ -37,9 +37,9 @@ final class OverlapDevtest {
     private static final String TAG = "[AUTOTEST] OVERLAP ";
     /** Velocidade da nave em I (blocos/tick): cruza os ~330.000 blocos da sobreposição em cerca de 1.100 ticks. */
     static final double SPEED = 300.0;
-    /** Distância ao centro da Terra do ponto de partida da ida (dentro da esfera da Terra, antes da fronteira) e da volta (já na região de Vênus). */
+    /** Distância ao centro da Terra do ponto de partida da ida (dentro da esfera da Terra, antes da fronteira) e distância ao centro de Vênus do da volta (já bem dentro da região de Vênus). */
     private static final double START_OUT = 450_000.0;
-    private static final double START_BACK = 820_000.0;
+    private static final double START_BACK_FROM_VENUS = 350_000.0;
     /** Ticks que a nave segue depois da troca (para pegar uma oscilação de volta). */
     private static final int TICKS_AFTER_SWAP = 250;
     private static final int MAX_TICKS = 6_000;
@@ -82,28 +82,47 @@ final class OverlapDevtest {
     private static final double[] MAX_SKY = new double[3];
     private static int skySamples;
 
-    /** O relógio (ticks do Overworld) da conjunção Terra-Vênus mais próxima de {@code from}: onde a distância entre os centros é mínima. */
+    /**
+     * O relógio (ticks do Overworld) do teste: perto da conjunção Terra-Vênus mais próxima de {@code from} (distância mínima entre os centros), com
+     * as esferas ainda sobrepostas em mais de 80.000 blocos e a Lua o mais longe possível da linha Terra-Vênus (a esfera da Lua, a 600.000 blocos da
+     * Terra, está no caminho da travessia em boa parte do mês e tiraria o corpo dominante do que se quer medir).
+     */
     static double conjunctionClock(double from) {
         double best = Double.MAX_VALUE;
-        double bestClock = from;
-        double[] e = new double[3];
-        double[] v = new double[3];
+        double conjunction = from;
         for (double c = from; c < from + 400_000.0; c += 25.0) {
-            SolarSystem.EARTH.positionAt(c, e);
-            SolarSystem.VENUS.positionAt(c, v);
-            double d = Math.sqrt((e[0] - v[0]) * (e[0] - v[0]) + (e[1] - v[1]) * (e[1] - v[1]) + (e[2] - v[2]) * (e[2] - v[2]));
+            double d = FrameBridge.absoluteInEarthSystem(SolarSystem.VENUS, c, V3.ZERO).length();
             if (d < best) {
                 best = d;
+                conjunction = c;
+            }
+        }
+        double sphereSum = BodyPhysics.of(SolarSystem.EARTH).soiRadius() + BodyPhysics.of(SolarSystem.VENUS).soiRadius();
+        double bestClock = conjunction;
+        double bestSeparation = -1.0;
+        for (double c = conjunction - 12_000.0; c <= conjunction + 12_000.0; c += 25.0) {
+            if (c < from) {
+                continue;
+            }
+            V3 venus = FrameBridge.absoluteInEarthSystem(SolarSystem.VENUS, c, V3.ZERO);
+            if (venus.length() > sphereSum - 80_000.0) {
+                continue;
+            }
+            V3 moon = FrameBridge.absoluteInEarthSystem(SolarSystem.MOON, c, V3.ZERO);
+            double separation = Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, venus.unit().dot(moon.unit())))));
+            if (separation > bestSeparation) {
+                bestSeparation = separation;
                 bestClock = c;
             }
         }
-        SpaceHorizons.LOGGER.info("{}conjunção Terra-Vênus no relógio {}: distância entre os centros {} (soma das esferas {})", TAG, f(bestClock), f(best),
-                f(BodyPhysics.of(SolarSystem.EARTH).soiRadius() + BodyPhysics.of(SolarSystem.VENUS).soiRadius()));
+        double d = FrameBridge.absoluteInEarthSystem(SolarSystem.VENUS, bestClock, V3.ZERO).length();
+        SpaceHorizons.LOGGER.info("{}conjunção Terra-Vênus no relógio {} (distância mínima {}); teste no relógio {}: centros a {} (soma das esferas {}), Lua a {} graus da linha", TAG,
+                f(conjunction), f(best), f(bestClock), f(d), f(sphereSum), f(bestSeparation));
         return bestClock;
     }
 
     /**
-     * Põe o foguete (já com o jogador) na linha Terra-Vênus, a {@link #START_OUT} ou {@link #START_BACK} do centro da Terra, indo para Vênus
+     * Põe o foguete (já com o jogador) na linha Terra-Vênus, a {@link #START_OUT} do centro da Terra (ida) ou a {@link #START_BACK_FROM_VENUS} do de Vênus (volta), indo para Vênus
      * ({@code toVenus}) ou para a Terra, a {@link #SPEED}, sem empuxo, e liga a medição da perna {@code name}. Na primeira vez leva o foguete à
      * dimensão de espaço.
      */
@@ -123,7 +142,7 @@ final class OverlapDevtest {
             double clock = SpaceClock.ticks(player.level());
             V3 venus = FrameBridge.absoluteInEarthSystem(SolarSystem.VENUS, clock, V3.ZERO);
             V3 u = venus.unit();
-            double distance = toVenus ? START_OUT : START_BACK;
+            double distance = toVenus ? START_OUT : venus.length() - START_BACK_FROM_VENUS;
             V3 abs = u.times(distance);
             V3 vel = u.times(toVenus ? SPEED : -SPEED);
             Local local = FrameBridge.toSpaceDimension(SolarSystem.EARTH, clock, 1.0, abs, vel);
@@ -274,10 +293,12 @@ final class OverlapDevtest {
         if (toVenus) {
             outSwap = swap;
         }
-        // a regra de dominância: a troca acontece quando o r/SOI do corpo novo cai a 95% do r/SOI do atual
-        double ratio = toVenus ? swap.rhoVenus() / swap.rhoEarth() : swap.rhoEarth() / swap.rhoVenus();
-        ShipDevtest.check("OVERLAP " + name + ": a troca é pela dominância r/SOI (corpo novo a 95% do atual, tolerância de um passo)",
-                ratio <= 0.95 + 0.02 && ratio >= 0.95 - 0.02, String.format(Locale.ROOT, "razão %.4f (r/SOI da Terra %.4f, de Vênus %.4f)", ratio, swap.rhoEarth(), swap.rhoVenus()));
+        // a regra de dominância: o corpo novo entra quando o r/SOI dele cai a 95% (a entrada na esfera) e a 95% do r/SOI do atual (a histerese entre irmãos); vale o menor dos dois
+        double rhoNew = toVenus ? swap.rhoVenus() : swap.rhoEarth();
+        double rhoOld = toVenus ? swap.rhoEarth() : swap.rhoVenus();
+        double expected = Math.min(0.95, 0.95 * rhoOld);
+        ShipDevtest.check("OVERLAP " + name + ": a troca é pela dominância r/SOI (corpo novo a min(95%, 95% do atual), tolerância de um passo)", Math.abs(rhoNew - expected) <= 0.02,
+                String.format(Locale.ROOT, "r/SOI novo %.4f, esperado %.4f (r/SOI da Terra %.4f, de Vênus %.4f)", rhoNew, expected, swap.rhoEarth(), swap.rhoVenus()));
         ShipDevtest.check("OVERLAP " + name + ": sem salto de posição (passo absoluto de um tick contra a velocidade de " + f(SPEED) + " b/t, a 25%)",
                 maxStep <= SPEED * 1.25 && minStep >= SPEED * 0.75, String.format(Locale.ROOT, "passo de %.2f a %.2f blocos", minStep, maxStep));
         ShipDevtest.check("OVERLAP " + name + ": sem salto de velocidade absoluta (maior variação de um tick)", maxVelJump <= 1.0, String.format(Locale.ROOT, "%.4f b/t", maxVelJump));
