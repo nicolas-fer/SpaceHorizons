@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 28/10/2026.
+Última atualização: 28/10/2026 (F1 dos planetas distantes fechada).
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -11,7 +11,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
-| 🟡 | **Planetas distantes, F1 (Vênus e Mercúrio no céu e na física)**: rodada 4: solver robusto (sem raiz falsa; arcos remedidos: Marte 165°–272,5°, Vênus −42,5°–55°, Mercúrio 27,5°–57,5°), piloto genérico (`MissionPilot.toPlanet`) e autoteste `venustrip` (9 verificações, 0 falhas: Vênus capturado em órbita). Marte sem regressão em jogo. Pendências: `mercurytrip`, `overlap`, painel com destino, print do céu (disco de Vênus/Mercúrio ainda 🧪) e a captura cara de Mercúrio (38 a 94 b/t, decisão de projeto). | `docs/PLANO_PLANETAS_DISTANTES.md` (seções 9 a 11) |
+| ✅ | **Planetas distantes, F1 (Vênus e Mercúrio no céu e na física)**: Vênus e Mercúrio como corpos do sol (janela, injeção, correções, captura) e discos no céu (arte provisória, cor chapada); planejador do painel com destino selecionável (tecla N: Marte, Vênus, Mercúrio, com tempo de voo). Autotestes `venustrip` 9/0 (Δv 29,71 + 43,70 b/t), `mercurytrip` 9/0 (29,66 + 36,16 b/t, voo 107.592 ticks), `overlap` 11/0 (troca única Terra↔Vênus nos dois sentidos, sem salto de posição nem de céu), `skydiscs` 9/0 (discos a ≤ 6 px do esperado); Marte sem regressão (`marstrip`, `marsorbit` 9/0, `mars` 10/0). Mercúrio: captura de 36 b/t medida; ida e volta pedem motor melhor que o químico do Tier 1. | `docs/PLANO_PLANETAS_DISTANTES.md` (seções 9 a 12) |
 | 🟡 | **Desorbitação real e corte proporcional**: o autoteste da descida da nave sai de órbita fechada por queima retrógrada (sem estado posto a 1.000 blocos) e a circularização corta o motor proporcionalmente (órbita da subida não excêntrica). | `docs/PLANO_NAVES.md` |
 | ✅ | **Plano dos planetas distantes revisado com o usuário**: Vênus, Mercúrio, luas de Júpiter (Io, Europa, Ganimedes, Calisto) e Ceres; Júpiter com 5 massas e 3 raios da Terra e luas a 1/5 da distância real; Vênus com densidade 4; Ceres no Tier 2; dano de radiação na F5. Em aberto: D16 (luas de Júpiter só com fusão) e D17 (Saturno futuro). | `docs/PLANO_PLANETAS_DISTANTES.md` |
 | ✅ | **Naves 2g: trocas sem costura**: entrar e sair do convés, sentar e levantar, ancorar e desancorar, pousar e decolar com a câmera abaixo de 0,05 bloco e 0,4° por quadro (antes: até 11,9 blocos e 117°). Mistura do casco e da câmera nas trocas de fonte; montar agachado pela ponte não derruba mais o piloto no tick seguinte. Autoteste `shipseam` 46/0 (roda sozinho no fim da regressão). | `docs/PLANO_NAVE_ATMOSFERA.md` |
@@ -35,7 +35,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 ## Próximos passos (em ordem)
 
 1. Desorbitação real no autoteste da descida (queima retrógrada saindo de órbita fechada) e corte proporcional na circularização.
-2. Planetas distantes, F1 (`docs/PLANO_PLANETAS_DISTANTES.md`): Vênus e Mercúrio no céu e na física (autotestes `venustrip`, `mercurytrip`, `overlap`).
+2. Planetas distantes, F2 (`docs/PLANO_PLANETAS_DISTANTES.md`): pouso em Vênus (atmosfera densa, paraquedas e calor) e em Mercúrio (sem ar, pouso no motor), com os JSON e as dimensões dos dois corpos.
 
 ## Mapa geral
 
@@ -66,7 +66,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | Status | Etapa |
 |---|---|
 | ✅ | Conteúdo: materiais de Marte, combustíveis, motores nucleares, iônicos e de fusão (autoteste `tier2` 37/37, arte final aplicada) |
-| 🟡 | Planetas distantes do sistema solar (Tiers, etapa 4): F1 em andamento (rodada 4: solver robusto, piloto genérico, `venustrip`) |
+| 🟡 | Planetas distantes do sistema solar (Tiers, etapa 4): F1 ✅ (Vênus e Mercúrio: `venustrip`, `mercurytrip`, `overlap`, `skydiscs`); F2 (pouso) ⬜ |
 
 ### Tier 3: naves andáveis, `docs/PLANO_NAVES.md`
 
@@ -136,6 +136,8 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
   trecho anterior (estado do `VesselRenderer` ou do cliente).
 - **Marte (visual)**: vão escuro entre os chunks e a malha orbital enquanto o DH gera.
 - **Não testado**: servidor dedicado, dois jogadores reais, reabrir o mundo com nave em voo.
+
+- **Planetas distantes (F1)**: o piloto de Mercúrio falha em alguns relógios de partida (a correção de meio de curso, sem o limite de 1,6 vez o voo da tabela que a injeção tem, cai num encontro de uma volta adiante; medido em `MercurySimTest` com partida em 20.000 e 60.000). O passo do tick da troca de esfera Terra↔Vênus é ~10% menor que o normal (~30 blocos). Discos de Vênus e Mercúrio em cor chapada (arte final é de outra etapa, skill `minecraft-entity`). Atmosfera de Vênus ainda fora da física de voo (F2).
 
 ## Decisões em aberto
 

@@ -371,8 +371,8 @@ O planejador do painel do foguete tem **destino selecionável**: a tecla **N** (
 destino fica salvo no foguete e o painel mostra fase atual/ideal, Δv da injeção, tempo de voo e próxima queima do destino escolhido. A captura de Mercúrio é cara
 (36 b/t medido, 38 a 94 estimado ao longo do arco de queima): o foguete M do Tier 1 vai e fica em órbita, mas ida e volta pedem motor melhor que o químico do Tier 1.
 
-Autotestes (em `regressionSuites`): `./gradlew runClientTest -PshOnly=venustrip` (~8 min a 300 ticks/s), `mercurytrip` (~13 min), `overlap` (~2 min) e `skydiscs`
-(~2 min; prints `autotest_skydiscs_*.png`). Sem o jogo: `VenusSimTest`, `MercurySimTest`. Detalhes e números em `docs/PLANO_PLANETAS_DISTANTES.md` (seções 9 a 12).
+Autotestes (em `regressionSuites`): `./gradlew runClientTest -PshOnly=venustrip` (~8 min a 300 ticks/s), `mercurytrip` (~10 min), `overlap` (~3 min) e `skydiscs`
+(~3 min; prints `autotest_skydiscs_*.png`). Sem o jogo: `VenusSimTest`, `MercurySimTest`. Detalhes e números em `docs/PLANO_PLANETAS_DISTANTES.md` (seções 9 a 12).
 
 ## Referenciais: inercial (I) e preso à Terra (E)
 

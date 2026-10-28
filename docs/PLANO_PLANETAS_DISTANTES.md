@@ -807,7 +807,7 @@ cai nesse trecho de tempos em tempos: com o período da órbita baixa (7.760 tic
 queima anda ~1,4° por ciclo e a espera típica é de 1 a 4 ciclos; o autoteste começa no relógio 50.000 para a janela cair cedo (injeção no
 relógio 134.200).
 
-**`mercurytrip` (em jogo, `./gradlew runClientTest -PshOnly=mercurytrip`, 300 ticks/s, ~13 min): 9 verificações, 0 falhas.** Subida e órbita
+**`mercurytrip` (em jogo, `./gradlew runClientTest -PshOnly=mercurytrip`, 300 ticks/s, ~10 a 13 min): 9 verificações, 0 falhas.** Subida e órbita
 baixa como as de Vênus; injeção de 29,66 b/t em fase 335,8° (solver 29,66, plano 29,63) no tick 84.118; entrada na esfera de Mercúrio no
 tick 190.231 com v relativa 60,9 b/t e periastro 5.172 (alvo 5.000); captura retrógrada de **36,2 b/t** em 88 ticks; órbita 5.186 x 4.790 de
 altitude, ligada a Mercúrio; voo da injeção à captura 107.592 ticks (plano 86.841, +24%); Δv total gasto 65,8 de 323,9 b/t (foguete M), 43.587
@@ -829,7 +829,7 @@ sem o limite de 1,6 vez o voo da tabela que a injeção tem) não volta ao encon
 Medido em `MercurySimTest` com partida em 20.000 e 60.000; passam 0, 10.000, 30.000, 40.000, 50.000 e 70.000. Pendência da F2: dar à correção o mesmo
 limite de tempo de voo da injeção.
 
-**`overlap` (em jogo, `-PshOnly=overlap`, 20 ticks/s, ~2 min): 9 verificações, 0 falhas.** O relógio de teste é o 79.550 (conjunção em 67.550, centros a
+**`overlap` (em jogo, `-PshOnly=overlap`, 20 ticks/s, ~3 min): 11 verificações, 0 falhas** (5 por perna e a da histerese; na regressão paralela o cliente pula ticks com o servidor atrasado, então o salto de céu é medido por tick de jogo). O relógio de teste é o 79.550 (conjunção em 67.550, centros a
 1.108.000; ali centros a 1.293.883 contra a soma das esferas de 1.389.303, e a Lua a 70° da linha, porque a esfera dela cai no caminho em boa parte
 do mês: a primeira tentativa, sem esse cuidado, trocou Terra → Lua). O foguete de teste (sem empuxo) cruza a 300 b/t sobre a linha Terra-Vênus:
 - ida: **uma** troca Terra → Vênus no tick 1.230, a 816.531 da Terra (r/SOI 0,979) e 516.444 de Vênus (r/SOI 0,930), isto é, o corpo novo a 95% do atual;
@@ -847,7 +847,7 @@ quando só havia Marte); o painel mostra "Planejador · <destino>", fase atual/i
 telemetria. Testes: `RocketTelemetryBuilderTest` (3 novos: plano por destino, só na Terra, cache), `RocketPanelModelTest` (2 novos),
 `RocketControlPayloadTest`/`RocketFlightControlTest` (o sexto bit).
 
-**Céu em jogo (`skydiscs`, `-PshOnly=skydiscs`, ~2 min): 8 verificações, 0 falhas.** Da Terra ao entardecer (o relógio em que o planeta é estrela vespertina
+**Céu em jogo (`skydiscs`, `-PshOnly=skydiscs`, ~3 min sozinho; 18 min com três clientes em paralelo): 9 verificações, 0 falhas.** Da Terra ao entardecer (o relógio em que o planeta é estrela vespertina
 é achado pelo teste: Vênus no relógio 118.960 a 40,4° de altura; Mercúrio no 276.980 a 18,0°) e do espaço (30.000 de altitude), a câmera aponta para a
 direção esperada, o quadro é tirado com os discos desligados (`PlanetDisc.setEnabled`) e ligados, e o que mudou fica onde o disco devia estar: Vênus na
 Terra, erro do centro (−0,6; −0,1) px, 2.022 pixels; Mercúrio na Terra, (−0,5; −0,5) px, 216 pixels; Vênus no espaço, (−0,6; 5,6) px, 899 pixels
@@ -855,11 +855,11 @@ Terra, erro do centro (−0,6; −0,1) px, 2.022 pixels; Mercúrio na Terra, (�
 `run-test/screenshots/autotest_skydiscs_*.png`. **Arte provisória**: cor chapada (Vênus 0xF5E6B3, Mercúrio 0xB8B0A2) com sombreado de Lambert; a arte final
 (nuvens, crateras) é de outra etapa, pela skill `minecraft-entity`.
 
-**Regressão.** `venustrip`, `mercurytrip`, `overlap` e `skydiscs` entraram em `regressionSuites` (o mais longo, `mercurytrip`, leva ~13 min). REGRESSAO_AQUI
+**Regressão.** `venustrip`, `mercurytrip`, `overlap` e `skydiscs` entraram em `regressionSuites` (`venustrip` ~8 min, `mercurytrip` ~10 min, `overlap` ~3 min, `skydiscs` ~3 min). Rodada de `./gradlew regression -PshSuites=mars,marsorbit,venustrip,mercurytrip,overlap,skydiscs`: mars 10/0, marsorbit 9/0, venustrip 9/0, mercurytrip 9/0, skydiscs 9/0 e overlap 10/1 (só o salto de céu, por causa do servidor atrasado; refeito sozinho depois do ajuste: 11/0). `marstrip` (fora da regressão padrão): pousa no tick 76.744 (idêntico à rodada 4; injeção 30,65 b/t, 32.841 mB sobrando). `./gradlew build` verde.
 
 ## Resultado da F1
 
 Vênus e Mercúrio são corpos do sol (física, janela, injeção, captura) e discos no céu; o planejador do painel escolhe entre Marte, Vênus e Mercúrio. Provas em
-jogo: `venustrip` 9/0 (Δv 29,71 + 43,70 b/t, voo 48.230 ticks), `mercurytrip` 9/0 (Δv 29,66 + 36,16 b/t, voo 107.592 ticks), `overlap` 9/0, `skydiscs` 8/0;
+jogo: `venustrip` 9/0 (Δv 29,71 + 43,70 b/t, voo 48.230 ticks), `mercurytrip` 9/0 (Δv 29,66 + 36,16 b/t, voo 107.592 ticks), `overlap` 11/0, `skydiscs` 9/0;
 Marte sem regressão. O que a F1 deixa: **pouso em Vênus e Mercúrio (F2)**, atmosfera de Vênus na física de voo (hoje sem ar), arte final dos discos,
 a falha do piloto em Mercúrio em alguns relógios (a correção sem limite de tempo de voo) e o passo ~10% menor no tick da troca de esfera.
