@@ -567,3 +567,10 @@ Também verificados: cada observador recebe só os OUTROS (o piloto do foguete s
 - Corrigido no caminho (não commitado): a conversão de nave para a entidade perdia a flag de nave (`setShip(true)` no `YardToRocketJob`); com ela a entidade chega no ponto previsto (desvio 0,0 bloco).
 - Não verificado: pouso e desmontagem (a batida interrompe a descida). Patch fora do commit: scratchpad desorbita-wip-3.patch.
 - Decisão pendente: combustível cheio no começo da desorbitação (teste), órbita mais baixa antes da queima, ou outro alvo de entrada.
+
+### Desorbitação com reabastecimento e piloto de descida (28/10/2026, rodada seguinte)
+
+- Reabastecida em órbita, como um jogador faria (só no teste): 128.000 mB no começo da desorbitação. A queima retrógrada gastou 3.593 mB em 56 ticks (periastro 5.375 -> 1.005 blocos, alvo 960).
+- Piloto de descida (`MissionPilot.earthEntry`, fase EARTH_ENTRY, a mesma do pouso da Terra) ligado à nave convertida: não rodou. O autoteste não viu a nave na overworld depois da conversão (a checagem ficou com nenhuma nave em 20 mil ticks); a nave bateu a 24,5 b/t no ponto previsto (dano 3.744 PV). O motivo (tempo entre a conversão e a entidade aparecer na lista da overworld) não foi achado.
+- Não verificado: pouso, desmontagem, NBT e combustível da descida.
+- Patch fora do commit: scratchpad desorbita-wip-4.patch.
