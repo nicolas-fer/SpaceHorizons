@@ -10,6 +10,8 @@ import com.mojang.serialization.Codec;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.moonbase.room.PressurizedRooms;
 import com.spacehorizons.planet.Planets;
+import com.spacehorizons.ship.ShipYard;
+import com.spacehorizons.ship.eva.EvaZones;
 import com.spacehorizons.space.SpaceDimension;
 
 import net.minecraft.commands.CommandSourceStack;
@@ -113,6 +115,10 @@ public final class OxygenSetup {
      * lunar ({@link PressurizedRooms}) o ar é respirável: não é vácuo (nem consome tanque, nem congela).
      */
     public static boolean isInVacuum(ServerPlayer player) {
+        // no estaleiro o vácuo é por posição: fora da caixa da nave (plataforma de EVA, fase 2c); dentro da caixa, ar
+        if (ShipYard.is(player.level())) {
+            return EvaZones.outsideShips(player.level().getServer(), player.getX(), player.getEyeY(), player.getZ());
+        }
         return isVacuumAt(player.level(), player.getEyeY())
                 && !PressurizedRooms.breathableAt(player.level(), BlockPos.containing(player.getEyePosition()));
     }

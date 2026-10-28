@@ -273,6 +273,10 @@ public final class AutoTest {
             shipScenario();
             return;
         }
+        if ("shipeva".equals(ONLY)) {
+            shipEvaScenario();
+            return;
+        }
         if ("multiblock".equals(ONLY)) {
             multiblockScenario();
             return;
@@ -6547,5 +6551,189 @@ public final class AutoTest {
             flipsLog(mc, name);
         });
         shot(5, name);
+    }
+
+    // ===================================================================================================================
+    // EVA (docs/PLANO_NAVES.md, fase 2c): -PshOnly=shipeva. Em sobrevivência, com o traje: dentro da nave a gravidade é 1 e o ar não gasta a reserva;
+    // abre a eclusa externa e sai (gravidade 0, o vácuo come a reserva); o jato leva o jogador a 20 blocos do casco, ele deriva sem atrito e depois
+    // volta a 40 blocos; sem o capacete e o peitoral toma dano de vácuo e não tem jato; passa dos 48 blocos e vira entidade livre no espaço, onde a
+    // posição e a velocidade relativa à nave batem com as do estaleiro; volta ao estaleiro e entra de novo pela eclusa. Conferências em EvaDevtest.
+    // ===================================================================================================================
+    /** A EVA passou pela frente da eclusa (primeira parte da travessia da porta). */
+    private boolean evaAtDoor;
+
+    /** Leva o jogador para fora pela eclusa: primeiro à frente dela, depois para fora. Devolve true ao chegar ao alvo. */
+    private boolean evaCross(Minecraft mc, Vec3 outside, Vec3 inside) {
+        if (!evaAtDoor) {
+            evaAtDoor = EvaDevtest.drive(mc, outside);
+            return false;
+        }
+        return EvaDevtest.drive(mc, inside);
+    }
+
+    private void shipEvaScenario() {
+        String c = "EVA: ";
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        cmd(10, "spacehorizons ship create flight");
+        step(60, mc -> ShipDevtest.check(c + "a nave de voo foi registrada", ShipDevtest.shipCount(mc) == 1, "naves=" + ShipDevtest.shipCount(mc)));
+        cmd(10, "gamemode survival");
+        cmd(10, "spacehorizons ship goto 1");
+        tickerStep(0, waitInYard(1, 700));
+        step(10, EvaDevtest::dressUp);
+        cmd(5, "spacehorizons oxygen set " + OxygenMath.MAX_RESERVE);
+        step(10, mc -> mc.player.connection.sendCommand(EvaDevtest.tp(EvaDevtest.insideSpot(EvaDevtest.box(mc)))));
+        step(40, EvaDevtest::mark);
+        step(100, mc -> {
+            EvaDevtest.checkGravity(mc, c + "A dentro da nave a gravidade é a do planeta (1)", 1.0);
+            EvaDevtest.checkOxygen(mc, c + "A dentro da nave o ar é respirável (a reserva não cai)", false);
+        });
+
+        // B. SAI PELA ECLUSA EXTERNA: abre as duas portas e anda para fora; no vácuo a gravidade some e a reserva cai
+        step(5, mc -> EvaDevtest.setAirlock(mc, true));
+        step(10, mc -> mc.player.connection.sendCommand(EvaDevtest.tp(EvaDevtest.outsideSpot(EvaDevtest.box(mc), 1.0))));
+        step(20, mc -> {
+            EvaDevtest.checkGravity(mc, c + "B fora da eclusa a gravidade é zero", 0.0);
+            EvaDevtest.Snap s = EvaDevtest.snap(mc);
+            ShipDevtest.check(c + "B fora da eclusa o estado de EVA está ligado, com jato", s.eva() && s.jet(), "eva=" + s.eva() + " jato=" + s.jet());
+        });
+        step(5, EvaDevtest::mark);
+        step(100, mc -> {
+            EvaDevtest.checkOxygen(mc, c + "B fora da nave a reserva fica cheia (o traje supre do tanque)", false);
+            EvaDevtest.checkTanks(mc, c + "B fora da nave o vácuo gasta o tanque do traje");
+        });
+        step(5, mc -> grab(mc, "eva_a_fora_da_eclusa"));
+
+        // C. JATO: 20 blocos para fora com o empuxo; solta e deriva sem atrito; depois para e volta até 40 blocos
+        step(5, mc -> {
+            mc.player.setYRot(-90f);
+            mc.player.setXRot(0.0F);
+        });
+        tickerStep(0, waitUntil(c + "C o jato leva o jogador a 20 blocos do casco", 900, mc -> {
+            mc.player.setYRot(-90f);
+            mc.player.setXRot(0.0F);
+            mc.options.keyUp.setDown(true);
+            if (EvaDevtest.snap(mc).yardGap() >= 20.0) {
+                EvaDevtest.release(mc);
+                return true;
+            }
+            return false;
+        }));
+        step(5, EvaDevtest::mark);
+        step(60, mc -> EvaDevtest.checkDrift(mc, c + "C solto, o jogador deriva a velocidade guardada (sem atrito do ar)", 60));
+        step(5, EvaDevtest::mark);
+        tickerStep(0, waitUntil(c + "C parado a 40 blocos do casco (o controle freia e para)", 1500,
+                mc -> EvaDevtest.drive(mc, EvaDevtest.outsideSpot(EvaDevtest.box(mc), 40.0))));
+        step(5, mc -> {
+            EvaDevtest.Snap s = EvaDevtest.snap(mc);
+            ShipDevtest.check(c + "C a 40 blocos do casco, ainda no estaleiro", s.yard() && Math.abs(s.yardGap() - 40.5) < 2.0,
+                    "distância=" + EvaDevtest.fmt(s.yardGap()));
+            EvaDevtest.checkTanks(mc, c + "C o jato gastou oxigênio dos tanques do traje");
+        });
+        step(5, mc -> grab(mc, "eva_b_40_blocos"));
+
+        // D. VOLTA PELA ECLUSA: de volta para dentro, fecha a porta e confere a gravidade de dentro (o tanque é recarregado: o controle de C gasta muito)
+        step(5, EvaDevtest::dressUp);
+        step(5, mc -> evaAtDoor = false);
+        tickerStep(0, waitUntil(c + "D voltou para dentro da nave pela eclusa", 1500,
+                mc -> evaCross(mc, EvaDevtest.outsideSpot(EvaDevtest.box(mc), 1.0), EvaDevtest.insideSpot(EvaDevtest.box(mc)))));
+        step(5, mc -> EvaDevtest.setAirlock(mc, false));
+        step(5, mc -> {
+            EvaDevtest.checkGravity(mc, c + "D dentro de novo, a gravidade volta a 1", 1.0);
+            ShipDevtest.check(c + "D dentro de novo, sem EVA", !EvaDevtest.snap(mc).eva(), "eva=" + EvaDevtest.snap(mc).eva());
+        });
+        step(5, EvaDevtest::mark);
+        step(100, mc -> EvaDevtest.checkOxygen(mc, c + "D dentro da nave a reserva para de cair", false));
+        step(5, mc -> grab(mc, "eva_c_volta_a_nave"));
+
+        // E. SEM TRAJE: fora, sem capacete nem peitoral, o vácuo machuca e não há jato (o tanque é recarregado antes da saída)
+        step(5, EvaDevtest::dressUp);
+        step(5, mc -> EvaDevtest.setAirlock(mc, true));
+        step(5, mc -> evaAtDoor = false);
+        tickerStep(0, waitUntil(c + "E saiu pela eclusa de novo", 1000,
+                mc -> evaCross(mc, EvaDevtest.outsideSpot(EvaDevtest.box(mc), 1.0), EvaDevtest.outsideSpot(EvaDevtest.box(mc), 3.0))));
+        step(5, EvaDevtest::undress);
+        step(5, EvaDevtest::mark);
+        step(5, mc -> {
+            EvaDevtest.Snap s = EvaDevtest.snap(mc);
+            ShipDevtest.check(c + "E sem capacete e peitoral não há jato (o estado de EVA continua)", s.eva() && !s.jet(), "eva=" + s.eva() + " jato=" + s.jet());
+        });
+        cmd(5, "spacehorizons oxygen set 0");
+        tickerStep(0, waitUntil(c + "E sem traje, o vácuo tira vida", 400, mc -> EvaDevtest.snap(mc).health() < 19.0));
+        step(5, mc -> {
+            ShipDevtest.check(c + "E sem traje, o vácuo causa dano", EvaDevtest.snap(mc).health() < 20.0, "vida=" + EvaDevtest.fmt(EvaDevtest.snap(mc).health()));
+            EvaDevtest.release(mc);
+        });
+        step(5, EvaDevtest::dressUp);
+        cmd(5, "effect give @s minecraft:instant_health 1 10 true");
+        cmd(5, "spacehorizons oxygen set " + OxygenMath.MAX_RESERVE);
+        step(10, mc -> EvaDevtest.setAirlock(mc, false));
+        step(5, mc -> mc.player.connection.sendCommand(EvaDevtest.tp(EvaDevtest.insideSpot(EvaDevtest.box(mc)))));
+
+        // F. ALÉM DE 48 BLOCOS: sai para fora e passa do raio; vira entidade livre no espaço, com posição e velocidade da nave
+        step(5, mc -> EvaDevtest.setAirlock(mc, true));
+        step(10, mc -> mc.player.connection.sendCommand(EvaDevtest.tp(EvaDevtest.outsideSpot(EvaDevtest.box(mc), 1.0))));
+        tickerStep(0, waitUntil(c + "F passou de 48 blocos do casco e está no espaço", 2000, mc -> {
+            if (SpaceDimension.is(mc.level)) {
+                return true;
+            }
+            EvaDevtest.drive(mc, EvaDevtest.outsideSpot(EvaDevtest.box(mc), 60.0));
+            return false;
+        }));
+        // a ligação chega por pacote depois da troca de nível: espera o relativo antes das conferências da correia
+        tickerStep(0, waitUntil(c + "F ligado à nave ao chegar ao espaço", 60, mc -> com.spacehorizons.client.eva.EvaClient.relative() != null));
+        // as conferências da correia são no tick da chegada: o jogador anda ~0,1 b/t no relativo, e 20 ticks dariam ~2 blocos de deriva
+        step(1, mc -> EvaDevtest.checkInSpace(mc, c + "F no espaço, na posição da nave (a distância ao centro bate com a do estaleiro)"));
+        step(1, mc -> EvaDevtest.checkBridge(mc, c + "F a correia: erro de posição (até 1,5 bloco) e de velocidade relativa à nave (até 0,05 b/t)", 1.5));
+        step(20, mc -> EvaDevtest.checkGravity(mc, c + "F no espaço a gravidade é zero", 0.0));
+        step(5, mc -> ShipDevtest.check(c + "F no espaço o jogador vê a nave (o casco dela está no cliente)",
+                com.spacehorizons.client.space.VesselClient.count() == 1, com.spacehorizons.client.space.VesselClient.count() + " veículos"));
+        step(5, mc -> grab(mc, "eva_d_no_espaco"));
+        step(3, EvaDevtest::release);
+        step(5, EvaDevtest::mark);
+        step(60, mc -> EvaDevtest.checkRelDrift(mc, c + "F solto no espaço, o relativo à nave deriva linear (rel0 + relVel·n, sem jato)"));
+
+        // F2. EVA LIGADA LONGA: solto e parado por 600 ticks no espaço, com a nave voando (ela anda milhares de blocos na dimensão). A entidade
+        // fica na âncora da ligação; a posição virtual fica a |rel| da nave
+        step(5, EvaDevtest::markLinked);
+        tickerStep(0, waitUntil(c + "F2 ligado por 600 ticks no espaço", 700, mc -> EvaDevtest.linkedElapsed(mc) >= 600));
+        step(1, mc -> EvaDevtest.checkLinked(mc, c + "F2 EVA ligada longa: a entidade fica perto da âncora, a nave anda milhares de blocos e a posição virtual fica a |rel| dela",
+                600.0));
+
+        // G. VOLTA AO ESTALEIRO: a nave vem para o jogador; ao se aproximar a menos de 48 blocos ele volta, no ponto equivalente.
+        // O vácuo gastou o tanque do traje na espera longa de F2 (sem oxigênio o jato não responde): recarrega antes
+        step(5, EvaDevtest::dressUp);
+        tickerStep(0, waitUntil(c + "G voltou ao estaleiro ao se aproximar da nave", 2000, mc -> {
+            if (com.spacehorizons.ship.ShipYard.is(mc.level)) {
+                return true;
+            }
+            if (com.spacehorizons.client.eva.EvaClient.relative() != null) {
+                // ligado: o alvo é o centro da nave (relativo zero), no controle relativo; a distância da volta é a do último tick no espaço
+                EvaDevtest.recordSpace(mc);
+                EvaDevtest.driveRel(mc, com.spacehorizons.space.flight.V3.ZERO);
+                return false;
+            }
+            double[] ship = EvaDevtest.shipSpace(mc);
+            EvaDevtest.drive(mc, new Vec3(ship[0], ship[1], ship[2]));
+            return false;
+        }));
+        step(1, mc -> EvaDevtest.checkReturn(mc, c + "G de volta no estaleiro, a distância ao centro da nave bate com a do espaço (1,5 bloco)", 1.5));
+        step(5, EvaDevtest::release);
+        step(5, mc -> grab(mc, "eva_e_volta_ao_estaleiro"));
+
+        // H. ENTRA DE NOVO PELA ECLUSA
+        step(5, EvaDevtest::dressUp);
+        step(5, mc -> evaAtDoor = false);
+        tickerStep(0, waitUntil(c + "H entrou de novo na nave pela eclusa", 1500,
+                mc -> evaCross(mc, EvaDevtest.outsideSpot(EvaDevtest.box(mc), 1.0), EvaDevtest.insideSpot(EvaDevtest.box(mc)))));
+        step(5, mc -> EvaDevtest.setAirlock(mc, false));
+        step(10, mc -> EvaDevtest.checkGravity(mc, c + "H dentro de novo, a gravidade é 1", 1.0));
+        step(20, mc -> {
+            ShipDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
     }
 }

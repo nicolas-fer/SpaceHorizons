@@ -173,6 +173,8 @@ public final class ShipBuilder {
     public static final int FLIGHT_TANKS = 8;
     public static final int FLIGHT_SEATS = 3;
     public static final int FLIGHT_AIRLOCKS = 4;
+    /** Z (a partir da caixa) da eclusa externa da nave de voo, na parede de bombordo (fase 2c): a EVA sai por ali. */
+    public static final int FLIGHT_OUTER_AIRLOCK_Z = 46;
     /** De quantos em quantos blocos há uma lanterna no piso da nave de voo. */
     public static final int FLIGHT_FLOOR_LIGHT_STEP = 6;
 
@@ -276,6 +278,12 @@ public final class ShipBuilder {
         for (int dx = 0; dx < 2; dx++) {
             for (int dy = 0; dy < 2; dy++) {
                 put(level, p.set(layout.bulkheadDoor().getX() + dx, layout.bulkheadDoor().getY() + dy, layout.bulkheadDoor().getZ()), airlock, counts);
+            }
+        }
+        // eclusa externa (fase 2c): na parede de bombordo, depois das janelas (z 6 a 40) e dos tanques (z 24 a 30): 2x2 de eclusas, a saída para a EVA
+        for (int dz = 0; dz < 2; dz++) {
+            for (int dy = 0; dy < 2; dy++) {
+                put(level, p.set(x0 + sx - 1, y0 + 1 + dy, z0 + FLIGHT_OUTER_AIRLOCK_Z + dz), airlock, counts);
             }
         }
         // luzes: sea lanterns no teto, a cada 8 blocos (fora do anteparo)

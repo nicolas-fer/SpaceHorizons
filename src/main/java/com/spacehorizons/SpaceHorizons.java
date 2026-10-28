@@ -26,6 +26,7 @@ public class SpaceHorizons {
         // ar da cabine do foguete antes do traje: dentro do foguete os tanques não são gastos
         com.spacehorizons.survival.oxygen.OxygenSources.register(new com.spacehorizons.rocket.RocketCabinOxygen());
         com.spacehorizons.survival.suit.SuitSetup.init(modEventBus);
+        com.spacehorizons.ship.eva.EvaSetup.init(modEventBus);
         // DH é opcional: sem ele o mod funciona, só sem LODs
         if (ModList.get().isLoaded("distanthorizons")) {
             DhIntegration.init();
