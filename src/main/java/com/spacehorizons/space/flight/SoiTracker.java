@@ -29,8 +29,10 @@ import com.spacehorizons.space.SolarSystem;
  * <pre>
  *   Sol → Planeta:  r' = r − centro_P(clock),  v' = v − velocidade_P(clock)                    (mesmos eixos)
  *   Sol → Terra:    r' = Ry(θ_T)·(r − centro_Terra), v' = Ry(θ_T)·(v − velocidade_Terra)        (de H para I)
- *   Terra → Sol:    r' = centro_Terra + Ry(−θ_T)·r,  v' = velocidade_Terra + Ry(−θ_T)·v         (de I para H)
+ *   Terra → Sol:    r' = centro_Terra + Ry(−θ_T)·r,  v' = velocidade_Terra + Ry(−θ_T)·(v + ω × r)   (de I para H)
  * </pre>
+ * O termo {@code ω × r} é a rotação de I (a Terra gira em volta do sol, e I com ela): sem ele a velocidade heliocêntrica de
+ * uma nave parada em I sairia errada em ~23 blocos/tick a 875.000 blocos da Terra (ver {@code SoiTrackerFrameTest}).
  * A Terra tem esfera de ~834.000 blocos (Laplace contra o sol), Marte ~521.000, Vênus ~555.500 e Mercúrio ~101.400; a da Lua cabe
  * dentro da da Terra.
  *
@@ -175,25 +177,33 @@ public final class SoiTracker {
         return new V3(dx, dy, dz);
     }
 
-    /** Terra → Sol: a posição e a velocidade relativas à Terra (em I) viram heliocêntricas (em H). */
+    /**
+     * Terra → Sol: a posição e a velocidade relativas à Terra (em I) viram heliocêntricas (em H). A velocidade de H inclui o
+     * termo {@code ω × r} da rotação de I ({@link Heliocentric#earthSystemFrameTerm}): um ponto parado em I (a nave na
+     * órbita da Terra, por exemplo) tem velocidade heliocêntrica {@code v_E + ω × r}, não {@code v_E}.
+     */
     private static FlightState earthToSun(FlightState s, double clock, double clockRate) {
         double[] r = new double[3];
         double[] v = new double[3];
+        double[] spin = new double[3];
+        Heliocentric.earthSystemFrameTerm(clock, clockRate, s.r().x(), s.r().z(), spin);
         Heliocentric.fromEarthSystem(clock, s.r().x(), s.r().y(), s.r().z(), r);
-        Heliocentric.fromEarthSystem(clock, s.v().x(), s.v().y(), s.v().z(), v);
+        Heliocentric.fromEarthSystem(clock, s.v().x() + spin[0], s.v().y() + spin[1], s.v().z() + spin[2], v);
         V3 absoluteR = earthHelioPosition(clock).plus(V3.of(r));
         V3 absoluteV = earthHelioVelocity(clock, clockRate).plus(V3.of(v));
         return s.withBody(SolarSystem.SUN, absoluteR, absoluteV);
     }
 
-    /** Sol → Terra: {@code toEarth} é a posição relativa à Terra em H; o estado novo vive em I. */
+    /** Sol → Terra: {@code toEarth} é a posição relativa à Terra em H; o estado novo vive em I (inverso de {@link #earthToSun}). */
     private static FlightState sunToEarth(FlightState s, V3 toEarth, double clock, double clockRate) {
         V3 relativeV = s.v().minus(earthHelioVelocity(clock, clockRate));
         double[] r = new double[3];
         double[] v = new double[3];
+        double[] spin = new double[3];
         Heliocentric.toEarthSystem(clock, toEarth.x(), toEarth.y(), toEarth.z(), r);
         Heliocentric.toEarthSystem(clock, relativeV.x(), relativeV.y(), relativeV.z(), v);
-        return s.withBody(SolarSystem.EARTH, V3.of(r), V3.of(v));
+        Heliocentric.earthSystemFrameTerm(clock, clockRate, r[0], r[2], spin);
+        return s.withBody(SolarSystem.EARTH, V3.of(r), new V3(v[0] - spin[0], v[1] - spin[1], v[2] - spin[2]));
     }
 
     /**

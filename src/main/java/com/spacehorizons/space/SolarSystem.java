@@ -352,6 +352,9 @@ public final class SolarSystem {
     /** Os corpos de superfície do sistema (os que têm dimensão, zona e céu): Terra, Lua e Marte. O sol, Vênus e Mercúrio ficam de fora. */
     public static final List<Body> BODIES = List.of(EARTH, MOON, MARS);
 
+/** Planetas com DISCO no céu, sem esfera nesta etapa (F1 dos planetas distantes): Vênus e Mercúrio, fora da física de {@link #BODIES}. */
+public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY);
+
     /** Os corpos da árvore de esferas exceto o sol (o sol é a raiz). Ver {@link #childrenOf}. */
     private static final List<Body> TREE = List.of(EARTH, MOON, MARS, MERCURY, VENUS);
 

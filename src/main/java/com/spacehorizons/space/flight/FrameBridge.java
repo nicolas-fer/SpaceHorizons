@@ -172,8 +172,8 @@ public final class FrameBridge {
 
     /**
      * Velocidade ABSOLUTA em I (blocos por tick de JOGO) de um estado relativo a {@code body} ({@code r}, {@code v} nos eixos do estado
-     * dele). Terra e Lua: {@code v + velocidade_do_centro_I}; sol e Marte (H): a heliocêntrica menos a da Terra, só girada de H a I
-     * (sem o termo ω×r da rotação de I: ver {@link Heliocentric}).
+     * dele). Terra e Lua: {@code v + velocidade_do_centro_I}; sol e Marte (H): a heliocêntrica menos a da Terra, girada de H a I e
+     * menos o termo ω×r da rotação de I ({@link Heliocentric#earthSystemFrameTerm}, no ponto absoluto, já em I).
      */
     public static V3 absoluteVelocityInEarthSystem(SolarSystem.Body body, double clock, double clockRate, V3 r, V3 v) {
         double[] centerVelocity = new double[3];
@@ -183,10 +183,14 @@ public final class FrameBridge {
         }
         double[] earthVelocity = new double[3];
         Heliocentric.earthVelocity(clock, earthVelocity);
+        V3 absI = absoluteInEarthSystem(body, clock, r);
+        double[] spin = new double[3];
+        Heliocentric.earthSystemFrameTerm(clock, clockRate, absI.x(), absI.z(), spin);
         double[] out = new double[3];
         Heliocentric.toEarthSystem(clock, v.x() + (centerVelocity[0] - earthVelocity[0]) * clockRate,
                 v.y() + (centerVelocity[1] - earthVelocity[1]) * clockRate, v.z() + (centerVelocity[2] - earthVelocity[2]) * clockRate, out);
-        return V3.of(out);
+        // o termo ω × r já está em I: sai depois da rotação
+        return new V3(out[0] - spin[0], out[1] - spin[1], out[2] - spin[2]);
     }
 
     /**
@@ -208,8 +212,10 @@ public final class FrameBridge {
         Heliocentric.earthVelocity(clock, earthVelocity);
         double[] h = new double[3];
         Heliocentric.fromEarthSystem(clock, absI.x(), absI.y(), absI.z(), h);
+        double[] spin = new double[3];
+        Heliocentric.earthSystemFrameTerm(clock, clockRate, absI.x(), absI.z(), spin);
         double[] vh = new double[3];
-        Heliocentric.fromEarthSystem(clock, velocityI.x(), velocityI.y(), velocityI.z(), vh);
+        Heliocentric.fromEarthSystem(clock, velocityI.x() + spin[0], velocityI.y() + spin[1], velocityI.z() + spin[2], vh);
         V3 r = new V3(h[0] + earth[0] - center[0], h[1] + earth[1] - center[1], h[2] + earth[2] - center[2]);
         V3 v = new V3(vh[0] + (earthVelocity[0] - centerVelocity[0]) * clockRate, vh[1] + (earthVelocity[1] - centerVelocity[1]) * clockRate,
                 vh[2] + (earthVelocity[2] - centerVelocity[2]) * clockRate);

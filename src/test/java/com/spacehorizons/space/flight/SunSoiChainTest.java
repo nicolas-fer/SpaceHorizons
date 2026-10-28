@@ -50,8 +50,10 @@ class SunSoiChainTest {
         V3 centerV = s.body() == SolarSystem.MOON ? SoiTracker.velocity(SolarSystem.MOON, clock, 1.0) : V3.ZERO;
         V3 rr = s.r().plus(center);
         V3 vv = s.v().plus(centerV);
+        double[] spin = new double[3];
+        Heliocentric.earthSystemFrameTerm(clock, 1.0, rr.x(), rr.z(), spin);
         Heliocentric.fromEarthSystem(clock, rr.x(), rr.y(), rr.z(), r);
-        Heliocentric.fromEarthSystem(clock, vv.x(), vv.y(), vv.z(), v);
+        Heliocentric.fromEarthSystem(clock, vv.x() + spin[0], vv.y() + spin[1], vv.z() + spin[2], v);
         return new V3[] {V3.of(eP).plus(V3.of(r)), V3.of(eV).plus(V3.of(v))};
     }
 

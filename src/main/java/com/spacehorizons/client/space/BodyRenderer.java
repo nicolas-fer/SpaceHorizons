@@ -119,6 +119,7 @@ final class BodyRenderer {
     void reset() {
         ShipView.reset();
         cache.reset();
+        PlanetDisc.reset();
         lastSegments.clear();
         if (depthTarget != null) {
             depthTarget.destroyBuffers();
@@ -196,6 +197,8 @@ final class BodyRenderer {
             }
             visible.add(new Candidate(body, apparent, body == home));
         }
+        // Vênus e Mercúrio: discos com fase (sem esfera nesta etapa), antes do retorno de "nenhum corpo", para aparecer sozinhos
+        drawPlanetDiscs(observer, home, camera, main, forward, halfDiagonal, pixelAngle, camY);
         if (visible.isEmpty()) {
             diagRecord(0, camY, home);
             return;
@@ -245,6 +248,38 @@ final class BodyRenderer {
             }
         }
         diagRecord(drawn, camY, home);
+    }
+
+    /**
+     * Desenha os discos dos planetas de {@link SolarSystem#SKY_PLANETS} (Vênus e Mercúrio na F1): a direção e a luz vêm do observador
+     * como as das esferas (eixos locais da câmera, levados à vista com a rotação da câmera), e o tamanho é o raio angular real, com
+     * no mínimo 1,5 pixel para o corpo distante aparecer como uma estrela. O céu claro de dia apaga o disco como apaga as esferas.
+     */
+    private void drawPlanetDiscs(SkyObserver observer, SolarSystem.@Nullable Body home, CameraRenderState camera, RenderTarget main,
+            Vector3f forward, double halfDiagonal, double pixelAngle, double camY) {
+        double[] sun = new double[3];
+        observer.sun(sun);
+        double fade = home == null ? 1.0
+                : BodySky.daylightFade(AtmosphereModel.of(home.planet()).skyBrightness(camY - home.planet().seaLevel()), sun[1]);
+        for (SolarSystem.Body planet : SolarSystem.SKY_PLANETS) {
+            if (planet == home) {
+                continue;
+            }
+            BodySky.Apparent a = observer.apparent(planet);
+            if (a.distance() <= planet.planet().radius()) {
+                continue;
+            }
+            double angular = Math.max(a.angularRadius(), 1.5 * pixelAngle);
+            if (!BodySky.inFrustum(a.x(), a.y(), a.z(), forward.x, forward.y, forward.z, halfDiagonal, angular)) {
+                continue;
+            }
+            Vector3f center = camera.viewRotationMatrix.transformDirection(new Vector3f((float) a.x(), (float) a.y(), (float) a.z()));
+            double[] lit = new double[3];
+            observer.sunFor(planet, lit);
+            Vector3f litView = camera.viewRotationMatrix.transformDirection(new Vector3f((float) lit[0], (float) lit[1], (float) lit[2]));
+            PlanetDisc.draw(main, planet, new double[] {center.x, center.y, center.z}, new double[] {litView.x, litView.y, litView.z},
+                    angular, (float) fade);
+        }
     }
 
     /**

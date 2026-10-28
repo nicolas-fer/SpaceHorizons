@@ -14,7 +14,7 @@ package com.spacehorizons.space;
  *       Terra e as fases da Lua continuam exatamente como eram. Em relação a H ele gira junto com a linha Terra-sol, uma
  *       volta por ano: {@code v_I = Ry(θ_T)·v_H}, com {@code θ_T} o ângulo da Terra em H. Dentro da esfera da Terra esse
  *       giro é desprezado (os eixos valem como inerciais, como valiam com o sol parado); na troca de esfera os vetores só
- *       giram por {@code Ry(±θ_T)} (sem o termo ω×r), como a troca Terra-Lua só muda a origem.</li>
+ *       giram por {@code Ry(±θ_T)} e a velocidade ganha o termo ω×r de I ({@link #earthSystemFrameTerm}), que é a rotação de I.</li>
  * </ul>
  *
  * <h2>Uma órbita por planeta</h2>
@@ -187,6 +187,19 @@ public final class Heliocentric {
         out[0] = c * x + s * z;
         out[1] = y;
         out[2] = -s * x + c * z;
+    }
+
+    /**
+     * Termo de arrasto do referencial I para um ponto FIXO em I: a velocidade que I dá, por tick de jogo, a um ponto parado nele
+     * ({@code ω × r}, com {@code ω = movimento médio da Terra} e a rotação de I no sentido de {@link #toEarthSystem}). Em H, a
+     * velocidade de um ponto que anda {@code v_I} em I é {@code v_E + Ry(−θ_T)·(v_I + termo)}; o termo é em I.
+     * {@code clockRate} converte a taxa do relógio em taxa por tick de jogo. out = {vx, vy, vz}.
+     */
+    public static void earthSystemFrameTerm(double clock, double clockRate, double x, double z, double[] out) {
+        double w = EARTH_MEAN_MOTION * clockRate;
+        out[0] = -w * z;
+        out[1] = 0.0;
+        out[2] = w * x;
     }
 
     /** Vetor de I para H: {@code Ry(−θ_T)·v}. */
