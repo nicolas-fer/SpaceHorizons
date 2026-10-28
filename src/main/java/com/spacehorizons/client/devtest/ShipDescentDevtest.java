@@ -409,9 +409,20 @@ final class ShipDescentDevtest {
     private static RocketEntity pilotShip;
     private static boolean pilotRegistered;
     private static boolean pilotStarted;
+    private static double firstSeenDeviation = Double.NaN;
+    private static double firstSeenY;
+    private static double pilotLastClock = Double.NaN;
 
     private static void startPilot(MinecraftServer server, RocketEntity ship) {
+        if (descentPilot != null || pilotShip == ship) {
+            return;
+        }
         pilotShip = ship;
+        // quem está em pé no convés não é piloto sentado: a nave obedece ao comando do teste mesmo assim
+        ship.setDevtestPilot(true);
+        firstSeenDeviation = Math.hypot(ship.getX() - expectedX, ship.getZ() - expectedZ);
+        firstSeenY = ship.getY();
+        pilotLastClock = Double.NaN;
         descentPilot = MissionPilot.earthEntry(ship.stats(), ship.portrait().sizeY / 2.0, MissionDevtest::surfaceY,
                 line -> SpaceHorizons.LOGGER.info("[AUTOTEST] SHIPDESCENT piloto: {}", line));
         if (!pilotRegistered) {
@@ -429,11 +440,20 @@ final class ShipDescentDevtest {
         if (snap == null) {
             return;
         }
-        MissionPilot.Out out = descentPilot.step(snap, SpaceClock.ticks(server.overworld()));
+        double clock = SpaceClock.ticks(server.overworld());
+        double rate = Double.isNaN(pilotLastClock) ? 1.0 : clock - pilotLastClock;
+        pilotLastClock = clock;
+        descentPilot.clockRate(rate >= 0.0 && rate <= 4.0 ? rate : 1.0);
+        MissionPilot.Out out = descentPilot.step(snap, clock);
         int flags = out.nextSas() ? RocketControlPayload.FLAG_NEXT_SAS : 0;
         pilotShip.applyControl(new RocketControlPayload((float) out.pitch(), (float) out.yaw(), 0.0F, (float) out.throttle(), (byte) flags));
-        if (descentPilot.phase() == MissionPilot.Phase.DONE) {
+        if (descentPilot.finished()) {
+            // o acelerador fica no último comando: zera, senão a nave com empuxo de sobra decola de novo do chão
+            pilotShip.applyControl(new RocketControlPayload(0.0F, 0.0F, 0.0F, 0.0F, (byte) 0));
+            SpaceHorizons.LOGGER.info("[AUTOTEST] SHIPDESCENT piloto terminou na fase {} em {} ticks, nave em {} modo {}", descentPilot.phase(), descentPilot.ticks(),
+                    pilotShip.position(), pilotShip.flight().mode());
             descentPilot = null;
+            FlightDevtest.mark("end");
         }
     }
 
@@ -447,7 +467,8 @@ final class ShipDescentDevtest {
             return;
         }
         startPilot(server, entity);
-        double horizontal = Math.hypot(entity.getX() - expectedX, entity.getZ() - expectedZ);
+        // o desvio é o da primeira vez que a nave apareceu: a conversão leva ~100 ticks e o piloto já a moveu desde então
+        double horizontal = Double.isNaN(firstSeenDeviation) ? Math.hypot(entity.getX() - expectedX, entity.getZ() - expectedZ) : firstSeenDeviation;
         ShipAscentDevtest.check("RocketEntity com isShip() na overworld perto do ponto esperado", horizontal <= POSITION_TOLERANCE,
                 String.format("desvio horizontal %.1f, altura %.1f (esperada %.1f)", horizontal, entity.getY(), expectedY));
         ServerPlayer player = server.getPlayerList().getPlayers().get(0);

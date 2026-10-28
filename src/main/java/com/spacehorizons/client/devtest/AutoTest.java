@@ -4673,8 +4673,7 @@ public final class AutoTest {
             tickerStep(0, waitUntil("SHIPDESCENT: tripulante no convés da entidade", 300, ShipDescentDevtest::crewOnEntity));
             step(5, ShipDescentDevtest::checkCrewOnEntity);
         }
-        // a nave cai: o piloto da missão assume já, na fase da descida da Terra (freia no retrógrado até o contato)
-        step(0, mc -> MissionDevtest.goFrom(mc, MissionPilot.Phase.EARTH_LANDING));
+        // a nave cai: o piloto da descida (ShipDescentDevtest) comanda desde que ela apareceu na overworld; aqui só se espera o fim (pouso ou batida)
         thirdPerson();
         shot(10, "sd_3_atmosfera");
         tickerStep(5, waitFor("end", 6_000));
