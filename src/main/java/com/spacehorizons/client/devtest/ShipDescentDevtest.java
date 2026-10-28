@@ -23,6 +23,7 @@ import com.spacehorizons.ship.deck.DeckState;
 import com.spacehorizons.ship.deck.DeckYardMap;
 import com.spacehorizons.space.SpaceClock;
 import com.spacehorizons.space.flight.AttitudeMath;
+import com.spacehorizons.space.flight.BodyPhysics;
 import com.spacehorizons.space.flight.FlightState;
 import com.spacehorizons.space.flight.Orbit;
 import com.spacehorizons.space.flight.ProportionalBurn;
@@ -45,7 +46,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 /**
  * Autoteste da descida (fase 2b, parte 2): -PshOnly=shipdescent. Depois da circularização do shipascent, a nave está numa órbita fechada
  * (circular, no apoastro da subida). Ela gira para o retrógrado (SAS, devagar), queima retrógrada com o corte proporcional até o momento
- * angular que faz a entrada na atmosfera ({@link #ENTRY_HORIZONTAL} b/t ao cruzar a altitude de entrada), coasta e cai. Quando a altitude de
+ * angular que faz a entrada na atmosfera (periastro em {@link #DEORBIT_PERI_FRACTION} da altitude de entrada), coasta e cai. Quando a altitude de
  * entrada e o critério do foguete deixam ({@link com.spacehorizons.ship.ShipDescent}), a nave vira entidade na Terra e segue o pouso e a
  * desmontagem de sempre (o piloto da missão, no motor). Antes (parte 1) a descida partia de um estado posto a 1.000 blocos.
  *
@@ -62,7 +63,7 @@ final class ShipDescentDevtest {
      * A velocidade horizontal (em relação ao chão, blocos/tick) com que a nave deve cruzar a altitude de entrada: 80% do limite do foguete
      * ({@link ZoneSwitch#ENTER_MAX_HORIZONTAL}), com folga para o chão girar sob a nave. Dela sai o momento angular da queima.
      */
-    static final double ENTRY_HORIZONTAL = 0.8 * ZoneSwitch.ENTER_MAX_HORIZONTAL;
+    static final double DEORBIT_PERI_FRACTION = 0.8;
     /** Desvio máximo (graus) entre o nariz e o retrógrado para a queima começar ou continuar. */
     static final double RETRO_ALIGN_DEG = 3.0;
     /** Ticks até desistir do retrógrado ou da queima (a nave gira devagar: ~180 graus a 0,25 grau por tick). */
@@ -146,6 +147,10 @@ final class ShipDescentDevtest {
                 SpaceHorizons.LOGGER.info("[AUTOTEST] SHIPDESCENT tripulante em pé no estaleiro em ({}, {}, {}) relativos à nave; vida {}", yardLocal.x, yardLocal.y, yardLocal.z,
                         player.getHealth());
             }
+            // reabastecida em órbita, como um jogador faria (só no teste): o tanque cheio cobre a queima e a descida
+            double capacity = live.stats().fuelCapacityMb();
+            ShipFlightTicker.devtestSetState(shipId, live.state().withOrbit(live.state().orbit().withFuel(capacity)));
+            SpaceHorizons.LOGGER.info("[AUTOTEST] SHIPDESCENT reabastecida em órbita: {} mB (como um jogador faria)", f(capacity));
             FlightState o = live.state().orbit();
             double clock = SpaceClock.ticks(server.overworld());
             Orbit orbit = Orbit.of(o, clock);
@@ -167,13 +172,25 @@ final class ShipDescentDevtest {
         });
     }
 
+    /** Raio do periastro que a desorbitação quer: {@link #DEORBIT_PERI_FRACTION} da altitude de entrada, sobre a superfície. */
+    static double periapsisTarget(FlightState o) {
+        return o.body().planet().radius() + DEORBIT_PERI_FRACTION * ZoneSwitch.enterHeight(o.body().planet());
+    }
+
+    /** Momento angular (h = r·v) da órbita com o periastro no alvo e o apoastro corrente: h = sqrt(2 mu ra rp / (ra + rp)). */
+    static double momentumTarget(FlightState o, double clock) {
+        double rp = periapsisTarget(o);
+        double ra = Orbit.of(o, clock).apoapsis();
+        return Math.sqrt(2.0 * BodyPhysics.of(o.body()).mu() * ra * rp / (ra + rp));
+    }
+
     private static String f2(double v) {
         return String.format(java.util.Locale.ROOT, "%.2f", v);
     }
 
     /**
      * A desorbitação, um tick: fase 0 pulsa o "próximo SAS" até o retrógrado e espera o nariz alinhar; fase 1 queima com o corte proporcional
-     * até o momento angular da entrada ({@link #ENTRY_HORIZONTAL} em {@code r_entrada}); fase 2 coasta e só confere o ponto da descida.
+     * até o momento angular da entrada (periastro abaixo da altitude de entrada); fase 2 coasta e só confere o ponto da descida.
      */
     private static void deorbitTick(MinecraftServer server) {
         ShipFlightTicker.Live live = ShipFlightTicker.live(shipId);
@@ -200,11 +217,13 @@ final class ShipDescentDevtest {
                 double radius = o.body().planet().radius();
                 double entryRadius = radius + ZoneSwitch.enterHeight(o.body().planet());
                 deorbitH0 = o.r().cross(o.v()).length();
-                deorbitHTarget = ENTRY_HORIZONTAL * entryRadius;
+                // o momento angular da órbita com o periastro em 80% da altitude de entrada, mantido o apoastro atual (a queima retrógrada no
+                // apoastro só baixa o periastro): h = sqrt(2 mu ra rp / (ra + rp))
+                deorbitHTarget = momentumTarget(o, clock);
                 deorbitPhase = 1;
                 deorbitBurnTicks = 0;
                 SpaceHorizons.LOGGER.info("[AUTOTEST] SHIPDESCENT retrógrado alinhado em {} ticks (desvio {} graus): momento angular {} -> {} (entrada a {} b/t na altitude de entrada)",
-                        deorbitTicks, f2(misalign), f2(deorbitH0), f2(deorbitHTarget), f2(ENTRY_HORIZONTAL));
+                        deorbitTicks, f2(misalign), f2(deorbitH0), f2(deorbitHTarget), f2(DEORBIT_PERI_FRACTION * ZoneSwitch.enterHeight(o.body().planet())));
                 ShipAscentDevtest.check("desorbitação: momento angular de entrada abaixo do atual", deorbitHTarget < deorbitH0,
                         "atual " + f2(deorbitH0) + ", alvo " + f2(deorbitHTarget));
                 return;
@@ -215,11 +234,13 @@ final class ShipDescentDevtest {
         if (deorbitPhase == 1) {
             // o Δv que falta: a queda no momento angular (h = r·v_horizontal, o que o corte da entrada mede); a queima é sempre no retrógrado
             double r = o.r().length();
-            double remaining = (o.r().cross(o.v()).length() - deorbitHTarget) / r;
+            // o alvo é recalculado com o apoastro corrente: a queima começa longe do apoastro (o alvo do começo não fecha o periastro)
+            double remaining = (o.r().cross(o.v()).length() - momentumTarget(o, clock)) / r;
             double accel = live.stats().acceleration(o.fuelMb(), 1.0);
             double throttle = misalign < RETRO_ALIGN_DEG ? ProportionalBurn.throttle(remaining, accel, ProportionalBurn.FOLGA_TICKS) : 0.0;
             deorbitBurnTicks++;
-            if (remaining <= ProportionalBurn.STOP_DV || o.fuelMb() <= 0.0 || deorbitBurnTicks > DEORBIT_TIMEOUT) {
+            boolean periapsisIn = Orbit.of(o, clock).periapsis() <= periapsisTarget(o);
+            if (periapsisIn || remaining <= ProportionalBurn.STOP_DV || o.fuelMb() <= 0.0 || deorbitBurnTicks > DEORBIT_TIMEOUT) {
                 deorbitPhase = 2;
                 deorbitClockEnd = clock;
                 deorbitFuelEnd = o.fuelMb();
@@ -274,6 +295,16 @@ final class ShipDescentDevtest {
                 return;
             }
         }
+        // a nave aparece na overworld ANTES de sair do registro (cai em ~60 ticks e some antes da saída): o piloto da descida pega a primeira
+        // vez que a nave aparece, e não depois da saída do registro
+        if (started && !pilotStarted) {
+            RocketEntity found = findShip(server);
+            if (found != null) {
+                pilotStarted = true;
+                SpaceHorizons.LOGGER.info("[AUTOTEST] SHIPDESCENT nave vista na overworld em {} antes da saída do registro: piloto da descida começa", found.position());
+                startPilot(server, found);
+            }
+        }
         boolean gone = ShipRegistry.get(server).byId(shipId) == null;
         RocketEntity entity = gone ? findShip(server) : null;
         if (ticks % 20 == 0) {
@@ -286,6 +317,17 @@ final class ShipDescentDevtest {
                 }
             }
             SpaceHorizons.LOGGER.info("[AUTOTEST] SHIPDESCENT espera tick {}: fora do registro {}, foguetes na overworld {}, naves {}", ticks, gone, rockets, ships);
+        }
+        if (gone && ticks % 5 == 0 && ticks < 4_000) {
+            // diagnóstico: onde estão as entidades de foguete em todas as dimensões, depois da saída do registro
+            for (var level : server.getAllLevels()) {
+                for (var any : level.getAllEntities()) {
+                    if (any instanceof RocketEntity r) {
+                        SpaceHorizons.LOGGER.info("[AUTOTEST] SHIPDESCENT diag tick {}: foguete em {} pos ({}, {}, {}) nave {} removido {} modo {}",
+                                ticks, level.dimension().identifier(), f(r.getX()), f(r.getY()), f(r.getZ()), r.isShip(), r.isRemoved(), r.flight().mode());
+                    }
+                }
+            }
         }
         if (entity != null) {
             finish(server, entity);
@@ -362,6 +404,39 @@ final class ShipDescentDevtest {
     }
 
     /** Confere a descida: uma vez, fora do registro, entidade na overworld, piloto sentado, caixa vazia e retrato igual à foto. */
+    /** O piloto da descida (fase EARTH_ENTRY da missão): aponta o motor contra a velocidade da superfície e pousa a nave no motor. */
+    private static MissionPilot descentPilot;
+    private static RocketEntity pilotShip;
+    private static boolean pilotRegistered;
+    private static boolean pilotStarted;
+
+    private static void startPilot(MinecraftServer server, RocketEntity ship) {
+        pilotShip = ship;
+        descentPilot = MissionPilot.earthEntry(ship.stats(), ship.portrait().sizeY / 2.0, MissionDevtest::surfaceY,
+                line -> SpaceHorizons.LOGGER.info("[AUTOTEST] SHIPDESCENT piloto: {}", line));
+        if (!pilotRegistered) {
+            pilotRegistered = true;
+            NeoForge.EVENT_BUS.addListener(ServerTickEvent.Pre.class, e -> drivePilot(e.getServer()));
+        }
+    }
+
+    /** Todo tick do servidor: o piloto da descida comanda a nave até a fase DONE (pouso ou batida). */
+    private static void drivePilot(MinecraftServer server) {
+        if (descentPilot == null || pilotShip == null || pilotShip.isRemoved()) {
+            return;
+        }
+        var snap = pilotShip.flight().snapshot();
+        if (snap == null) {
+            return;
+        }
+        MissionPilot.Out out = descentPilot.step(snap, SpaceClock.ticks(server.overworld()));
+        int flags = out.nextSas() ? RocketControlPayload.FLAG_NEXT_SAS : 0;
+        pilotShip.applyControl(new RocketControlPayload((float) out.pitch(), (float) out.yaw(), 0.0F, (float) out.throttle(), (byte) flags));
+        if (descentPilot.phase() == MissionPilot.Phase.DONE) {
+            descentPilot = null;
+        }
+    }
+
     private static void finish(MinecraftServer server, RocketEntity entity) {
         done = true;
         ShipAscentDevtest.check("descida disparou (uma vez)", started, "começou " + started);
@@ -371,6 +446,7 @@ final class ShipDescentDevtest {
             FlightDevtest.mark("sd_done");
             return;
         }
+        startPilot(server, entity);
         double horizontal = Math.hypot(entity.getX() - expectedX, entity.getZ() - expectedZ);
         ShipAscentDevtest.check("RocketEntity com isShip() na overworld perto do ponto esperado", horizontal <= POSITION_TOLERANCE,
                 String.format("desvio horizontal %.1f, altura %.1f (esperada %.1f)", horizontal, entity.getY(), expectedY));

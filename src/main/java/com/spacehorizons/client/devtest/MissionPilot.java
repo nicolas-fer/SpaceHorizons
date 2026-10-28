@@ -132,6 +132,13 @@ final class MissionPilot {
         return this.phase;
     }
 
+    /** Piloto que começa na descida da Terra (fase EARTH_ENTRY): a nave já está no ar, sem subida. Só para o autoteste da desorbitação. */
+    static MissionPilot earthEntry(RocketStats stats, double boxHalfHeight, Terrain terrain, Consumer<String> log) {
+        MissionPilot pilot = new MissionPilot(stats, boxHalfHeight, terrain, log);
+        pilot.phase = Phase.EARTH_ENTRY;
+        return pilot;
+    }
+
     /** Faz do piloto o da decolagem de Marte e volta (começa pousado em Marte); {@code orbitTicks} é a espera na órbita. */
     MissionPilot marsLaunch(int orbitTicks) {
         this.marsLaunch = true;
