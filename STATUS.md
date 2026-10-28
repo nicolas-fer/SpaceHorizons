@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 28/10/2026.
+Última atualização: 28/10/2026 (desorbitação real).
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -11,6 +11,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
+| ✅ | **Naves 2b: desorbitação real e pouso controlado**: queima retrógrada saindo de órbita fechada (e 0,0176), frenagem horizontal com a altura segurada (`MissionPilot.shipBrake`) e pouso no motor a 0,30 b/t, desmontagem sem perda de blocos, NBT e combustível. `shipdescent` 55/0, `shipascent` 25/0, `ship` 30/0, `shipflight` 30/0. Reabastecimento em órbita só no teste. | `docs/PLANO_NAVES.md` |
 | ✅ | **Naves 2g: trocas sem costura**: entrar e sair do convés, sentar e levantar, ancorar e desancorar, pousar e decolar com a câmera abaixo de 0,05 bloco e 0,4° por quadro (antes: até 11,9 blocos e 117°). Mistura do casco e da câmera nas trocas de fonte; montar agachado pela ponte não derruba mais o piloto no tick seguinte. Autoteste `shipseam` 46/0 (roda sozinho no fim da regressão). | `docs/PLANO_NAVE_ATMOSFERA.md` |
 | ✅ | **Naves 2e: convés andável na nave real**: outros clientes veem o tripulante no convés (erro p99 0,0007 bloco a 100 b/t, contra até 96 do vanilla; autoteste de 2 clientes `./gradlew shipdeck2`, A 32/0 e B 20/0); embarque e desembarque automáticos, subida e descida com tripulante em pé (a recusa da D4 caiu), atrito e queda pelo bloco do retrato (`shipdeckreal` 27/0, `shipdescent` 52/0); porta, baú e assento em movimento, mira e contorno no retrato, aviso nas máquinas (`shipdeckuse` 30/0). | `docs/PLANO_NAVE_ATMOSFERA.md` |
 | ✅ | **Base lunar**: salas seladas com ar (gerador de oxigênio, até 1.000 blocos), energia por adjacência (painel solar, bateria, cabo), eletrolisador, refinaria lunar, extrator de hélio-3 e gelo lunar em crateras polares. Autoteste `moonbase` 24/0, `tier2` 37/0. Arte provisória. | `docs/PLANO_SOBREVIVENCIA.md` (etapa 4) |
@@ -31,8 +32,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 ## Próximos passos (em ordem)
 
 1. Naves 2c (EVA perto do casco).
-2. Desorbitação real no autoteste da descida e corte proporcional na circularização (lei pronta em `ProportionalBurn`; a circularização com ela não fecha a órbita, ver `docs/PLANO_NAVES.md`).
-3. Tiers: planetas distantes do sistema solar (etapa 4).
+2. Tiers: planetas distantes do sistema solar (etapa 4).
 
 ## Mapa geral
 
@@ -93,9 +93,8 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 ## Pendências e riscos conhecidos
 
 - **Nave**: só o piloto senta (passageiros extras em pé); estaleiro escuro por dentro (sem luz do céu, D8); `ship torocket` depois da subida
-  não testado; a órbita da subida de teste fica excêntrica (falta corte proporcional na queima); SAS horizontal não testado por jogador.
-- **Descida da nave** (fase 2b): a saída de órbita não é testada (o autoteste começa de um estado posto a 1.000 blocos, com o nariz para
-  cima, porque a nave gira devagar); na desmontagem girada, colunas de tanques vizinhas podem se reagrupar de outro jeito (mesmos blocos e
+  não testado; a órbita da subida de teste fecha em e 0,0176 (critério da nave < 0,02; < 0,01 não atingido) e a proa chega a 35,8 graus de erro no giro (lag, registrado); SAS horizontal não testado por jogador.
+- **Descida da nave** (fase 2b): a saída de órbita é testada (queima retrógrada, frenagem horizontal e pouso, reabastecida em órbita só no teste); na desmontagem girada, colunas de tanques vizinhas podem se reagrupar de outro jeito (mesmos blocos e
   combustível); pouso e desmontagem pela tecla, por um jogador, não testados.
 - **Motor de impulso com bocal para cima/baixo**: a orientação do modelo não foi vista em print.
 - **Foguete gigante** (34 de largura): desmontagem recusada em terreno irregular (`SPACE_OCCUPIED`).
