@@ -558,3 +558,12 @@ Também verificados: cada observador recebe só os OUTROS (o piloto do foguete s
 - Com a lei no shipascent (sinal do comando corrigido, SAS em estabilizar): e 0,26 -> 0,0176 (apoastro 9.299, periastro 5.375 blocos de altitude), a queima para pela subida de e. Critério e < 0,01 NÃO atingido: a proa fica até 35 graus do empuxo durante a queima (o empuxo muda rápido com a velocidade radial do periastro interno). Patch (fora do commit): scratchpad ascent-circularlaw.patch.
 - O recálculo do alvo a cada tick NÃO reproduz a fuga do apoastro no teste puro (e cai a 0,0079); a causa no jogo não foi confirmada.
 - Desorbitação: não implementada (sem órbita fechada abaixo de 0,01).
+
+### Desorbitação a partir da órbita fechada da subida (28/10/2026)
+
+- Ponto de partida: a órbita que a circularização deixa (e 0,0176, apoastro 9.299 e periastro 5.375 blocos de altitude, 21.225 mB de combustível). Nenhuma troca de órbita feita.
+- Queima retrógrada no apoastro, com o alvo do momento angular recalculado a cada tick (periastro em 0,8 da altitude de entrada): 56 ticks, periastro 5.375 -> 1.005 blocos, 1.005 mB gastos. O periastro entra no alvo, mas a velocidade horizontal ainda é alta: a nave bate a 19,6 b/t (dano 2.404 PV, 59 blocos viram itens). Não passa do critério de entrada (horizontal até 25 b/t na altitude de entrada), que é o que a descida exige.
+- Com o alvo do rascunho (horizontal de 20 b/t ao cruzar a altitude de entrada), a queima gasta todo o combustível (21.225 mB) em 35 ticks sem chegar lá: a nave não tem Δv para descer desta órbita com o combustível que sobra da subida.
+- Corrigido no caminho (não commitado): a conversão de nave para a entidade perdia a flag de nave (`setShip(true)` no `YardToRocketJob`); com ela a entidade chega no ponto previsto (desvio 0,0 bloco).
+- Não verificado: pouso e desmontagem (a batida interrompe a descida). Patch fora do commit: scratchpad desorbita-wip-3.patch.
+- Decisão pendente: combustível cheio no começo da desorbitação (teste), órbita mais baixa antes da queima, ou outro alvo de entrada.
