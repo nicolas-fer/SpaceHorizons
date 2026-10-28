@@ -48,7 +48,7 @@ class MarsPlannerTest {
     @Test
     void theWindowOpensOnceEverySynodicPeriodAndSuggestsAboutThirtyOneBlocksPerTick() {
         double first = firstBurn(0.0, 0.0);
-        MarsPlanner.Plan plan = MarsPlanner.plan(leo(N * first, 0.0), first);
+        Planner.Plan plan = MarsPlanner.plan(leo(N * first, 0.0), first);
         assertTrue(plan.usable());
         assertTrue(plan.prograde());
         assertEquals(30.6, plan.injectionDeltaV(), 0.3);
@@ -65,14 +65,14 @@ class MarsPlannerTest {
     @Test
     void theTimeToWindowCountsDownToABurn() {
         double clock = 1_000.0;
-        MarsPlanner.Plan plan = MarsPlanner.plan(leo(0.5, 0.0), clock);
+        Planner.Plan plan = MarsPlanner.plan(leo(0.5, 0.0), clock);
         assertTrue(plan.usable());
         assertFalse(plan.burnNow());
         double wait = plan.timeToWindowTicks();
         assertTrue(wait > 0 && wait < Heliocentric.synodicPeriod() * 1.05, "espera = " + wait);
         // esperando o tempo previsto, o plano manda queimar (a nave anda na órbita)
         double t = clock + wait;
-        MarsPlanner.Plan then = MarsPlanner.plan(leo(0.5 + N * wait, 0.0), t);
+        Planner.Plan then = MarsPlanner.plan(leo(0.5 + N * wait, 0.0), t);
         assertTrue(Math.abs(then.phaseErrorDeg()) <= MarsPlanner.WINDOW_HALF_ANGLE_DEG + 0.1, "erro = " + then.phaseErrorDeg());
     }
 
@@ -80,15 +80,15 @@ class MarsPlannerTest {
     void otherOrbitsGetAnExplanationNotANumber() {
         // na Lua
         FlightState moon = new FlightState(SolarSystem.MOON, new V3(30_000, 0, 0), new V3(0, 0, 8), 0, 0);
-        assertEquals(MarsPlanner.Status.NOT_AROUND_EARTH, MarsPlanner.plan(moon, 0).status());
+        assertEquals(Planner.Status.NOT_AROUND_EARTH, MarsPlanner.plan(moon, 0).status());
         // órbita para o OESTE
         FlightState west = new FlightState(SolarSystem.EARTH, new V3(R0, 0, 0), new V3(0, 0, -EARTH.circularSpeed(R0)), 0, 0);
-        assertEquals(MarsPlanner.Status.WRONG_DIRECTION, MarsPlanner.plan(west, 0).status());
+        assertEquals(Planner.Status.WRONG_DIRECTION, MarsPlanner.plan(west, 0).status());
         // suborbital
         FlightState suborbital = new FlightState(SolarSystem.EARTH, new V3(R0, 0, 0), new V3(20, 0, 30), 0, 0);
-        assertEquals(MarsPlanner.Status.NOT_IN_ORBIT, MarsPlanner.plan(suborbital, 0).status());
+        assertEquals(Planner.Status.NOT_IN_ORBIT, MarsPlanner.plan(suborbital, 0).status());
         // relógio pausado
-        assertEquals(MarsPlanner.Status.NOT_IN_ORBIT, MarsPlanner.plan(leo(0, 0), 0, 0.0).status());
+        assertEquals(Planner.Status.NOT_IN_ORBIT, MarsPlanner.plan(leo(0, 0), 0, 0.0).status());
     }
 
     @Test
@@ -98,7 +98,7 @@ class MarsPlannerTest {
         double dv = MarsPlanner.injectionDeltaV(s, clock, 3_400.0, true);
         assertFalse(Double.isNaN(dv), "a janela do plano tem solução");
         assertTrue(dv > MarsPlanner.escapeSpeedGap(s) - 0.1 && dv < MarsPlanner.escapeSpeedGap(s) + 3.0, "dv = " + dv);
-        MarsPlanner.Arrival arrival = MarsPlanner.arrival(leo(N * clock, dv), clock, MarsPlanner.DEFAULT_HORIZON);
+        Planner.Arrival arrival = MarsPlanner.arrival(leo(N * clock, dv), clock, MarsPlanner.DEFAULT_HORIZON);
         assertNotNull(arrival);
         assertTrue(arrival.prograde());
         // a correção de meio de curso fecha o resto (os alvos do Δv são aproximados)
@@ -116,7 +116,7 @@ class MarsPlannerTest {
         FlightState off = burned.withRV(burned.r(), burned.v().plus(burned.v().unit().times(0.05)));
         // 400 ticks depois da queima (a correção só acontece com a nave já longe da órbita baixa)
         Kepler.State later = Kepler.propagate(EARTH.mu(), off.r(), off.v(), 400.0);
-        MarsPlanner.Correction c = MarsPlanner.correction(off.withRV(later.r(), later.v()), clock + 400.0, 3_400.0, true, 4.0, MarsPlanner.DEFAULT_HORIZON);
+        Planner.Correction c = MarsPlanner.correction(off.withRV(later.r(), later.v()), clock + 400.0, 3_400.0, true, 4.0, MarsPlanner.DEFAULT_HORIZON);
         assertNotNull(c);
         assertTrue(c.deltaV().length() < 1.0, "Δv da correção = " + c.deltaV().length());
         assertTrue(c.arrival().prograde());
@@ -126,7 +126,7 @@ class MarsPlannerTest {
 
     @Test
     void theTableOfIdealPhasesCoversTheBurnArc() {
-        MarsPlanner.Table table = MarsPlanner.table(R0);
+        Planner.Table table = MarsPlanner.table(R0);
         double low = Double.POSITIVE_INFINITY;
         double high = Double.NEGATIVE_INFINITY;
         for (double psi = 165.0; psi <= 300.0; psi += 5.0) {

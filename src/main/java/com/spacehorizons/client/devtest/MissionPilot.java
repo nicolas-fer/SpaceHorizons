@@ -20,6 +20,7 @@ import com.spacehorizons.space.flight.FrameBridge.Local;
 import com.spacehorizons.space.flight.Kepler;
 import com.spacehorizons.space.flight.LunarPlanner;
 import com.spacehorizons.space.flight.MarsPlanner;
+import com.spacehorizons.space.flight.Planner;
 import com.spacehorizons.space.flight.Orbit;
 import com.spacehorizons.space.flight.RocketStats;
 import com.spacehorizons.space.flight.TransferPlanner;
@@ -75,7 +76,7 @@ final class MissionPilot {
 
     /** A missão é a de Marte (depois da órbita baixa vai à janela da injeção interplanetária, não à da TLI). */
     private boolean mars;
-    private MarsPlanner.@Nullable Plan marsPlan;
+    private Planner.@Nullable Plan marsPlan;
     /** Decolagem DE Marte até a órbita de espera (cenário {@code marsorbit}): sobe, circulariza, fica em órbita e desce de volta. */
     private boolean marsLaunch;
     /** Ticks que o piloto fica na órbita de Marte antes de frear para descer. */
@@ -919,8 +920,8 @@ final class MissionPilot {
         int[] schedule = {400, 15_000, 35_000, 55_000};
         if (this.nextCorrection < schedule.length && this.phaseTicks >= schedule[this.nextCorrection]) {
             this.nextCorrection++;
-            MarsPlanner.Arrival now = MarsPlanner.arrival(st, clock, MarsPlanner.DEFAULT_HORIZON);
-            MarsPlanner.Correction corr = MarsPlanner.correction(st, clock, MARS_ORBIT_ALTITUDE, true, 6.0, MarsPlanner.DEFAULT_HORIZON);
+            Planner.Arrival now = MarsPlanner.arrival(st, clock, MarsPlanner.DEFAULT_HORIZON);
+            Planner.Correction corr = MarsPlanner.correction(st, clock, MARS_ORBIT_ALTITUDE, true, 6.0, MarsPlanner.DEFAULT_HORIZON);
             this.log.accept(String.format(Locale.ROOT, "CORREÇÃO %d de meio de curso (Marte): chegada prevista %s | solução %s", this.nextCorrection,
                     now == null ? "fora da esfera de Marte" : String.format(Locale.ROOT, "em %.0f ticks, periastro=%.0f, v relativa=%.2f, %s", now.ticksToEntry(),
                             now.periapsisAltitude(), now.relativeSpeed(), now.prograde() ? "prógrada" : "retrógrada"),
@@ -937,7 +938,7 @@ final class MissionPilot {
     }
 
     private @Nullable V3 resolveMarsCorrection(FlightState st, double clock) {
-        MarsPlanner.Correction corr = MarsPlanner.correction(st, clock, MARS_ORBIT_ALTITUDE, true, 6.0, MarsPlanner.DEFAULT_HORIZON);
+        Planner.Correction corr = MarsPlanner.correction(st, clock, MARS_ORBIT_ALTITUDE, true, 6.0, MarsPlanner.DEFAULT_HORIZON);
         return corr == null ? null : corr.deltaV();
     }
 

@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Locale;
 
 import com.spacehorizons.rocket.RocketTelemetryPayload;
-import com.spacehorizons.space.flight.MarsPlanner;
+import com.spacehorizons.space.flight.Planner;
 import com.spacehorizons.space.flight.TransferPlanner;
 
 import org.jspecify.annotations.Nullable;
@@ -217,10 +217,10 @@ public final class RocketPanelModel {
      */
     public static List<Row> marsPlannerRows(@Nullable RocketTelemetryPayload t) {
         List<Row> rows = new ArrayList<>();
-        if (t == null || t.marsStatus() < 0 || t.marsStatus() >= MarsPlanner.Status.values().length) {
+        if (t == null || t.marsStatus() < 0 || t.marsStatus() >= Planner.Status.values().length) {
             return rows;
         }
-        switch (MarsPlanner.Status.values()[t.marsStatus()]) {
+        switch (Planner.Status.values()[t.marsStatus()]) {
             case OK -> {
                 rows.add(new Row("hud.spacehorizons.rocket.mars.phase", degrees(t.marsPhaseNow()) + " / "
                         + (Float.isNaN(t.marsPhaseIdeal()) ? NONE : degrees(t.marsPhaseIdeal())), t.marsBurnNow() ? Tone.GOOD : Tone.NORMAL));

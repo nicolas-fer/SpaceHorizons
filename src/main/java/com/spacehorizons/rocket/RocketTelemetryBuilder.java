@@ -6,6 +6,7 @@ import com.spacehorizons.space.flight.BodyPhysics;
 import com.spacehorizons.space.flight.FlightState;
 import com.spacehorizons.space.flight.FrameBridge;
 import com.spacehorizons.space.flight.MarsPlanner;
+import com.spacehorizons.space.flight.Planner;
 import com.spacehorizons.space.flight.Orbit;
 import com.spacehorizons.space.flight.RocketStats;
 import com.spacehorizons.space.flight.TransferPlanner;
@@ -66,7 +67,7 @@ public final class RocketTelemetryBuilder {
         boolean marsBurnNow = false;
         float marsTimeToBurn = Float.NaN;
         if (s.body() == SolarSystem.EARTH) {
-            MarsPlanner.Plan mars = MarsPlanner.plan(s, clock, clockRate);
+            Planner.Plan mars = MarsPlanner.plan(s, clock, clockRate);
             marsStatus = (byte) mars.status().ordinal();
             if (mars.usable()) {
                 marsPhaseNow = (float) mars.currentPhaseDeg();
