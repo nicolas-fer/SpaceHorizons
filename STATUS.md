@@ -75,7 +75,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | ✅ | 2a-i | Montar no chão (agachado + mão vazia na ponte) e decolar como entidade |
 | ✅ | 2a-ii | Subir até 5.000 e virar blocos no estaleiro; acelerador 0 na troca; circularizar com SAS horizontal |
 | ✅ | 2b | Descida (critério de entrada do foguete), pouso no motor e desmontagem no chão sem perder blocos, NBT nem combustível |
-| ✅ | 2c | EVA perto do casco e jogador livre ligado à nave (27/10/2026): `shipeva` 22/0 |
+| ✅ | 2c | EVA perto do casco e jogador livre ligado à nave (27/10/2026): `shipeva` 23/0 |
 | ✅ | 2d | Outras naves e foguetes vistos de dentro (22/10/2026) |
 | ✅ | S5 | Spike do convés andável aprovado (22/10/2026) |
 | ✅ | S6 | Spike da âncora aprovado (22/10/2026) |
