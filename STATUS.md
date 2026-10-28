@@ -11,6 +11,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
+| 🟡 | **Planetas distantes, F1 (Vênus e Mercúrio no céu e na física)**: começada em 28/10/2026 no worktree `planetas-f1`; sem código de F1 ainda (levantamento de `SolarSystem`, `SoiTracker`, `Heliocentric` e `MarsPlanner`). | `docs/PLANO_PLANETAS_DISTANTES.md` (seção 5) |
 | 🟡 | **Desorbitação real e corte proporcional**: o autoteste da descida da nave sai de órbita fechada por queima retrógrada (sem estado posto a 1.000 blocos) e a circularização corta o motor proporcionalmente (órbita da subida não excêntrica). | `docs/PLANO_NAVES.md` |
 | ✅ | **Plano dos planetas distantes revisado com o usuário**: Vênus, Mercúrio, luas de Júpiter (Io, Europa, Ganimedes, Calisto) e Ceres; Júpiter com 5 massas e 3 raios da Terra e luas a 1/5 da distância real; Vênus com densidade 4; Ceres no Tier 2; dano de radiação na F5. Em aberto: D16 (luas de Júpiter só com fusão) e D17 (Saturno futuro). | `docs/PLANO_PLANETAS_DISTANTES.md` |
 | ✅ | **Naves 2g: trocas sem costura**: entrar e sair do convés, sentar e levantar, ancorar e desancorar, pousar e decolar com a câmera abaixo de 0,05 bloco e 0,4° por quadro (antes: até 11,9 blocos e 117°). Mistura do casco e da câmera nas trocas de fonte; montar agachado pela ponte não derruba mais o piloto no tick seguinte. Autoteste `shipseam` 46/0 (roda sozinho no fim da regressão). | `docs/PLANO_NAVE_ATMOSFERA.md` |
@@ -65,7 +66,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | Status | Etapa |
 |---|---|
 | ✅ | Conteúdo: materiais de Marte, combustíveis, motores nucleares, iônicos e de fusão (autoteste `tier2` 37/37, arte final aplicada) |
-| ⬜ | Planetas distantes do sistema solar (Tiers, etapa 4) |
+| 🟡 | Planetas distantes do sistema solar (Tiers, etapa 4): F1 em andamento |
 
 ### Tier 3: naves andáveis, `docs/PLANO_NAVES.md`
 
