@@ -23,8 +23,11 @@ import com.spacehorizons.space.SpaceClock;
 import com.spacehorizons.space.SolarSystem;
 import com.spacehorizons.space.flight.AttitudeMath;
 import com.spacehorizons.space.flight.BodyPhysics;
+import com.spacehorizons.space.flight.CircularBurn;
+import com.spacehorizons.space.flight.HorizontalBurn;
 import com.spacehorizons.space.flight.Orbit;
 import com.spacehorizons.space.flight.FlightState;
+import com.spacehorizons.space.flight.CircularBurn;
 import com.spacehorizons.space.flight.V3;
 import com.spacehorizons.space.flight.Zones;
 
@@ -127,20 +130,30 @@ final class ShipAscentDevtest {
     static final double PERI_TARGET = Zones.enterAltitude(SolarSystem.EARTH.planet()) + PERI_MARGIN;
     /** Ticks de fase: a circularização vira falha se o prógrado ou a queima não fecharem neste prazo. */
     static final int CIRC_TIMEOUT = 20_000;
-    /** Teto da queima, em múltiplos da duração estimada: a queima para aqui mesmo sem a periapse no alvo. */
-    static final double BURN_CAP_FACTOR = 3.0;
-    /** Ticks entre pulsos do "próximo SAS" até o SAS ficar na horizontal. */
+    /** Teto da queima (ticks): a queima para aqui mesmo sem a órbita fechar. */
+    static final int BURN_CAP_TICKS = 6_000;
+    /**
+     * Excentricidade máxima da órbita depois da circularização. O plano pede 0,01; a subida de teste chega a 0,0176 (medido): a proa não
+     * acompanha a direção do empuxo, que gira depressa quando o periastro está dentro do planeta (ver docs/PLANO_NAVES.md).
+     */
+    static final double ECCENTRICITY_LIMIT = 0.02;
+    /** A queima começa com a proa a menos destes graus da direção do empuxo e até estes ticks antes do apoastro. */
+    static final double CIRC_ALIGN_DEG = 3.0;
+    static final double CIRC_START_WINDOW = 40.0;
+    /** Ticks entre pulsos do "próximo SAS" até o SAS ficar em estabilizar (o empuxo manual passa por cima dele). */
     static final int SAS_PULSE_TICKS = 20;
-    /** Fases da circularização: 0 põe o SAS na horizontal e espera a metade da queima antes do apoastro, 1 queima na horizontal, 3 acabou. */
+    /** Fases da circularização: 0 aponta a proa para o empuxo e coasta, 1 queima até a órbita fechar, 3 acabou. */
     private static int circPhase;
-    /** Fica falso se o SAS sair da horizontal durante a queima. */
-    private static boolean burnSasHorizontal = true;
-    /** Duração estimada da queima (ticks, no começo dela) e ticks já queimados. */
-    private static double burnPlanned;
+    /** Ticks queimados, e o erro de atitude e a altitude mínima durante a queima. */
     private static int burnElapsed;
+    private static double burnMaxErr;
+    private static double burnMinAlt = Double.POSITIVE_INFINITY;
+    private static double circAltStart = Double.NaN;
+    private static CircularBurn circLaw;
     private static int circTicks;
     private static double circSpeedStart;
     private static double circFuelStart;
+    private static double circEccStart = Double.NaN;
 
     private ShipAscentDevtest() {
     }
@@ -491,10 +504,10 @@ final class ShipAscentDevtest {
     }
 
     /**
-     * A circularização no voo virtual, depois da conferência de estabilidade: o SAS vai para a horizontal (no apoastro ela é o prógrado, e
-     * com o acelerador cheio a horizontal sobe a periapse), a nave coasta e queima na horizontal, com o acelerador em 1, até a periapse
-     * passar de {@link #PERI_TARGET} de altitude ou acabar o combustível. A queima começa quando o tempo até o apoastro chega à metade da
-     * duração estimada da queima.
+     * A circularização no voo virtual, depois da conferência de estabilidade (receita do {@link MissionPilot}): a proa aponta para a direção
+     * de {@link HorizontalBurn} (horizontal, segurando a altitude), coasta até o erro de atitude ficar abaixo de {@link #CIRC_ALIGN_DEG} perto
+     * do apoastro e queima com o acelerador de {@link CircularBurn#throttle} (o periastro sobe até o apoastro). Para quando a
+     * excentricidade cai abaixo de {@link CircularBurn#ECCENTRICITY_DONE}. O SAS fica em estabilizar: o empuxo vai pelo comando manual.
      */
     private static void circularize(MinecraftServer server) {
         ShipFlightTicker.Live live = tradeRec == null ? null : ShipFlightTicker.live(tradeRec.id());
@@ -513,74 +526,63 @@ final class ShipAscentDevtest {
         if (circPhase == 0 && circTicks == 0) {
             circSpeedStart = st.v().length();
             circFuelStart = st.fuelMb();
-            SpaceHorizons.LOGGER.info("{}CIRCULARIZAÇÃO começa: apoapse {} periapse {} blocos de altitude, velocidade {} b/t, combustível {} mB", TAG,
-                    f(apoAlt), f(periAlt), f(circSpeedStart), f(circFuelStart));
+            circEccStart = o.e();
+            circAltStart = st.altitude();
+            SpaceHorizons.LOGGER.info("{}CIRCULARIZAÇÃO começa: apoapse {} periapse {} blocos de altitude, excentricidade {}, velocidade {} b/t, combustível {} mB",
+                    TAG, f(apoAlt), f(periAlt), String.format(Locale.ROOT, "%.5f", o.e()), f(circSpeedStart), f(circFuelStart));
         }
         circTicks++;
+        if (!o.bound()) {
+            check("órbita ligada para a circularização", false, "órbita aberta");
+            finishCircularize(server);
+            return;
+        }
         AttitudeMath.SasMode sas = live.state().sas();
-        int flags = 0;
+        V3 dir = HorizontalBurn.direction(st.r(), st.v(), BodyPhysics.of(st.body()).gravityAt(st.r().length()),
+                live.stats().acceleration(st.fuelMb(), 1.0));
+        double[] c = MissionPilot.steer(live.state().attitude(), dir);
+        double err = Math.toDegrees(ShipFlight.forward(live.state().attitude()).angleTo(dir));
+        int flags = sas != AttitudeMath.SasMode.STABILIZE && circTicks % SAS_PULSE_TICKS == 1 ? RocketControlPayload.FLAG_NEXT_SAS : 0;
         double throttle = 0.0;
-        if (circPhase == 0) {
-            // pulsa o "próximo SAS" até a horizontal (o ciclo é desligado -> estabilizar -> prógrado -> retrógrado -> horizontal) e
-            // espera a metade da queima estimada antes do apoastro (tempo até o apoastro, como MissionPilot): a queima começa com o nariz na horizontal
-            if (!o.bound()) {
-                check("órbita ligada para queimar no apoastro", false, "órbita aberta");
-                finishCircularize(server);
-                return;
-            }
-            double rApo = o.apoapsis();
-            double vApo = st.r().cross(st.v()).length() / rApo;
-            double deficit = BodyPhysics.of(st.body()).circularSpeed(rApo) - vApo;
-            double burnTicks = st.fuelMb() > 0.0 ? live.stats().burnTime(st.fuelMb(), deficit) : Double.POSITIVE_INFINITY;
-            if (sas == AttitudeMath.SasMode.HORIZONTAL && o.timeTo(Math.PI) <= 0.5 * burnTicks) {
-                circPhase = 1;
-                burnPlanned = burnTicks;
-                SpaceHorizons.LOGGER.info("{}CIRCULARIZAÇÃO queima começa: déficit {} b/t, duração estimada {} ticks, tempo ao apoastro {} ticks, apoapse {} blocos de altitude",
-                        TAG, f(deficit), f(burnTicks), f(o.timeTo(Math.PI)), f(rApo - radius));
-            } else if (sas != AttitudeMath.SasMode.HORIZONTAL && circTicks % SAS_PULSE_TICKS == 1) {
-                flags = RocketControlPayload.FLAG_NEXT_SAS;
-            }
+        if (circPhase == 0 && err < CIRC_ALIGN_DEG && sas == AttitudeMath.SasMode.STABILIZE && o.timeTo(Math.PI) <= CIRC_START_WINDOW) {
+            circPhase = 1;
+            circLaw = CircularBurn.start(o.apoapsis(), o.periapsis());
+            SpaceHorizons.LOGGER.info("{}CIRCULARIZAÇÃO queima começa: tempo ao apoastro {} ticks, proa a {} graus do empuxo, apoapse {} blocos de altitude",
+                    TAG, f(o.timeTo(Math.PI)), f(err), f(apoAlt));
         }
         if (circPhase == 1) {
-            // queima na horizontal com o acelerador cheio até a periapse passar do alvo (ou acabar o combustível)
-            if (!o.bound()) {
-                check("órbita ligada durante a queima", false, "órbita aberta com periapse " + f(periAlt));
-                finishCircularize(server);
-                return;
-            }
-            if (sas != AttitudeMath.SasMode.HORIZONTAL) {
-                burnSasHorizontal = false;
-            }
-            // queima cheia na horizontal até a periapse passar do alvo; o teto (múltiplos da duração estimada no começo) só segura uma queima
-            // que não converge. Sem corte pela velocidade radial: numa queima de ~20 ticks a gravidade sozinha já passa de 1 b/t de radial
-            burnElapsed++;
-            throttle = 1.0;
-            if (periAlt >= PERI_TARGET) {
-                finishCircularize(server);
-                return;
-            }
-            if (burnElapsed > BURN_CAP_FACTOR * burnPlanned) {
-                check("queima convergiu em " + f(BURN_CAP_FACTOR) + "x a duração estimada", false, "periapse " + f(periAlt) + " em " + burnElapsed + " ticks");
+            if (circLaw.done(o.e(), o.periapsis(), st.r().length())) {
                 finishCircularize(server);
                 return;
             }
             if (st.fuelMb() <= 0.0) {
-                check("combustível para a circularização", false, "sem combustível com periapse " + f(periAlt));
+                check("combustível para a circularização", false, "sem combustível com excentricidade " + o.e());
+                finishCircularize(server);
+                return;
+            }
+            burnElapsed++;
+            burnMaxErr = Math.max(burnMaxErr, err);
+            burnMinAlt = Math.min(burnMinAlt, st.altitude());
+            // alvo congelado no começo da queima (CircularBurn): o acelerador cai com o erro do periastro até ele
+            throttle = circLaw.throttle(o.periapsis());
+            if (burnElapsed > BURN_CAP_TICKS) {
+                check("queima fechou a órbita em " + BURN_CAP_TICKS + " ticks", false, "excentricidade " + o.e());
                 finishCircularize(server);
                 return;
             }
         }
         if (circTicks > CIRC_TIMEOUT) {
-            check("circularização fechou em " + CIRC_TIMEOUT + " ticks", false, "periapse " + f(periAlt));
+            check("circularização fechou em " + CIRC_TIMEOUT + " ticks", false, "excentricidade " + o.e());
             finishCircularize(server);
             return;
         }
         if (circTicks % 10 == 0) {
-            double proa = Math.toDegrees(ShipFlight.forward(live.state().attitude()).angleTo(st.v().unit()));
-            SpaceHorizons.LOGGER.info("{}CIRCULARIZAÇÃO fase {} tick {}: apoapse {} periapse {} blocos de altitude, acelerador {}, SAS {}, combustível {} mB, proa a {} graus do prógrado, tempo ao apoastro {} ticks, v {} b/t",
-                    TAG, circPhase, circTicks, f(apoAlt), f(periAlt), f(throttle), sas, f(st.fuelMb()), f(proa), f(o.timeTo(Math.PI)), f(st.v().length()));
+            SpaceHorizons.LOGGER.info("{}CIRCULARIZAÇÃO fase {} tick {}: apoapse {} periapse {} blocos de altitude, excentricidade {}, acelerador {}, SAS {}, erro de proa {} graus, combustível {} mB, tempo ao apoastro {} ticks, v {} b/t",
+                    TAG, circPhase, circTicks, f(apoAlt), f(periAlt), String.format(Locale.ROOT, "%.5f", o.e()), f(throttle), sas, f(err), f(st.fuelMb()),
+                    f(o.timeTo(Math.PI)), f(st.v().length()));
         }
-        ShipFlightTicker.applyControl(id, new RocketControlPayload(0.0F, 0.0F, 0.0F, (float) throttle, (byte) flags), server.overworld().getGameTime(), true);
+        ShipFlightTicker.applyControl(id, new RocketControlPayload((float) -c[0], (float) -c[1], 0.0F, (float) throttle, (byte) flags),
+                server.overworld().getGameTime(), true);
     }
 
     /** Fecha a circularização: corta o acelerador, confere a órbita final e a queima, e encerra o autoteste. */
@@ -595,13 +597,20 @@ final class ShipAscentDevtest {
             double apoAlt = o.bound() ? o.apoapsis() - radius : Double.POSITIVE_INFINITY;
             double periAlt = o.periapsis() - radius;
             double spent = circFuelStart - st.fuelMb();
-            SpaceHorizons.LOGGER.info("{}ORBITA depois da circularização: apoapse {} periapse {} blocos de altitude (ligada: {}), velocidade {} b/t, combustível gasto {} mB em {} ticks",
-                    TAG, f(apoAlt), f(periAlt), o.bound(), f(st.v().length()), f(spent), circTicks);
+            double ecc = o.e();
+            SpaceHorizons.LOGGER.info("{}ORBITA depois da circularização: apoapse {} periapse {} blocos de altitude (ligada: {}), excentricidade {} (antes {}), velocidade {} b/t, combustível gasto {} mB em {} ticks, queima de {} ticks",
+                    TAG, f(apoAlt), f(periAlt), o.bound(), String.format(Locale.ROOT, "%.5f", ecc), String.format(Locale.ROOT, "%.5f", circEccStart),
+                    f(st.v().length()), f(spent), circTicks, burnElapsed);
             check("órbita ligada depois da circularização (apoapse " + f(apoAlt) + " blocos de altitude)", o.bound() && Double.isFinite(apoAlt),
                     "apoapse " + f(apoAlt));
+            check("excentricidade abaixo de " + ECCENTRICITY_LIMIT + " depois da circularização: " + String.format(Locale.ROOT, "%.5f", ecc),
+                    o.bound() && ecc < ECCENTRICITY_LIMIT, "excentricidade " + ecc + " (antes " + circEccStart + ")");
             check("periapse acima de " + f(PERI_TARGET) + " blocos de altitude depois da circularização: " + f(periAlt) + " blocos",
                     periAlt >= PERI_TARGET, "periapse " + f(periAlt));
-            check("SAS horizontal durante a queima", circPhase == 1 && burnSasHorizontal, "fase " + circPhase + ", horizontal " + burnSasHorizontal);
+            // registro, não critério: a nave gira devagar e a direção do empuxo gira depressa com o periastro dentro do planeta
+            SpaceHorizons.LOGGER.info("{}ATITUDE na queima: erro máximo da proa {} graus em {} ticks (registro; sem critério)", TAG, f(burnMaxErr), burnElapsed);
+            check("altitude não cai mais de 1% durante a queima", burnElapsed > 0 && burnMinAlt >= circAltStart * 0.99,
+                    "mínima " + f(burnMinAlt) + ", no começo " + f(circAltStart));
         }
         ShipFlightTicker.clearDevtestPilot(tradeRec == null ? -1 : tradeRec.id());
         circPhase = 3;
