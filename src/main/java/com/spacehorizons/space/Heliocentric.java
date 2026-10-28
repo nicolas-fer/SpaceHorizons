@@ -1,14 +1,14 @@
 package com.spacehorizons.space;
 
 /**
- * O sistema solar centrado no sol: as órbitas da Terra e de Marte em volta do sol (circulares, coplanares, em escala
- * comprimida) e a ponte entre o referencial HELIOCÊNTRICO (H) e o do sistema Terra-Lua (I). Java puro, sem estado.
+ * O sistema solar centrado no sol: as órbitas dos planetas em volta do sol (circulares, coplanares, em escala comprimida)
+ * e a ponte entre o referencial HELIOCÊNTRICO (H) e o do sistema Terra-Lua (I). Java puro, sem estado.
  *
  * <h2>Os dois referenciais</h2>
  * <ul>
  *   <li><b>H, heliocêntrico</b>: a origem é o sol e os eixos não giram. É onde o foguete é integrado quando o corpo
- *       dominante é o Sol ou Marte, e onde as órbitas da Terra e de Marte são círculos keplerianos. Os planetas andam no
- *       sentido de +X para +Z (o mesmo da rotação da Terra e da órbita da Lua, o "prógrado").</li>
+ *       dominante é o Sol ou um planeta, e onde as órbitas são círculos keplerianos. Os planetas andam no sentido de +X
+ *       para +Z (o mesmo da rotação da Terra e da órbita da Lua, o "prógrado").</li>
  *   <li><b>I, o do sistema Terra-Lua</b> (o de {@code InertialFrame}): a origem é a Terra e o sol fica FIXO em −X. É o
  *       referencial das dimensões, da Lua e da física do foguete dentro da esfera da Terra, e NÃO muda: o céu do dia na
  *       Terra e as fases da Lua continuam exatamente como eram. Em relação a H ele gira junto com a linha Terra-sol, uma
@@ -17,12 +17,18 @@ package com.spacehorizons.space;
  *       giram por {@code Ry(±θ_T)} (sem o termo ω×r), como a troca Terra-Lua só muda a origem.</li>
  * </ul>
  *
+ * <h2>Uma órbita por planeta</h2>
+ * Cada planeta do sol tem um {@link Orbit}: raio, fase no relógio 0 e sentido do giro próprio. O período e o movimento médio
+ * saem do raio e de {@link #MU_SUN} (Kepler). A Terra e Marte são os primeiros; Vênus e Mercúrio entraram na F1 dos planetas
+ * distantes ({@code docs/PLANO_PLANETAS_DISTANTES.md}). Todo planeta anda no mesmo sentido (prógrado) em H; só o giro
+ * próprio pode ser retrógrado (Vênus, D13).
+ *
  * <h2>A escala (decisão de design, ver {@code docs/PLANO_TIERS.md}, seção 11)</h2>
  * Não há distâncias reais: o ano da Terra tem {@link #EARTH_PERIOD_TICKS} ticks (10 dias do jogo), a Terra orbita a
- * {@link #EARTH_ORBIT_RADIUS} blocos do sol e Marte a 1,524 vez isso (a razão real), com o período que a lei de Kepler dá
- * ({@link #MARS_PERIOD_TICKS}, 1,881 ano). O parâmetro gravitacional do sol sai desses dois: {@link #MU_SUN}. A esfera de
- * influência de Laplace da Terra fica com ~834.000 blocos, a menor que ainda contém a órbita da Lua (600.000 mais a esfera
- * dela).
+ * {@link #EARTH_ORBIT_RADIUS} blocos do sol e os outros planetas a razão real da distância (Marte 1,524 vez isso), com o
+ * período que a lei de Kepler dá ({@link #MARS_PERIOD_TICKS}, 1,881 ano). O parâmetro gravitacional do sol sai desses dois:
+ * {@link #MU_SUN}. A esfera de influência de Laplace da Terra fica com ~834.000 blocos, a menor que ainda contém a órbita da
+ * Lua (600.000 mais a esfera dela).
  */
 public final class Heliocentric {
     /** Raio da órbita da Terra em torno do sol (blocos): 38 raios da Terra do mod (na vida real são 23.500). */
@@ -59,37 +65,94 @@ public final class Heliocentric {
     /** Ângulo de Marte em H no relógio 0 (rad): fixa o relógio em que a janela de lançamento abre (docs/PLANO_TIERS.md, seção 11). */
     public static final double MARS_PHASE0 = Math.toRadians(75.0);
 
+    /**
+     * Órbita de Vênus (F1 dos planetas distantes). Raio a 0,723 UA (razão real, 2.892.000 blocos); período de Kepler de 147.543
+     * ticks (6,1 dias do jogo). Fase no relógio 0: a fase ideal do Hohmann para a Terra é Vênus 54° ATRÁS da Terra no lançamento
+     * (Δ = −54°); a fase inicial −63,5° faz essa fase cair em t = 10.000 ticks, dentro da faixa de primeira janela do plano
+     * (5.000 a 15.000). Giro próprio retrógrado (D13).
+     */
+    public static final Orbit VENUS_ORBIT = new Orbit(2_892_000.0, Math.toRadians(-63.5), -1);
+
+    /**
+     * Órbita de Mercúrio (F1 dos planetas distantes). Raio a 0,387 UA (1.548.000 blocos); período de Kepler de 57.780 ticks (2,4
+     * dias do jogo). Fase no relógio 0: a fase ideal do Hohmann é Mercúrio 108° À FRENTE da Terra (Δ = +108°); a fase inicial
+     * +61° faz essa fase cair em t = 10.000 ticks. Giro próprio prógrado.
+     */
+    public static final Orbit MERCURY_ORBIT = new Orbit(1_548_000.0, Math.toRadians(61.0), 1);
+
+    /** A órbita da Terra em H (raio e fase de {@link #EARTH_PHASE0}, giro prógrado). */
+    public static final Orbit EARTH_ORBIT = new Orbit(EARTH_ORBIT_RADIUS, EARTH_PHASE0, 1);
+
+    /** A órbita de Marte em H (raio e fase de {@link #MARS_PHASE0}, giro prógrado). */
+    public static final Orbit MARS_ORBIT = new Orbit(MARS_ORBIT_RADIUS, MARS_PHASE0, 1);
+
     private Heliocentric() {
+    }
+
+    /**
+     * Órbita circular de um planeta em torno do sol, em H: raio (blocos), fase no relógio 0 (rad) e sentido do giro próprio
+     * ({@code +1} prógrado, {@code −1} retrógrado). O movimento médio sai de Kepler com {@link #MU_SUN}.
+     */
+    public record Orbit(double radius, double phase0, int spin) {
+        /** Movimento médio (rad por tick de relógio): {@code sqrt(μ_sol / r³)}. */
+        public double meanMotion() {
+            return Math.sqrt(MU_SUN / (radius * radius * radius));
+        }
+
+        /** Período (ticks de relógio): {@code 2π / movimento médio}. */
+        public double period() {
+            return 2.0 * Math.PI / meanMotion();
+        }
+
+        /** Velocidade circular (blocos por tick de relógio): {@code r · movimento médio}. */
+        public double speed() {
+            return radius * meanMotion();
+        }
+
+        /** Ângulo do planeta em H (rad, sem reduzir a 2π) no relógio {@code clock}. */
+        public double angle(double clock) {
+            return phase0 + meanMotion() * clock;
+        }
     }
 
     /** Ângulo da Terra em H (rad, sem reduzir a 2π) no relógio {@code clock}. */
     public static double earthAngle(double clock) {
-        return EARTH_PHASE0 + EARTH_MEAN_MOTION * clock;
+        return EARTH_ORBIT.angle(clock);
     }
 
     /** Ângulo de Marte em H (rad, sem reduzir) no relógio {@code clock}. */
     public static double marsAngle(double clock) {
-        return MARS_PHASE0 + MARS_MEAN_MOTION * clock;
+        return MARS_ORBIT.angle(clock);
     }
 
     /** Posição da Terra em H. out = {x, y, z}. */
     public static void earthPosition(double clock, double[] out) {
-        circle(EARTH_ORBIT_RADIUS, earthAngle(clock), out);
+        position(EARTH_ORBIT, clock, out);
     }
 
     /** Velocidade da Terra em H (blocos por tick de RELÓGIO). */
     public static void earthVelocity(double clock, double[] out) {
-        circleVelocity(EARTH_ORBIT_RADIUS, EARTH_MEAN_MOTION, earthAngle(clock), out);
+        velocity(EARTH_ORBIT, clock, out);
     }
 
     /** Posição de Marte em H. out = {x, y, z}. */
     public static void marsPosition(double clock, double[] out) {
-        circle(MARS_ORBIT_RADIUS, marsAngle(clock), out);
+        position(MARS_ORBIT, clock, out);
     }
 
     /** Velocidade de Marte em H (blocos por tick de RELÓGIO). */
     public static void marsVelocity(double clock, double[] out) {
-        circleVelocity(MARS_ORBIT_RADIUS, MARS_MEAN_MOTION, marsAngle(clock), out);
+        velocity(MARS_ORBIT, clock, out);
+    }
+
+    /** Posição de um planeta em H (círculo de {@code orbit} no instante {@code clock}). out = {x, y, z}. */
+    public static void position(Orbit orbit, double clock, double[] out) {
+        circle(orbit.radius(), orbit.angle(clock), out);
+    }
+
+    /** Velocidade de um planeta em H (blocos por tick de RELÓGIO). out = {vx, vy, vz}. */
+    public static void velocity(Orbit orbit, double clock, double[] out) {
+        circleVelocity(orbit.radius(), orbit.meanMotion(), orbit.angle(clock), out);
     }
 
     private static void circle(double radius, double angle, double[] out) {
@@ -106,12 +169,12 @@ public final class Heliocentric {
 
     /** Velocidade circular da Terra em torno do sol (blocos/tick), ~104,7. */
     public static double earthSpeed() {
-        return EARTH_ORBIT_RADIUS * EARTH_MEAN_MOTION;
+        return EARTH_ORBIT.speed();
     }
 
     /** Velocidade circular de Marte em torno do sol (blocos/tick), ~84,8. */
     public static double marsSpeed() {
-        return MARS_ORBIT_RADIUS * MARS_MEAN_MOTION;
+        return MARS_ORBIT.speed();
     }
 
     // ------------------------------------------------------------------ H <-> I
@@ -136,13 +199,18 @@ public final class Heliocentric {
         out[2] = s * x + c * z;
     }
 
+    /** Posição de um planeta em I (relativa à Terra, nos eixos do sistema Terra-Lua). */
+    public static void inEarthSystem(Orbit orbit, double clock, double[] out) {
+        double[] p = new double[3];
+        double[] e = new double[3];
+        position(orbit, clock, p);
+        earthPosition(clock, e);
+        toEarthSystem(clock, p[0] - e[0], p[1] - e[1], p[2] - e[2], out);
+    }
+
     /** Posição de Marte em I (relativa à Terra, nos eixos do sistema Terra-Lua). */
     public static void marsInEarthSystem(double clock, double[] out) {
-        double[] m = new double[3];
-        double[] e = new double[3];
-        marsPosition(clock, m);
-        earthPosition(clock, e);
-        toEarthSystem(clock, m[0] - e[0], m[1] - e[1], m[2] - e[2], out);
+        inEarthSystem(MARS_ORBIT, clock, out);
     }
 
     /** Distância Terra-Marte (blocos). */
