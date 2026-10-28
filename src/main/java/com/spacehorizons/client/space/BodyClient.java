@@ -11,12 +11,41 @@ import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
+import org.jspecify.annotations.Nullable;
+
 /**
  * Entrada dos corpos no céu (BodyRenderer) e da supressão da lua vanilla. Ligada por AtmosphereClient.init, então
  * não precisa de chamada própria em SpaceHorizonsClient.
  */
 public final class BodyClient {
     private BodyClient() {
+    }
+
+    /** Liga o diagnóstico do céu (só os autotestes ligam): guarda as vistas e o centro da Terra de cada quadro. */
+    public static volatile boolean diagOn;
+
+    /** Diagnóstico do autoteste: a vista do estágio (com o balanço de andar), a do halo e do céu, ou null. */
+    public static double @Nullable [] diagStageView() {
+        return BodyRenderer.diagStageView;
+    }
+
+    /** Diagnóstico do autoteste (céu da nave): matriz de vista do último quadro (ordem de linhas), ou null. */
+    public static double @Nullable [] diagView() {
+        return BodyRenderer.diagView;
+    }
+
+    /** Diagnóstico do autoteste: escala X e Y da projeção do último quadro. */
+    public static double diagM00() {
+        return BodyRenderer.diagM00;
+    }
+
+    public static double diagM11() {
+        return BodyRenderer.diagM11;
+    }
+
+    /** Diagnóstico do autoteste: centro da Terra desenhada no último quadro em NDC (x, y), ou null se não foi desenhada. */
+    public static double @Nullable [] diagEarthNdc() {
+        return BodyRenderer.diagEarthNdc;
     }
 
     /** Diagnóstico do autoteste: quadros dos corpos no céu desenhados até agora. */

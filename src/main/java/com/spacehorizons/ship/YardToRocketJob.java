@@ -291,6 +291,8 @@ final class YardToRocketJob extends ConversionJob {
         }
         entity.setPortrait(portrait);
         entity.load(TagValueInput.create(ProblemReporter.DISCARDING, dest.registryAccess(), this.snapshot.rocket()));
+        // a entidade sai de uma nave do estaleiro: continua nave (isShip), senão a subida não a converte de volta e a ancoragem a recusa
+        entity.setShip(true);
         entity.setFuelMb(fuel);
         Vec3 at = plan != null ? plan.pos() : this.snapshot.center();
         entity.setPos(at.x, at.y, at.z);

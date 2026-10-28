@@ -94,6 +94,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 ## Pendências e riscos conhecidos
 
+- **Céu da nave, paralaxe ao andar (28/10/2026, aberto)**: o usuário viu, em vídeo, a borda da atmosfera da Terra e a Lua se moverem diferente do disco e das estrelas ao andar na nave em órbita. O autoteste `shipsky` (1ª e 3ª pessoa, andando de lado 14 ticks) NÃO reproduz: a vista dos corpos (Terra, Lua) e a do estágio do vanilla (estrelas, halo) é a mesma (desvio 0,0000 grau), o observador do estaleiro não depende da câmera e o disco da Terra bate com o olhar (< 1 px). A descida com o jogador no convés da entidade não é coberta (o embarque do `shipsky` não acontece; o do `shipseam` funciona). Falta o vídeo com mais contexto (qual fase, 1ª ou 3ª pessoa) ou uma medida em pixels na fase do convés. Detalhes em `docs/PLANO_NAVES.md` (nota do céu da nave).
 - **2c (27/10/2026)**: maré não integrada (3,7e-4 b/t² a 512 blocos: ~7 blocos em 200 ticks sem jato). Decisão: deriva linear, com o número documentado em `docs/PLANO_NAVES.md`.
 - **2c**: precisão do cliente com empuxo não medida (estimada: metade da aceleração do motor vezes k², com k de 0 a 1 tick).
 - **2c**: margem de 48 blocos sem tickets de chunk próprios (usa os da eclusa); sem teste de dois clientes em EVA nem de servidor dedicado.
