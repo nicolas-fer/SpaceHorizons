@@ -221,7 +221,7 @@ final class MissionDevtest {
      * Superfície do terreno (y da face de cima) no ponto (x, z) da dimensão do corpo: o mapa de alturas do chunk, se carregado; senão o terreno
      * analítico (a Lua é toda analítica); NaN na Terra sem chunk (o piloto usa então a altitude).
      */
-    private static double surfaceY(SolarSystem.Body body, double x, double z) {
+    static double surfaceY(SolarSystem.Body body, double x, double z) {
         PlanetDefinition planet = body.planet();
         MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
         int bx = (int) Math.floor(x);

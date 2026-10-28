@@ -4630,10 +4630,13 @@ public final class AutoTest {
     }
 
     // ===================================================================================================================
-    // NAVE, DESCIDA (docs/PLANO_NAVES.md, fase 2b, parte 1): -PshOnly=shipdescent. O começo do shipascent (montada, subida, troca e
-    // circularização); depois a nave virtual é posta a ~1.000 blocos, descendo, e vira entidade na Terra. Bloco separado; as conferências
-    // ficam em ShipDescentDevtest. Pouso e desmontagem ficam para a próxima execução.
+    // NAVE, DESCIDA (docs/PLANO_NAVES.md, fase 2b, partes 1 e 2): -PshOnly=shipdescent. O começo do shipascent (montada, subida, troca e
+    // circularização, que deixa a nave em órbita fechada); depois a desorbitação (gira para o retrógrado, queima até a entrada), a queda,
+    // a nave virando entidade na Terra, o pouso e a desmontagem. As conferências ficam em ShipDescentDevtest.
     // ===================================================================================================================
+    /** Ritmo do relógio na queda da desorbitação (ticks por segundo do servidor, como {@link #MISSION_RATE}); 20 é o normal. */
+    private static final int DESCENT_FALL_RATE = 300;
+
     private void shipDescentScenario() {
         BlockPos b = ShipAscentDevtest.BASE;
         double bx = b.getX() + 0.5;
@@ -4662,15 +4665,19 @@ public final class AutoTest {
         shot(20, "sd_2_subindo");
         tickerStep(5, waitFor("sa_frozen", 6_000));
         tickerStep(5, waitFor("sa_done", 1_200));
-        step(20, ShipDescentDevtest::start);
-        tickerStep(5, waitFor("sd_done", 4_000));
+        // a desorbitação: gira para o retrógrado (devagar), queima até o momento angular da entrada e marca "sd_burned"
+        step(20, ShipDescentDevtest::deorbit);
+        tickerStep(5, waitFor("sd_burned", 12_000));
+        // a queda da órbita leva milhares de ticks do voo: corre o relógio (como a viagem a Marte) e volta ao normal quando a nave vira entidade
+        cmd(1, "tick rate " + DESCENT_FALL_RATE);
+        tickerStep(5, waitFor("sd_done", 20_000));
+        cmd(1, "tick rate 20");
         if (ShipAscentDevtest.STANDING) {
             // quem está em pé desce junto: entra no convés da entidade, na mesma posição relativa à nave
             tickerStep(0, waitUntil("SHIPDESCENT: tripulante no convés da entidade", 300, ShipDescentDevtest::crewOnEntity));
             step(5, ShipDescentDevtest::checkCrewOnEntity);
         }
-        // a nave cai: o piloto da missão assume já, na fase da descida da Terra (freia no retrógrado até o contato)
-        step(0, mc -> MissionDevtest.goFrom(mc, MissionPilot.Phase.EARTH_LANDING));
+        // a nave cai: o piloto da descida (ShipDescentDevtest) comanda desde que ela apareceu na overworld; aqui só se espera o fim (pouso ou batida)
         thirdPerson();
         shot(10, "sd_3_atmosfera");
         tickerStep(5, waitFor("end", 6_000));

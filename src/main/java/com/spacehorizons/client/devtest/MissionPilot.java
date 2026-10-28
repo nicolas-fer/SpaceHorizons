@@ -4,6 +4,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 import org.joml.Matrix3d;
+import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.jspecify.annotations.Nullable;
 
@@ -17,6 +18,7 @@ import com.spacehorizons.space.flight.BodyPhysics;
 import com.spacehorizons.space.flight.FlightState;
 import com.spacehorizons.space.flight.FrameBridge;
 import com.spacehorizons.space.flight.FrameBridge.Local;
+import com.spacehorizons.space.flight.HorizontalBurn;
 import com.spacehorizons.space.flight.Kepler;
 import com.spacehorizons.space.flight.LunarPlanner;
 import com.spacehorizons.space.flight.MarsPlanner;
@@ -128,6 +130,13 @@ final class MissionPilot {
 
     Phase phase() {
         return this.phase;
+    }
+
+    /** Piloto que começa na descida da Terra (fase EARTH_ENTRY): a nave já está no ar, sem subida. Só para o autoteste da desorbitação. */
+    static MissionPilot earthEntry(RocketStats stats, double boxHalfHeight, Terrain terrain, Consumer<String> log) {
+        MissionPilot pilot = new MissionPilot(stats, boxHalfHeight, terrain, log);
+        pilot.phase = Phase.EARTH_ENTRY;
+        return pilot;
     }
 
     /** Faz do piloto o da decolagem de Marte e volta (começa pousado em Marte); {@code orbitTicks} é a espera na órbita. */
@@ -388,19 +397,11 @@ final class MissionPilot {
         return new Out(c[0], c[1], throttle, false, false);
     }
 
-    /** Direção do empuxo para acelerar na horizontal segurando a altitude: a componente vertical cancela {@code g − v²/r} e a velocidade vertical. */
+    /** Direção do empuxo para acelerar na horizontal segurando a altitude ({@link HorizontalBurn#direction}, compartilhada com a nave). */
     private V3 horizontalThrust(FlightState st, double fuelMb) {
         BodyPhysics bp = BodyPhysics.of(st.body());
-        V3 up = st.r().unit();
-        double vv = st.v().dot(up);
-        V3 horizontal = st.v().minus(up.times(vv));
-        double vh = horizontal.length();
-        double r = st.r().length();
         double a = this.stats.acceleration(fuelMb, 1.0);
-        double aUp = bp.gravityAt(r) - vh * vh / r - 0.3 * vv;
-        aUp = Math.max(-0.6 * a, Math.min(0.6 * a, aUp));
-        double aH = Math.sqrt(Math.max(1.0e-12, a * a - aUp * aUp));
-        return horizontal.unit().times(aH).plus(up.times(aUp)).unit();
+        return HorizontalBurn.direction(st.r(), st.v(), bp.gravityAt(st.r().length()), a);
     }
 
     // ------------------------------------------------------------------ LEO e TLI
@@ -685,6 +686,57 @@ final class MissionPilot {
         return new Out(c[0], c[1], throttle, false, false);
     }
 
+    /** Velocidade horizontal ao chão (b/t) abaixo da qual a frenagem horizontal da nave passa a descida vertical no motor. */
+    private static final double SHIP_BRAKE_END_VH = 2.5;
+    private boolean shipBrakeDone;
+
+    /**
+     * A nave entra na atmosfera com a velocidade horizontal da órbita (dezenas de b/t) e só ~0,3 b/t² de empuxo: o perfil vertical da
+     * descida no motor limita a frenagem horizontal ao que sobra do empuxo vertical (quase nada) e a nave bate antes de pará-la. Aqui a
+     * prioridade é inversa: o empuxo vertical segura uma descida lenta e todo o resto freia o movimento horizontal ao chão; abaixo de
+     * {@value #SHIP_BRAKE_END_VH} b/t (ou perto do chão) a descida no motor assume e pousa.
+     */
+    private Out shipBrake(Snapshot s, FlightState st, double clock) {
+        SolarSystem.Body body = st.body();
+        BodyPhysics bp = BodyPhysics.of(body);
+        Local loc = FrameBridge.toDimension(body, clock, this.clockRate, st.r(), st.v());
+        double surface = this.terrain.surfaceY(body, loc.x(), loc.z());
+        double clearance = Double.isNaN(surface) ? loc.y() - body.planet().seaLevel() - 120.0 : loc.y() - this.boxHalfHeight - surface;
+        double vh = Math.hypot(loc.vx(), loc.vz());
+        if (this.shipBrakeDone || vh < SHIP_BRAKE_END_VH || clearance < 120.0) {
+            if (!this.shipBrakeDone) {
+                this.shipBrakeDone = true;
+                this.log.accept(String.format(Locale.ROOT, "FREIO HORIZONTAL feito: altura=%.0f vv=%.2f vh=%.2f combustível=%.0f", clearance, loc.vy(), vh, s.fuelMb()));
+            }
+            return lunarDescent(s, st, clock, EARTH_POWERED_BRAKE_FRACTION);
+        }
+        this.landingClearance = clearance;
+        double g = bp.gravityAt(st.r().length());
+        double aMax = this.stats.acceleration(s.fuelMb(), 1.0);
+        double sink = Math.min(3.0, Math.max(0.5, clearance / 200.0));
+        double aUp = Math.max(0.0, Math.min(0.6 * aMax, g + 0.3 * (-sink - loc.vy())));
+        double aHMax = Math.sqrt(Math.max(0.0, Math.pow(0.97 * aMax, 2) - aUp * aUp));
+        double aH = Math.min(aHMax, 0.4 * vh);
+        double ex = -loc.vx() / vh * aH;
+        double ez = -loc.vz() / vh * aH;
+        double throttle = Math.min(1.0, Math.sqrt(ex * ex + aUp * aUp + ez * ez) / aMax);
+        Matrix3d m = AttitudeMath.localToSpaceMatrix(body, clock, loc.x(), loc.z());
+        Vector3d d = m.transform(new Vector3d(ex, Math.max(aUp, 0.05 * aMax), ez));
+        V3 dir = new V3(d.x, d.y, d.z).unit();
+        double[] c = steer(s, dir);
+        if (AttitudeMath.noseDirection(s.attitude()).angleTo(dir) > 0.35) {
+            throttle = 0.0;
+        }
+        if (this.phaseTicks % 20 == 0) {
+            this.log.accept(String.format(Locale.ROOT, "FREIO HORIZONTAL t=%d: altura=%.0f vv=%.2f vh=%.2f aUp=%.3f aH=%.3f aMax=%.3f g=%.3f acelerador=%.2f combustível=%.0f",
+                    this.phaseTicks, clearance, loc.vy(), vh, aUp, aH, aMax, g, throttle, s.fuelMb()));
+        }
+        if (this.phaseTicks > 12_000) {
+            fail(s, "a frenagem horizontal não terminou");
+        }
+        return new Out(c[0], c[1], throttle, false, false);
+    }
+
     private static final double TOUCHDOWN_SPEED = 0.55;
     /** Toque mirado no pouso no motor da Terra: com a gravidade maior a velocidade real fica acima da mirada (0,55 dava 0,95, perto do limite 1). */
     private static final double EARTH_TOUCHDOWN_SPEED = 0.3;
@@ -812,7 +864,7 @@ final class MissionPilot {
             if (this.phase == Phase.EARTH_ENTRY) {
                 next(Phase.EARTH_LANDING, s, st);
             }
-            return lunarDescent(s, st, clock, EARTH_POWERED_BRAKE_FRACTION);
+            return shipBrake(s, st, clock);
         }
         SolarSystem.Body body = st.body();
         Local loc = FrameBridge.toDimension(body, clock, 1.0, st.r(), st.v());
@@ -1077,8 +1129,13 @@ final class MissionPilot {
     }
 
     /** Comando proporcional de arfagem e guinada para apontar o nariz para {@code desired} (inercial): {pitch, yaw}. */
-    private static double[] steer(Snapshot s, V3 desired) {
-        V3 nose = AttitudeMath.noseDirection(s.attitude());
+    static double[] steer(Snapshot s, V3 desired) {
+        return steer(s.attitude(), desired);
+    }
+
+    /** Comando de arfagem e guinada que aponta a proa para {@code desired} (o mesmo do piloto de missão, para a nave virtual também). */
+    static double[] steer(Quaterniondc attitude, V3 desired) {
+        V3 nose = AttitudeMath.noseDirection(attitude);
         double angle = nose.angleTo(desired);
         if (angle < 1.0e-4 || desired.lengthSquared() == 0.0) {
             return new double[] {0.0, 0.0};
@@ -1088,7 +1145,7 @@ final class MissionPilot {
             axis = nose.cross(new V3(1.0, 0.0, 0.0));
         }
         axis = axis.unit();
-        Vector3d inBody = s.attitude().transformInverse(axis.x(), axis.y(), axis.z(), new Vector3d());
+        Vector3d inBody = attitude.transformInverse(axis.x(), axis.y(), axis.z(), new Vector3d());
         double k = 0.35 * angle / AttitudeControl.MAX_SPIN;
         return new double[] {Math.max(-1.0, Math.min(1.0, inBody.x * k)), Math.max(-1.0, Math.min(1.0, inBody.z * k))};
     }

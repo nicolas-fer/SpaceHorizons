@@ -562,3 +562,62 @@ Números: `shipeva` F2 (600 ticks ligado, solto no espaço, nave andou 48.199 bl
 - Precisão do cliente com empuxo: não medida. Sem empuxo a extrapolação é exata; com empuxo, o erro esperado é da ordem de metade da aceleração do motor vezes `k²` (com `k` de 0 a 1), estimado e não medido.
 - Só um jogador: sem teste de servidor dedicado nem de dois clientes em EVA.
 - O autoteste `shipsee` falhava em C1 antes desta fase. Com a posição virtual, C roda até o fim (sem a exceção do `LongAVLTreeSet`); só C1 (a caixa do foguete na tela, visto da nave livre) segue falhando, a pendência de antes.
+
+## Fase 2b, parte 2 (28/10/2026): corte proporcional e desorbitação. Resultado parcial
+
+- **Feito e testado**: a lei do corte proporcional (ProportionalBurn: acelerador = Δv restante / (aceleração cheia × folga), sem passar do
+  alvo, convergência e estimativa de duração). ProportionalBurnTest 6/6. Ainda não ligada a nenhum roteiro.
+- **Não feito**: a circularização com o corte proporcional NÃO fecha a órbita no shipascent. Medido (3 rodadas): a queima começa no
+  apoastro, mas o apoastro se afasta (6.060 -> 9.600 -> 62.000 blocos em 50 ticks) e a órbita abre (excentricidade 1,01 contra 0,26
+  antes). A lei mira circ(apoastro) - v(apoastro) com o apoastro corrente, que foge enquanto a queima está ligada. Folga de 10 e de 3
+  ticks: mesmo resultado. O código de integração ficou fora do commit (WIP em desorbita-wip.patch, na pasta de trabalho do agente).
+- **Desorbitação**: não implementada nem medida; depende da circularização, que ainda não fecha.
+- **Mantido**: o shipascent e o shipdescent seguem como antes (partem do estado posto a 1.000 blocos).
+
+### Tentativas de circularização (28/10/2026, depois do commit da lei)
+
+- Apoastro como alvo (vcirc(ra) - v(ra)), queima começando 34 ticks antes do apoastro: o apoastro salta (6.060 -> 3,9 milhões).
+- Mesmo alvo, queima começando no apoastro: o apoastro ainda foge (6.100 -> 62.000 em 50 ticks), excentricidade 1,01.
+- Alvo no raio atual (vcirc(r) - h/r), folga 3 ticks, parada com v radial pequena: a órbita fica ligada e a excentricidade cai de 0,26 para
+  0,037 (apoastro 10.192, periastro 2.090 blocos de altitude), mas a queima para antes de fechar; critério < 0,01 não atingido. Parada
+  por |Δv| pequeno ainda termina em 0,037 (ver log do shipascent). O código dessa rodada ficou em
+  circ-raio-atual-wip.patch (pasta de trabalho do agente), fora do commit, porque o shipascent falharia.
+- Desorbitação: não medida.
+
+### Tentativa com a lei do periastro (28/10/2026, depois do commit da lei)
+
+- Feito e testado sem o jogo: `HorizontalBurn` (direção horizontal que segura a altitude, compartilhada com o `MissionPilot`) e o acelerador `clamp((alvo − periastro)/escala, 0,15, 1)`. `HorizontalBurnTest` integra a queima no apoastro com `FlightIntegrator` (e 0,26 cai abaixo de 0,008 sem a altitude cair mais de 2%).
+- Medido no `shipascent` (2 rodadas com o SAS em estabilizar e o empuxo manual): o erro de proa no coasto ficou em 0,11 grau com o sinal certo do comando (com o sinal trocado ia a 180 graus). Mas a queima não fecha a órbita: no começo o periastro está 45 mil blocos abaixo do apoastro (a órbita da subida passa dentro do planeta), o acelerador fica cheio, a excentricidade cai a 0,034 e depois sobe; o apoastro foge (6.000 -> 364.000 blocos) e a órbita abre (e 1,05). Com escala de 400 e de 30.000 blocos, o resultado é o mesmo. Critério e < 0,01 não atingido; `runClientTestShipascent` com 4 falhas, não commitado.
+- Desorbitação: não implementada nesta rodada (depende de uma órbita fechada que a circularização ainda não entrega). O rascunho do retrógrado e da queima até a entrada ficou fora do commit.
+- Próximo passo sugerido: a queima começar com o periastro já acima da superfície (por exemplo, circularizar com a lei de Δv do primeiro corte, ou checar a órbita da subida antes da troca).
+
+### Alvo congelado da queima (28/10/2026, depois da tentativa acima)
+
+- `CircularBurn` (puro, com teste): o alvo do periastro é o apoastro do começo da queima menos 0,5%, congelado; o acelerador é clamp((alvo − periastro)/escala, 0,15, 1), com a escala = distância inicial ao alvo; para por e < 0,008, por e subir 0,002 acima do menor visto, ou pelo periastro no raio atual menos a margem. `HorizontalBurnTest` 2/2 (queima passando do circular para com o motor e e < 0,01 + altitude).
+- Com a lei no shipascent (sinal do comando corrigido, SAS em estabilizar): e 0,26 -> 0,0176 (apoastro 9.299, periastro 5.375 blocos de altitude), a queima para pela subida de e. Critério e < 0,01 NÃO atingido: a proa fica até 35 graus do empuxo durante a queima (o empuxo muda rápido com a velocidade radial do periastro interno). Patch (fora do commit): scratchpad ascent-circularlaw.patch.
+- O recálculo do alvo a cada tick NÃO reproduz a fuga do apoastro no teste puro (e cai a 0,0079); a causa no jogo não foi confirmada.
+- Desorbitação: não implementada (sem órbita fechada abaixo de 0,01).
+
+### Desorbitação a partir da órbita fechada da subida (28/10/2026)
+
+- Ponto de partida: a órbita que a circularização deixa (e 0,0176, apoastro 9.299 e periastro 5.375 blocos de altitude, 21.225 mB de combustível). Nenhuma troca de órbita feita.
+- Queima retrógrada no apoastro, com o alvo do momento angular recalculado a cada tick (periastro em 0,8 da altitude de entrada): 56 ticks, periastro 5.375 -> 1.005 blocos, 1.005 mB gastos. O periastro entra no alvo, mas a velocidade horizontal ainda é alta: a nave bate a 19,6 b/t (dano 2.404 PV, 59 blocos viram itens). Não passa do critério de entrada (horizontal até 25 b/t na altitude de entrada), que é o que a descida exige.
+- Com o alvo do rascunho (horizontal de 20 b/t ao cruzar a altitude de entrada), a queima gasta todo o combustível (21.225 mB) em 35 ticks sem chegar lá: a nave não tem Δv para descer desta órbita com o combustível que sobra da subida.
+- Corrigido no caminho (não commitado): a conversão de nave para a entidade perdia a flag de nave (`setShip(true)` no `YardToRocketJob`); com ela a entidade chega no ponto previsto (desvio 0,0 bloco).
+- Não verificado: pouso e desmontagem (a batida interrompe a descida). Patch fora do commit: scratchpad desorbita-wip-3.patch.
+- Decisão pendente: combustível cheio no começo da desorbitação (teste), órbita mais baixa antes da queima, ou outro alvo de entrada.
+
+### Desorbitação com reabastecimento e piloto de descida (28/10/2026, rodada seguinte)
+
+- Reabastecida em órbita, como um jogador faria (só no teste): 128.000 mB no começo da desorbitação. A queima retrógrada gastou 3.593 mB em 56 ticks (periastro 5.375 -> 1.005 blocos, alvo 960).
+- Piloto de descida (`MissionPilot.earthEntry`, fase EARTH_ENTRY, a mesma do pouso da Terra) ligado à nave convertida: não rodou. O autoteste não viu a nave na overworld depois da conversão (a checagem ficou com nenhuma nave em 20 mil ticks); a nave bateu a 24,5 b/t no ponto previsto (dano 3.744 PV). O motivo (tempo entre a conversão e a entidade aparecer na lista da overworld) não foi achado.
+- Não verificado: pouso, desmontagem, NBT e combustível da descida.
+- Patch fora do commit: scratchpad desorbita-wip-4.patch.
+
+### Desorbitação real: resultado final (28/10/2026)
+
+- **Diagnóstico do "nave não vista"**: a entidade existia. A conversão estaleiro -> entidade cria a nave na overworld cerca de 100 ticks de job ANTES de a nave sair do `ShipRegistry`; o autoteste só procurava depois da saída do registro e, nesse intervalo, a nave (sem comando) já tinha batido a 24 b/t e sumido. O piloto também nunca rodava porque o cenário religava o `MissionDevtest` só depois do `sd_done`. Correção: o piloto da descida (`ShipDescentDevtest.startPilot`) começa na primeira vez que a entidade `isShip()` aparece na overworld, com `setDevtestPilot(true)`; o desvio de posição é o medido nesse instante; o cenário só espera o marco `end` (pouso).
+- **Por que o pouso no motor existente não bastava**: a nave entra na atmosfera (altitude 580) com 35 b/t de velocidade horizontal ao chão e só 0,3 b/t² de empuxo. A descida no motor (`lunarDescent`) limita a frenagem horizontal ao que sobra do empuxo vertical (quase nada) e o nariz ainda precisava girar para cima; a nave bateu.
+- **Solução** (`MissionPilot.shipBrake`, só para naves sem paraquedas): prioridade invertida. O empuxo vertical segura uma descida lenta (alvo de 0,5 a 3 b/t conforme a altura) e todo o resto freia a velocidade horizontal ao chão; abaixo de 2,5 b/t a descida no motor assume.
+- **Medido** (`shipdescent`, 55 verificações, 0 falhas): queima retrógrada 56 ticks, 3.593 mB, periastro 5.375 -> 1.005 blocos; frenagem horizontal 35 -> 2,4 b/t em ~110 ticks (altura 591 -> 298); pouso em ~218 ticks com velocidade vertical de toque -0,30 b/t, horizontal 0,00, inclinação 0,75 graus; 59 blocos de volta, cada um igual à foto, 30 itens do baú, tanques 67.949 mB iguais ao da nave, nenhum item solto, tripulante no lugar relativo certo (diferença 0,000) e sem dano.
+- **Limites**: reabastecimento em órbita só no teste (128.000 mB); a circularização fecha em e 0,0176 (critério da nave < 0,02; < 0,01 não atingido) e o erro de proa chega a 35,8 graus no giro (registrado, não falha); a frenagem horizontal gasta ~46.000 mB (a nave sem paraquedas depende do motor).

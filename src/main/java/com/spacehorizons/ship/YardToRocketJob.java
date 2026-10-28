@@ -291,6 +291,8 @@ final class YardToRocketJob extends ConversionJob {
         }
         entity.setPortrait(portrait);
         entity.load(TagValueInput.create(ProblemReporter.DISCARDING, dest.registryAccess(), this.snapshot.rocket()));
+        // a flag de nave não vai no NBT do foguete do estaleiro: esta conversão é de nave, a entidade volta a ser nave
+        entity.setShip(true);
         entity.setFuelMb(fuel);
         Vec3 at = plan != null ? plan.pos() : this.snapshot.center();
         entity.setPos(at.x, at.y, at.z);
