@@ -523,3 +523,14 @@ Também verificados: cada observador recebe só os OUTROS (o piloto do foguete s
 - O foguete só é desenhado para os outros enquanto `isVirtual`; o piloto automático do jogador (`fly`) não recebe os outros veículos. Os veículos aparecem por cima dos corpos sem teste de profundidade contra eles (a 20 km da Terra nunca fica atrás dela).
 - Não verificado: servidor dedicado e vários jogadores; naves de 128x256x128 (varredura do casco no thread do servidor, medida só para 32x20x56); tremor entre pacotes com o veículo em órbita real (o autoteste congela os veículos para medir a geometria; o ajuste quadrático só tem teste da conta, não medida de quadro a quadro); impostor além de 5 km e a inclusão do estado a 20 km só por leitura de código.
 - No autoteste a distância entre nave e foguete, pedida a 306 blocos, saiu 228: a nave anda 60 blocos por tick até o `freeze` pegar e o foguete fica retido na chegada. A conta usa as posições reais do servidor.
+
+## Fase 2b, parte 2 (28/10/2026): corte proporcional e desorbitação. Resultado parcial
+
+- **Feito e testado**: a lei do corte proporcional (ProportionalBurn: acelerador = Δv restante / (aceleração cheia × folga), sem passar do
+  alvo, convergência e estimativa de duração). ProportionalBurnTest 6/6. Ainda não ligada a nenhum roteiro.
+- **Não feito**: a circularização com o corte proporcional NÃO fecha a órbita no shipascent. Medido (3 rodadas): a queima começa no
+  apoastro, mas o apoastro se afasta (6.060 -> 9.600 -> 62.000 blocos em 50 ticks) e a órbita abre (excentricidade 1,01 contra 0,26
+  antes). A lei mira circ(apoastro) - v(apoastro) com o apoastro corrente, que foge enquanto a queima está ligada. Folga de 10 e de 3
+  ticks: mesmo resultado. O código de integração ficou fora do commit (WIP em desorbita-wip.patch, na pasta de trabalho do agente).
+- **Desorbitação**: não implementada nem medida; depende da circularização, que ainda não fecha.
+- **Mantido**: o shipascent e o shipdescent seguem como antes (partem do estado posto a 1.000 blocos).

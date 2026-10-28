@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 27/10/2026.
+Última atualização: 28/10/2026.
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -31,7 +31,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 ## Próximos passos (em ordem)
 
 1. Naves 2c (EVA perto do casco).
-2. Desorbitação real no autoteste da descida (queima retrógrada saindo de órbita fechada) e corte proporcional na circularização.
+2. Desorbitação real no autoteste da descida e corte proporcional na circularização (lei pronta em `ProportionalBurn`; a circularização com ela não fecha a órbita, ver `docs/PLANO_NAVES.md`).
 3. Tiers: planetas distantes do sistema solar (etapa 4).
 
 ## Mapa geral
