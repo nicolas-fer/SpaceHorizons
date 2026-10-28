@@ -167,6 +167,28 @@ final class MissionPilot {
     }
 
     /**
+     * Restringe a queima da injeção ao trecho {@code [psiMinDeg, psiMaxDeg]} do arco de queima (ψ em I, graus). Para Mercúrio, onde o Δv de
+     * captura vai de 38 a 94 b/t ao longo do arco (menor perto da ponta final), o piloto espera o ponto em que a captura é menor.
+     */
+    MissionPilot burnPsiRange(double psiMinDeg, double psiMaxDeg) {
+        this.burnPsiMin = psiMinDeg;
+        this.burnPsiMax = psiMaxDeg;
+        return this;
+    }
+
+    private double burnPsiMin = Double.NaN;
+    private double burnPsiMax = Double.NaN;
+
+    private boolean psiAllowed(double psiDeg) {
+        if (Double.isNaN(this.burnPsiMin)) {
+            return true;
+        }
+        double span = this.burnPsiMax - this.burnPsiMin;
+        double relative = Math.toDegrees(Math.atan2(Math.sin(Math.toRadians(psiDeg - this.burnPsiMin)), Math.cos(Math.toRadians(psiDeg - this.burnPsiMin))));
+        return relative >= 0.0 && relative <= span;
+    }
+
+    /**
      * O que a viagem interplanetária mediu, para o autoteste conferir contra o {@link Planner} (NaN/0 onde a fase ainda não aconteceu).
      *
      * @param injectionTick tick do piloto em que a injeção começou; {@code injectionClock} o relógio
@@ -966,7 +988,7 @@ final class MissionPilot {
         // queima no MEIO da janela (erro de fase de até 1°, não os ±2° do plano) e longe das pontas do arco (ψ): perto delas a janela é estreita e o
         // solver da injeção tem menos raízes (na rodada 3 ele caía numa raiz falsa ali)
         if (this.marsPlan.burnNow() && Math.abs(this.marsPlan.phaseErrorDeg()) <= BURN_PHASE_TOLERANCE_DEG
-                && this.planner.insideArc(this.marsPlan.burnAngleDeg(), ARC_MARGIN)) {
+                && this.planner.insideArc(this.marsPlan.burnAngleDeg(), ARC_MARGIN) && psiAllowed(this.marsPlan.burnAngleDeg())) {
             BodyPhysics bp = BodyPhysics.of(st.body());
             double burn = this.stats.burnTime(s.fuelMb(), this.marsPlan.injectionDeltaV());
             Kepler.State mid = Kepler.propagate(bp.mu(), st.r(), st.v(), 0.5 * burn);

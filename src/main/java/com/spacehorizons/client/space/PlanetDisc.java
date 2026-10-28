@@ -57,6 +57,17 @@ public final class PlanetDisc {
         RGB.put(SolarSystem.MERCURY, 0xB8B0A2);
     }
 
+    /** Só autoteste: desliga o desenho dos discos para medir o quadro com e sem eles ({@code skydiscs}). */
+    private static volatile boolean enabled = true;
+
+    public static void setEnabled(boolean on) {
+        enabled = on;
+    }
+
+    public static boolean enabled() {
+        return enabled;
+    }
+
     private static final Map<SolarSystem.Body, PlanetDisc> DISCS = new java.util.IdentityHashMap<>();
 
     private final int rgb;

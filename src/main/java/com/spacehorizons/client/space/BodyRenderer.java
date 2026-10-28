@@ -257,6 +257,9 @@ final class BodyRenderer {
      */
     private void drawPlanetDiscs(SkyObserver observer, SolarSystem.@Nullable Body home, CameraRenderState camera, RenderTarget main,
             Vector3f forward, double halfDiagonal, double pixelAngle, double camY) {
+        if (!PlanetDisc.enabled()) {
+            return;
+        }
         double[] sun = new double[3];
         observer.sun(sun);
         double fade = home == null ? 1.0
