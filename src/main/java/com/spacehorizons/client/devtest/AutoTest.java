@@ -6525,7 +6525,7 @@ public final class AutoTest {
         discView("a1_venus_terra_entardecer", SolarSystem.VENUS, () -> skyVenusClock);
         discView("a2_mercurio_terra_entardecer", SolarSystem.MERCURY, () -> skyMercuryClock);
         cmd(10, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + 30_000.0 + SpaceDimension.Y_BIAS));
-        step(120, mc -> logSpace(mc, "skydiscs no espaço"));
+        step(300, mc -> logSpace(mc, "skydiscs no espaço"));
         discView("b1_venus_espaco", SolarSystem.VENUS, () -> skyVenusClock);
         discView("b2_mercurio_espaco", SolarSystem.MERCURY, () -> skyMercuryClock);
         step(40, mc -> {
@@ -6539,13 +6539,17 @@ public final class AutoTest {
         step(2, mc -> mc.player.connection.sendCommand("time set " + clock.getAsLong()));
         step(20, mc -> SkyDiscDevtest.aim(mc, planet));
         step(2, mc -> com.spacehorizons.client.space.PlanetDisc.setEnabled(false));
-        step(8, ShipSeeDevtest::capture);
+        step(8, mc -> {
+            SkyDiscDevtest.aim(mc, planet);
+            ShipSeeDevtest.capture(mc);
+        });
         tickerStep(0, mc -> ShipSeeDevtest.captured());
         step(1, mc -> {
             seeBase = ShipSeeDevtest.take();
             com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
         });
         step(8, mc -> {
+            SkyDiscDevtest.aim(mc, planet);
             ShipSeeDevtest.capture(mc);
             grab(mc, "skydiscs_" + name);
         });
