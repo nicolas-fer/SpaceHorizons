@@ -5448,6 +5448,10 @@ public final class AutoTest {
         step(10, ShipAscentDevtest::assemble);
         tickerStep(5, waitFor("sa_assembled", 200));
         step(5, ShipDescentDevtest::photo);
+        // Overworld, jogador no convés da nave no chão (Distant Horizons ligado): o tranco de dano tem de chegar igual a todas as camadas
+        step(20, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+        tickerStep(0, mc -> ShipSkyDevtest.bobShots(mc, "solo", 2, 10));
+        step(20, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
         step(10, ShipAscentDevtest::climb);
         tickerStep(5, waitFor("sa_half", 6_000));
         tickerStep(5, waitFor("sa_frozen", 6_000));
@@ -5481,6 +5485,12 @@ public final class AutoTest {
             step(20, ShipSkyDevtest::aimAtLimb);
             step(1, ShipSkyDevtest::startSpin);
             tickerStep(0, mc -> ShipSkyDevtest.spun(mc, 30, 6.0, tag + " órbita"));
+            // balanço dos passos e tranco do dano: o disco da Terra, a Lua e o halo andam juntos (prints a cada tick, medidos em pixels fora do jogo)
+            for (int mode = 0; mode <= 2; mode++) {
+                int m = mode;
+                step(20, ShipSkyDevtest::aimAtLimb);
+                tickerStep(0, mc -> ShipSkyDevtest.bobShots(mc, tag, m, m == 0 ? 2 : 12));
+            }
         }
         // (b) a descida (nave-entidade com o jogador no convés) fica fora: o embarque confiável é o do shipseam; ver STATUS.md
         step(20, mc -> {

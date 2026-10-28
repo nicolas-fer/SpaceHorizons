@@ -1,10 +1,12 @@
 package com.spacehorizons.client.devtest;
 
 import org.joml.Matrix3d;
+import org.joml.Matrix4fc;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 
 import com.spacehorizons.SpaceHorizons;
+import com.spacehorizons.client.FrameBob;
 import com.spacehorizons.client.space.BodyClient;
 import com.spacehorizons.client.space.SkyObserver;
 import com.spacehorizons.client.space.SpaceSun;
@@ -43,7 +45,11 @@ final class ShipSkyDevtest {
 
     /** Direção da Terra nos eixos locais da nave (a mesma do céu desenhado), vista do observador do quadro. */
     static Vec3 earthLocal(Minecraft mc) {
-        double clock = SpaceSun.clock(mc.level);
+        return earthLocal(mc, SpaceSun.clock(mc.level));
+    }
+
+    /** O mesmo, no instante do relógio dado (o do quadro desenhado, para medir o disco sem a deriva da órbita entre o tick e o quadro). */
+    static Vec3 earthLocal(Minecraft mc, double clock) {
         SkyObserver observer = SkyObserver.of(mc.level, mc.player.getX(), mc.player.getY(), mc.player.getZ(), clock).orElseThrow();
         var a = observer.apparent(SolarSystem.EARTH);
         return new Vec3(a.x(), a.y(), a.z());
@@ -59,7 +65,27 @@ final class ShipSkyDevtest {
     /** Liga o diagnóstico do céu no cliente (guarda as vistas de cada quadro). */
     static void enable() {
         BodyClient.diagOn = true;
+        try {
+            // o Distant Horizons: guarda o roll da projeção e da vista que ele recebe do vanilla (graus), para comparar com o balanço do quadro
+            com.seibel.distanthorizons.api.methods.events.DhApiEventRegister.on(com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeRenderEvent.class,
+                    new com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeRenderEvent() {
+                        @Override
+                        public void beforeRender(com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiCancelableEventParam<com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam> event) {
+                            var proj = event.value.mcProjectionMatrix;
+                            var view = event.value.mcModelViewMatrix;
+                            dhProjRoll = Math.toDegrees(Math.atan2(proj.m10, proj.m00));
+                            dhViewRoll = Math.toDegrees(Math.atan2(view.m10, view.m00));
+                            dhFrames++;
+                        }
+                    });
+        } catch (Throwable t) {
+            SpaceHorizons.LOGGER.info(TAG + "DH indisponível para o diagnóstico: {}", t.toString());
+        }
     }
+
+    private static volatile double dhProjRoll = Double.NaN;
+    private static volatile double dhViewRoll = Double.NaN;
+    private static volatile long dhFrames;
 
     /** Maior diferença entre elementos de duas matrizes 3x3 (em ordem de linhas), em radianos: mede o desvio angular entre as duas vistas. */
     private static double viewDiff(double[] a, double[] b) {
@@ -90,11 +116,16 @@ final class ShipSkyDevtest {
             return;
         }
         double layerDiff = layerDiffDegrees();
-        Vec3 l = earthLocal(mc);
+        Vec3 l = earthLocal(mc, BodyClient.diagClock());
         // a direção da Terra nos eixos da vista do estágio
         double cx = stage[0] * l.x + stage[1] * l.y + stage[2] * l.z;
         double cy = stage[3] * l.x + stage[4] * l.y + stage[5] * l.z;
         double cz = stage[6] * l.x + stage[7] * l.y + stage[8] * l.z;
+        // o balanço de passos e o tranco do dano entram na projeção do vanilla (FrameBob): a esperada leva a mesma matriz
+        org.joml.Vector3f v = FrameBob.matrix().transformDirection((float) cx, (float) cy, (float) cz, new org.joml.Vector3f());
+        cx = v.x;
+        cy = v.y;
+        cz = v.z;
         double expX = cx / -cz * BodyClient.diagM00();
         double expY = cy / -cz * BodyClient.diagM11();
         double halfH = mc.getWindow().getScreenHeight() / 2.0;
@@ -176,6 +207,39 @@ final class ShipSkyDevtest {
         SpaceHorizons.LOGGER.info(TAG + "{}: giro contínuo {} graus/tick, {} quadros, desvio máximo corpos x estágio {} graus", label, f(degPerTick), frames, f(deg));
         check(label + ": giro contínuo, camadas na mesma vista", deg < LAYER_LIMIT_DEGREES && frames > 10,
                 "desvio máximo " + f(deg) + " graus em " + frames + " quadros (limite " + f(LAYER_LIMIT_DEGREES) + ")");
+        return true;
+    }
+
+    private static int bobTicks;
+
+    /**
+     * Balanço de passos e tranco de dano (o bug de 28/10/2026): com o limbo da Terra no centro da tela, tira um print por tick (modo 0 parado, 1
+     * andando, 2 levando dano) e registra a matriz de balanço do quadro; a posição do disco contra a do halo é medida nos prints
+     * (autoteste de pixels em scratch). {@code SH_NOBOB=1} reproduz o comportamento de antes da correção.
+     */
+    static boolean bobShots(Minecraft mc, String tag, int mode, int ticks) {
+        FrameBob.disabled = "1".equals(System.getenv("SH_NOBOB"));
+        if (bobTicks == 0) {
+            if (mode == 1) {
+                startWalk(mc, false, true);
+            } else if (mode == 2) {
+                mc.player.connection.sendCommand("damage @s 1");
+            }
+        }
+        bobTicks++;
+        Matrix4fc m = FrameBob.matrix();
+        String name = "sky_" + tag + "_" + (mode == 0 ? "parado" : mode == 1 ? "andando" : "dano") + "_" + String.format("%02d", bobTicks);
+        SpaceHorizons.LOGGER.info(TAG + "{}: balanço do quadro: translação ({}, {}, {}), roll {} graus, hurtTime {}", name, f(m.m30()), f(m.m31()), f(m.m32()),
+                f(Math.toDegrees(Math.atan2(m.m01(), m.m00()))), mc.player.hurtTime);
+        SpaceHorizons.LOGGER.info(TAG + "{}: DH recebeu projeção roll {} graus, vista roll {} graus ({} quadros do DH)", name, f(dhProjRoll), f(dhViewRoll), dhFrames);
+        net.minecraft.client.Screenshot.grab(mc.gameDirectory, "autotest_" + name + ".png", mc.gameRenderer.mainRenderTarget(), 1, msg -> { });
+        if (bobTicks < ticks) {
+            return false;
+        }
+        bobTicks = 0;
+        mc.options.keyUp.setDown(false);
+        mc.options.keyLeft.setDown(false);
+        mc.options.keyRight.setDown(false);
         return true;
     }
 }
