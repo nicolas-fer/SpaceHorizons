@@ -6664,6 +6664,8 @@ public final class AutoTest {
             EvaDevtest.drive(mc, EvaDevtest.outsideSpot(EvaDevtest.box(mc), 60.0));
             return false;
         }));
+        // a ligação chega por pacote depois da troca de nível: espera o relativo antes das conferências da correia
+        tickerStep(0, waitUntil(c + "F ligado à nave ao chegar ao espaço", 60, mc -> com.spacehorizons.client.eva.EvaClient.relative() != null));
         // as conferências da correia são no tick da chegada: o jogador anda ~0,1 b/t no relativo, e 20 ticks dariam ~2 blocos de deriva
         step(1, mc -> EvaDevtest.checkInSpace(mc, c + "F no espaço, na posição da nave (a distância ao centro bate com a do estaleiro)"));
         step(1, mc -> EvaDevtest.checkBridge(mc, c + "F a correia: erro de posição (até 1,5 bloco) e de velocidade relativa à nave (até 0,05 b/t)", 1.5));
@@ -6675,7 +6677,16 @@ public final class AutoTest {
         step(5, EvaDevtest::mark);
         step(60, mc -> EvaDevtest.checkRelDrift(mc, c + "F solto no espaço, o relativo à nave deriva linear (rel0 + relVel·n, sem jato)"));
 
-        // G. VOLTA AO ESTALEIRO: a nave vem para o jogador; ao se aproximar a menos de 48 blocos ele volta, no ponto equivalente
+        // F2. EVA LIGADA LONGA: solto e parado por 600 ticks no espaço, com a nave voando (ela anda milhares de blocos na dimensão). A entidade
+        // fica na âncora da ligação; a posição virtual fica a |rel| da nave
+        step(5, EvaDevtest::markLinked);
+        tickerStep(0, waitUntil(c + "F2 ligado por 600 ticks no espaço", 700, mc -> EvaDevtest.linkedElapsed(mc) >= 600));
+        step(1, mc -> EvaDevtest.checkLinked(mc, c + "F2 EVA ligada longa: a entidade fica perto da âncora, a nave anda milhares de blocos e a posição virtual fica a |rel| dela",
+                600.0));
+
+        // G. VOLTA AO ESTALEIRO: a nave vem para o jogador; ao se aproximar a menos de 48 blocos ele volta, no ponto equivalente.
+        // O vácuo gastou o tanque do traje na espera longa de F2 (sem oxigênio o jato não responde): recarrega antes
+        step(5, EvaDevtest::dressUp);
         tickerStep(0, waitUntil(c + "G voltou ao estaleiro ao se aproximar da nave", 2000, mc -> {
             if (com.spacehorizons.ship.ShipYard.is(mc.level)) {
                 return true;

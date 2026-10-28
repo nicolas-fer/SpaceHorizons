@@ -12,6 +12,7 @@ import com.spacehorizons.ship.block.ShipAirlockBlock;
 import com.spacehorizons.ship.eva.EvaJet;
 import com.spacehorizons.ship.eva.EvaLink;
 import com.spacehorizons.ship.eva.EvaSetup;
+import com.spacehorizons.ship.eva.EvaTransfers;
 import com.spacehorizons.ship.eva.EvaZones;
 import com.spacehorizons.space.SpaceDimension;
 import com.spacehorizons.space.flight.FrameBridge;
@@ -67,6 +68,11 @@ final class EvaDevtest {
     private static double lastSpaceCenterDistance = Double.NaN;
     private static double lastYardRelativeSpeed = Double.NaN;
     private static double lastSpaceRelativeSpeed = Double.NaN;
+    /** Início da conferência de EVA ligada longa (ver {@link #markLinked}): âncora, relativo de partida, entidade, tempo e nave. */
+    private static EvaLink.Anchor linkAnchor;
+    private static V3 linkRel0 = V3.ZERO;
+    private static long linkTime;
+    private static double[] linkShip;
 
     private EvaDevtest() {
     }
@@ -144,7 +150,8 @@ final class EvaDevtest {
 
     /**
      * A posição do jogador e o centro da nave 1 no MESMO tick do servidor: {x, y, z} do jogador, depois {x, y, z} e a velocidade do centro. A nave
-     * anda ~80 b/t, então duas leituras separadas (uma para o jogador, outra para a nave) dão erros de dezenas de blocos.
+     * anda ~80 b/t, então duas leituras separadas (uma para o jogador, outra para a nave) dão erros de dezenas de blocos. Ligado à nave, o jogador
+     * é a posição VIRTUAL dele (a entidade fica na âncora e não anda com a nave).
      */
     static double[] spaceReading(Minecraft mc) {
         return ShipDevtest.onServer(mc, server -> {
@@ -152,8 +159,58 @@ final class EvaDevtest {
             ShipFlightTicker.Live live = ShipFlightTicker.live(1);
             ShipFlight.State s = live.state();
             FrameBridge.Local l = FrameBridge.toSpaceDimension(s.orbit().body(), live.clockAfterStep(), live.rate(), s.orbit().r(), s.orbit().v());
-            return new double[] {p.getX(), p.getY(), p.getZ(), l.x(), l.y(), l.z(), l.vx(), l.vy(), l.vz()};
+            V3 virtual = EvaTransfers.virtualPosition(server, p);
+            // sem ligação no servidor neste tick (a entidade está na âncora, longe da nave): a leitura não vale, e NaN deixa isso claro
+            double px = virtual == null ? Double.NaN : virtual.x();
+            double py = virtual == null ? Double.NaN : virtual.y();
+            double pz = virtual == null ? Double.NaN : virtual.z();
+            return new double[] {px, py, pz, l.x(), l.y(), l.z(), l.vx(), l.vy(), l.vz()};
         });
+    }
+
+    /** Início da EVA ligada longa: a âncora, o relativo, a entidade, a nave e o tempo de jogo, para a conferência depois. */
+    static void markLinked(Minecraft mc) {
+        linkAnchor = EvaClient.anchor();
+        EvaLink.Rel r = EvaClient.relative();
+        linkRel0 = r == null ? V3.ZERO : r.rel();
+        linkTime = mc.level.getGameTime();
+        linkShip = shipSpace(mc);
+    }
+
+    /** Ticks desde {@link #markLinked}. */
+    static long linkedElapsed(Minecraft mc) {
+        return mc.level.getGameTime() - linkTime;
+    }
+
+    /**
+     * EVA ligada longa (espaço, sobrevivência, nave voando): depois de {@code ticks} desde o início, a ENTIDADE do jogador fica a menos de
+     * {@code maxMoved} blocos da âncora (ela não viaja com a nave, que anda milhares de blocos na dimensão); a entidade bate com a âncora do
+     * relativo atual; e a posição VIRTUAL dele está à distância |rel| do centro da nave.
+     */
+    static void checkLinked(Minecraft mc, String label, double maxMoved) {
+        Snap s = snap(mc);
+        EvaLink.Rel r = EvaClient.relative();
+        EvaLink.Anchor a = EvaClient.anchor();
+        if (r == null || a == null || linkAnchor == null) {
+            ShipDevtest.check(label, false, "sem ligação à nave");
+            return;
+        }
+        double[] ship = shipSpace(mc);
+        double shipMoved = Math.sqrt(Math.pow(ship[0] - linkShip[0], 2) + Math.pow(ship[1] - linkShip[1], 2) + Math.pow(ship[2] - linkShip[2], 2));
+        double moved = s.pos().distanceTo(vec(linkAnchor.entity(linkRel0)));
+        double consistency = s.pos().distanceTo(vec(a.entity(r.rel())));
+        double[] reading = spaceReading(mc);
+        double virtualDist = Math.sqrt(Math.pow(reading[0] - reading[3], 2) + Math.pow(reading[1] - reading[4], 2) + Math.pow(reading[2] - reading[5], 2));
+        double errRel = Math.abs(virtualDist - r.rel().length());
+        ShipDevtest.check(label, linkedElapsed(mc) >= 600 && s.space() && !mc.player.isCreative() && moved < maxMoved && consistency < 0.5
+                && errRel <= 0.5 && shipMoved > 1000.0,
+                String.format(java.util.Locale.ROOT,
+                        "%d ticks: entidade a %.2f da âncora (limite %.0f), %.2f do ponto esperado pelo relativo, nave andou %.0f na dimensão, distância virtual %.3f (|rel| %.3f, erro %.3f)",
+                        linkedElapsed(mc), moved, maxMoved, consistency, shipMoved, virtualDist, r.rel().length(), errRel));
+    }
+
+    private static Vec3 vec(V3 v) {
+        return new Vec3(v.x(), v.y(), v.z());
     }
 
     /** Distância do jogador ao centro da nave 1 no espaço, na mesma leitura (ver {@link #spaceReading}). */
@@ -164,7 +221,10 @@ final class EvaDevtest {
 
     /** Guarda a distância ao centro da nave no último tick no espaço (a referência da volta). */
     static void recordSpace(Minecraft mc) {
-        lastSpaceCenterDistance = spaceCenterDistance(mc);
+        double d = spaceCenterDistance(mc);
+        if (!Double.isNaN(d)) {
+            lastSpaceCenterDistance = d;
+        }
     }
 
     /** O estado de voo da nave 1 no espaço: {x, y, z, vx, vy, vz} do centro de massa, na dimensão de espaço. */
