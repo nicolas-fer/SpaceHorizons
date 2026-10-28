@@ -544,3 +544,10 @@ Também verificados: cada observador recebe só os OUTROS (o piloto do foguete s
   por |Δv| pequeno ainda termina em 0,037 (ver log do shipascent). O código dessa rodada ficou em
   circ-raio-atual-wip.patch (pasta de trabalho do agente), fora do commit, porque o shipascent falharia.
 - Desorbitação: não medida.
+
+### Tentativa com a lei do periastro (28/10/2026, depois do commit da lei)
+
+- Feito e testado sem o jogo: `HorizontalBurn` (direção horizontal que segura a altitude, compartilhada com o `MissionPilot`) e o acelerador `clamp((alvo − periastro)/escala, 0,15, 1)`. `HorizontalBurnTest` integra a queima no apoastro com `FlightIntegrator` (e 0,26 cai abaixo de 0,008 sem a altitude cair mais de 2%).
+- Medido no `shipascent` (2 rodadas com o SAS em estabilizar e o empuxo manual): o erro de proa no coasto ficou em 0,11 grau com o sinal certo do comando (com o sinal trocado ia a 180 graus). Mas a queima não fecha a órbita: no começo o periastro está 45 mil blocos abaixo do apoastro (a órbita da subida passa dentro do planeta), o acelerador fica cheio, a excentricidade cai a 0,034 e depois sobe; o apoastro foge (6.000 -> 364.000 blocos) e a órbita abre (e 1,05). Com escala de 400 e de 30.000 blocos, o resultado é o mesmo. Critério e < 0,01 não atingido; `runClientTestShipascent` com 4 falhas, não commitado.
+- Desorbitação: não implementada nesta rodada (depende de uma órbita fechada que a circularização ainda não entrega). O rascunho do retrógrado e da queima até a entrada ficou fora do commit.
+- Próximo passo sugerido: a queima começar com o periastro já acima da superfície (por exemplo, circularizar com a lei de Δv do primeiro corte, ou checar a órbita da subida antes da troca).
