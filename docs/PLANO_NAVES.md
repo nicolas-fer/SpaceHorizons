@@ -534,3 +534,13 @@ Também verificados: cada observador recebe só os OUTROS (o piloto do foguete s
   ticks: mesmo resultado. O código de integração ficou fora do commit (WIP em desorbita-wip.patch, na pasta de trabalho do agente).
 - **Desorbitação**: não implementada nem medida; depende da circularização, que ainda não fecha.
 - **Mantido**: o shipascent e o shipdescent seguem como antes (partem do estado posto a 1.000 blocos).
+
+### Tentativas de circularização (28/10/2026, depois do commit da lei)
+
+- Apoastro como alvo (vcirc(ra) - v(ra)), queima começando 34 ticks antes do apoastro: o apoastro salta (6.060 -> 3,9 milhões).
+- Mesmo alvo, queima começando no apoastro: o apoastro ainda foge (6.100 -> 62.000 em 50 ticks), excentricidade 1,01.
+- Alvo no raio atual (vcirc(r) - h/r), folga 3 ticks, parada com v radial pequena: a órbita fica ligada e a excentricidade cai de 0,26 para
+  0,037 (apoastro 10.192, periastro 2.090 blocos de altitude), mas a queima para antes de fechar; critério < 0,01 não atingido. Parada
+  por |Δv| pequeno ainda termina em 0,037 (ver log do shipascent). O código dessa rodada ficou em
+  circ-raio-atual-wip.patch (pasta de trabalho do agente), fora do commit, porque o shipascent falharia.
+- Desorbitação: não medida.
