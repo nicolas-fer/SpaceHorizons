@@ -1,5 +1,6 @@
 package com.spacehorizons.space.flight;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -80,6 +81,13 @@ public final class Planner {
     public static final Planner EARTH_TO_MERCURY = new Planner(SolarSystem.EARTH, SolarSystem.MERCURY, 27.5, 57.5, true);
     /** Altitude da órbita de captura usada na estimativa do Δv de captura (estimativa, como a órbita baixa da Terra). */
     public static final double CAPTURE_ALTITUDE = 5_000.0;
+    /** Os destinos do painel do foguete, na ordem em que a tecla de destino os percorre: Marte, Vênus, Mercúrio. */
+    public static final List<Planner> DESTINATIONS = List.of(EARTH_TO_MARS, EARTH_TO_VENUS, EARTH_TO_MERCURY);
+
+    /** O planejador do destino de índice {@code index} (módulo o número de destinos, então qualquer byte vale). */
+    public static Planner destinationAt(int index) {
+        return DESTINATIONS.get(Math.floorMod(index, DESTINATIONS.size()));
+    }
 
     private final SolarSystem.Body origin;
     private final SolarSystem.Body destination;

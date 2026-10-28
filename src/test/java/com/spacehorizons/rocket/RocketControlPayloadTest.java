@@ -29,7 +29,7 @@ class RocketControlPayloadTest {
         assertEquals(-1.0F, limpo.yaw());
         assertEquals(0.0F, limpo.roll());
         assertEquals(1.0F, limpo.throttle());
-        assertEquals(0x1F, limpo.flags(), "só os 5 bits conhecidos");
+        assertEquals(0x3F, limpo.flags(), "só os 6 bits conhecidos");
         assertEquals(0.0F, new RocketControlPayload(0, 0, 0, -2.0F, (byte) 0).sanitized().throttle());
         assertEquals(0.0F, new RocketControlPayload(0, 0, 0, Float.POSITIVE_INFINITY, (byte) 0).sanitized().throttle());
     }

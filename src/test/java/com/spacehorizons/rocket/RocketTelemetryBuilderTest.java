@@ -2,6 +2,7 @@ package com.spacehorizons.rocket;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -110,5 +111,63 @@ class RocketTelemetryBuilderTest {
         assertTrue(t.heldForChunks());
         assertEquals(FlightMode.PARACHUTE.ordinal(), t.flightMode());
         assertEquals(400.0, t.altitude(), 1e-6);
+    }
+
+    private static FlightState lowOrbit(double clock) {
+        double r = EARTH.radius() + 5_600.0;
+        double psi = Math.sqrt(EARTH.mu() / (r * r * r)) * clock;
+        V3 pos = new V3(r * Math.cos(psi), 0.0, r * Math.sin(psi));
+        V3 tangent = new V3(-Math.sin(psi), 0.0, Math.cos(psi));
+        return new FlightState(SolarSystem.EARTH, pos, tangent.times(EARTH.circularSpeed(r)), 20_000.0, 0.0, 0.0);
+    }
+
+    private static RocketTelemetryPayload buildFor(FlightState s, double clock, int destination) {
+        return RocketTelemetryBuilder.build(s, FlightMode.FLIGHT, SasMode.PROGRADE, 0.0, true, STATS, clock, 1.0, false, (byte) 0, (byte) 0, destination);
+    }
+
+    @Test
+    void theInterplanetaryPlanFollowsTheChosenDestination() {
+        double clock = 1_000.0;
+        FlightState s = lowOrbit(clock);
+        RocketTelemetryPayload mars = buildFor(s, clock, 0);
+        RocketTelemetryPayload venus = buildFor(s, clock, 1);
+        RocketTelemetryPayload mercury = buildFor(s, clock, 2);
+        assertEquals(0, mars.marsDestination());
+        assertEquals(1, venus.marsDestination());
+        assertEquals(2, mercury.marsDestination());
+        for (RocketTelemetryPayload t : new RocketTelemetryPayload[] {mars, venus, mercury}) {
+            assertEquals(com.spacehorizons.space.flight.Planner.Status.OK.ordinal(), t.marsStatus());
+            assertTrue(t.marsDeltaV() > 25.0 && t.marsDeltaV() < 40.0, "Δv da injeção: " + t.marsDeltaV());
+            assertTrue(t.marsTransferTicks() > 20_000.0 && t.marsTransferTicks() < 200_000.0, "tempo de voo: " + t.marsTransferTicks());
+        }
+        // cada destino tem a sua fase ideal e o seu tempo de voo (Vênus e Mercúrio saem para dentro, Marte para fora)
+        assertTrue(mars.marsPhaseIdeal() != venus.marsPhaseIdeal() && venus.marsPhaseIdeal() != mercury.marsPhaseIdeal());
+        assertTrue(Math.abs(mars.marsTransferTicks() - mercury.marsTransferTicks()) > 1_000.0);
+        // índice fora da lista dá a volta (o byte do NBT é confiável, mas nada quebra)
+        assertEquals(1, buildFor(s, clock, 4).marsDestination());
+        assertEquals(2, buildFor(s, clock, -1).marsDestination());
+    }
+
+    @Test
+    void thePlanIsOnlyBuiltAroundTheEarth() {
+        double r = BodyPhysics.of(SolarSystem.MOON).radius() + 1_000.0;
+        FlightState moon = new FlightState(SolarSystem.MOON, new V3(r, 0, 0), new V3(0, 0, BodyPhysics.of(SolarSystem.MOON).circularSpeed(r)), 20_000.0, 0.0, 0.0);
+        assertEquals(-1, buildFor(moon, 1_000.0, 1).marsStatus());
+    }
+
+    @Test
+    void theExpensivePlanIsReusedWithinTheSameTickAndRebuiltAfter() {
+        RocketTelemetryBuilder.PlanCache cache = new RocketTelemetryBuilder.PlanCache();
+        double clock = 2_000.0;
+        FlightState s = lowOrbit(clock);
+        var venus = com.spacehorizons.space.flight.Planner.EARTH_TO_VENUS;
+        var first = cache.get(venus, s, clock, 1.0);
+        assertSame(first, cache.get(venus, s, clock, 1.0), "mesmo par, relógio e ponto: a mesma conta");
+        assertSame(first, cache.get(venus, s, clock + RocketTelemetryBuilder.PlanCache.REUSE_TICKS, 1.0));
+        assertEquals(1, cache.computations);
+        cache.get(com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, s, clock, 1.0);
+        assertEquals(2, cache.computations, "outro destino: conta nova");
+        cache.get(com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, s, clock + 50.0, 1.0);
+        assertEquals(3, cache.computations, "relógio adiante demais: conta nova");
     }
 }

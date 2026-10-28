@@ -5,7 +5,6 @@ import com.spacehorizons.space.flight.AttitudeMath.SasMode;
 import com.spacehorizons.space.flight.BodyPhysics;
 import com.spacehorizons.space.flight.FlightState;
 import com.spacehorizons.space.flight.FrameBridge;
-import com.spacehorizons.space.flight.MarsPlanner;
 import com.spacehorizons.space.flight.Planner;
 import com.spacehorizons.space.flight.Orbit;
 import com.spacehorizons.space.flight.RocketStats;
@@ -17,7 +16,43 @@ import com.spacehorizons.space.flight.V3;
  * apoastro), velocidades, combustível e delta-v, TWR local e o planejador da Lua quando em órbita da Terra.
  */
 public final class RocketTelemetryBuilder {
+    /**
+     * O plano do painel custa de 1 a 40 ms por conta (a tabela de fase ideal de cada par é montada na primeira vez e guardada): o cache refaz a
+     * conta só quando o par, o relógio ou o ponto da órbita mudam o bastante para o resultado mudar, e não a cada telemetria de cada foguete.
+     */
+    static final PlanCache PLAN_CACHE = new PlanCache();
+
     private RocketTelemetryBuilder() {
+    }
+
+    /** Guarda o último plano calculado de um par: vale para o mesmo par, no mesmo relógio (ou até {@link #REUSE_TICKS} depois) e no mesmo ponto da órbita. */
+    static final class PlanCache {
+        /** Quantos ticks de relógio o plano guardado vale (a telemetria sai a cada 4 ticks; vários pilotos no mesmo ponto dividem a conta). */
+        static final double REUSE_TICKS = 2.0;
+        private Planner planner;
+        private double clock = Double.NaN;
+        private double rx;
+        private double ry;
+        private double rz;
+        private Planner.Plan plan;
+        /** Quantas contas de verdade foram feitas (testes). */
+        int computations;
+
+        synchronized Planner.Plan get(Planner planner, FlightState s, double clock, double clockRate) {
+            V3 r = s.r();
+            if (this.plan != null && planner == this.planner && clock >= this.clock && clock - this.clock <= REUSE_TICKS
+                    && Math.abs(r.x() - this.rx) < 1.0 && Math.abs(r.y() - this.ry) < 1.0 && Math.abs(r.z() - this.rz) < 1.0) {
+                return this.plan;
+            }
+            this.plan = planner.plan(s, clock, clockRate);
+            this.planner = planner;
+            this.clock = clock;
+            this.rx = r.x();
+            this.ry = r.y();
+            this.rz = r.z();
+            this.computations++;
+            return this.plan;
+        }
     }
 
     /**
@@ -33,6 +68,15 @@ public final class RocketTelemetryBuilder {
     /** Idem, com o estado da pré-carga do local de pouso ({@code landingState} 0, 1 ou 2 e a porcentagem de chunks carregados). */
     public static RocketTelemetryPayload build(FlightState s, FlightMode mode, SasMode sas, double throttle, boolean inSpace,
             RocketStats stats, double clock, double clockRate, boolean held, byte landingState, byte landingPercent) {
+        return build(s, mode, sas, throttle, inSpace, stats, clock, clockRate, held, landingState, landingPercent, 0);
+    }
+
+    /**
+     * Idem, com o destino escolhido no painel ({@code destination}: índice em {@link Planner#DESTINATIONS}, Marte, Vênus ou Mercúrio): o plano
+     * interplanetário da telemetria (campos {@code mars*}) é o do par Terra → destino, com a janela, o Δv da injeção e o tempo de voo.
+     */
+    public static RocketTelemetryPayload build(FlightState s, FlightMode mode, SasMode sas, double throttle, boolean inSpace,
+            RocketStats stats, double clock, double clockRate, boolean held, byte landingState, byte landingPercent, int destination) {
         BodyPhysics bp = BodyPhysics.of(s.body());
         V3 r = s.r();
         V3 up = r.unit();
@@ -66,8 +110,10 @@ public final class RocketTelemetryBuilder {
         float marsDeltaV = 0.0F;
         boolean marsBurnNow = false;
         float marsTimeToBurn = Float.NaN;
+        float marsTransferTicks = Float.NaN;
+        byte destinationIndex = (byte) Math.floorMod(destination, Planner.DESTINATIONS.size());
         if (s.body() == SolarSystem.EARTH) {
-            Planner.Plan mars = MarsPlanner.plan(s, clock, clockRate);
+            Planner.Plan mars = PLAN_CACHE.get(Planner.destinationAt(destination), s, clock, clockRate);
             marsStatus = (byte) mars.status().ordinal();
             if (mars.usable()) {
                 marsPhaseNow = (float) mars.currentPhaseDeg();
@@ -75,6 +121,7 @@ public final class RocketTelemetryBuilder {
                 marsDeltaV = (float) mars.injectionDeltaV();
                 marsBurnNow = mars.burnNow();
                 marsTimeToBurn = (float) mars.timeToWindowTicks();
+                marsTransferTicks = (float) mars.transferTicks();
             }
         }
         // o foguete químico (Tier 1) com a conta de sempre; com motores do Tier 2, a carga por combustível (o painel mostra o total com massa)
@@ -86,6 +133,7 @@ public final class RocketTelemetryBuilder {
                 s.v().length(), apoapsis, periapsis, Math.toDegrees(orbit.inclination()), timeToApoapsis, fuelMb,
                 stats.fuelCapacityMb(), deltaV, twr, (float) throttle,
                 (byte) sas.ordinal(), (byte) mode.ordinal(), (float) s.heat(), (float) s.chute(), plannerStatus, phaseNow, phaseIdeal,
-                tliDeltaV, burnNow, held, landingState, landingPercent, marsStatus, marsPhaseNow, marsPhaseIdeal, marsDeltaV, marsBurnNow, marsTimeToBurn);
+                tliDeltaV, burnNow, held, landingState, landingPercent, marsStatus, marsPhaseNow, marsPhaseIdeal, marsDeltaV, marsBurnNow, marsTimeToBurn,
+                destinationIndex, marsTransferTicks);
     }
 }

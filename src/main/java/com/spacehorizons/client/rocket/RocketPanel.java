@@ -142,10 +142,11 @@ public final class RocketPanel {
             return y - 4;
         }
         boolean burn = t != null && t.marsBurnNow();
-        int height = 16 + rows.size() * ROW + 4;
+        int height = 16 + (rows.size() + 1) * ROW + 4;
         int width = leftWidth(font, t);
         box(g, x, y, width, height);
-        g.text(font, Component.translatable("hud.spacehorizons.rocket.mars.title"), x + 5, y + 4, burn && blink(tick) ? COLOR_GOOD : COLOR_TITLE);
+        g.text(font, Component.translatable("hud.spacehorizons.rocket.mars.title", Component.translatable(RocketPanelModel.destinationBodyKey(t))), x + 5,
+                y + 4, burn && blink(tick) ? COLOR_GOOD : COLOR_TITLE);
         int ry = y + 16;
         for (RocketPanelModel.Row row : rows) {
             Component label = Component.translatable(row.labelKey());
@@ -156,6 +157,7 @@ public final class RocketPanel {
             }
             ry += ROW;
         }
+        g.text(font, Component.translatable("hud.spacehorizons.rocket.mars.hint", RocketKeys.NEXT_DESTINATION.getTranslatedKeyMessage()), x + 5, ry, COLOR_LABEL);
         return y + height;
     }
 
@@ -171,6 +173,9 @@ public final class RocketPanel {
         for (RocketPanelModel.Row row : RocketPanelModel.marsPlannerRows(t)) {
             width = Math.max(width, needed(font, Component.translatable(row.labelKey()), row.value()));
         }
+        width = Math.max(width, font.width(Component.translatable("hud.spacehorizons.rocket.mars.hint", RocketKeys.NEXT_DESTINATION.getTranslatedKeyMessage())) + 12);
+        width = Math.max(width, font.width(Component.translatable("hud.spacehorizons.rocket.mars.title",
+                Component.translatable(RocketPanelModel.destinationBodyKey(t)))) + 12);
         width = Math.max(width, font.width(Component.translatable("hud.spacehorizons.rocket.title_flight", bodyName(t))) + 12);
         width = Math.max(width, font.width(Component.translatable("hud.spacehorizons.rocket.hint_landed", RocketKeys.DISASSEMBLE.getTranslatedKeyMessage())) + 12);
         return Math.max(width, font.width(Component.translatable("hud.spacehorizons.rocket.hint_flight", RocketKeys.NEXT_SAS.getTranslatedKeyMessage(),

@@ -19,13 +19,20 @@ public final class RocketControlLink {
     public static final int HEARTBEAT_TICKS = 5;
 
     /**
-     * As teclas de um tick. As seis primeiras e as duas de acelerador contínuo são "mantidas"; as cinco últimas são de
+     * As teclas de um tick. As seis primeiras e as duas de acelerador contínuo são "mantidas"; as seis últimas são de
      * borda (verdadeiras só no tick do aperto).
      */
     public record Keys(boolean forward, boolean backward, boolean left, boolean right, boolean rollLeft, boolean rollRight,
             boolean throttleUp, boolean throttleDown, boolean fullThrottle, boolean cutThrottle, boolean nextSas, boolean parachute,
-            boolean disassemble) {
+            boolean disassemble, boolean nextDestination) {
         public static final Keys NONE = new Keys(false, false, false, false, false, false, false, false, false, false, false, false, false);
+
+        /** Sem a tecla de destino do planejador (as 13 teclas de antes). */
+        public Keys(boolean forward, boolean backward, boolean left, boolean right, boolean rollLeft, boolean rollRight, boolean throttleUp,
+                boolean throttleDown, boolean fullThrottle, boolean cutThrottle, boolean nextSas, boolean parachute, boolean disassemble) {
+            this(forward, backward, left, right, rollLeft, rollRight, throttleUp, throttleDown, fullThrottle, cutThrottle, nextSas, parachute, disassemble,
+                    false);
+        }
     }
 
     private final RocketThrottle throttle = new RocketThrottle();
@@ -55,6 +62,9 @@ public final class RocketControlLink {
         }
         if (keys.disassemble) {
             flags |= RocketControlPayload.FLAG_DISASSEMBLE;
+        }
+        if (keys.nextDestination) {
+            flags |= RocketControlPayload.FLAG_NEXT_DESTINATION;
         }
         if (keys.fullThrottle && !keys.cutThrottle) {
             flags |= RocketControlPayload.FLAG_FULL_THROTTLE;
