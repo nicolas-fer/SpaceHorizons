@@ -8,9 +8,12 @@ import com.spacehorizons.space.SolarSystem;
  * <pre>
  *   Sol  ⊃  Terra  ⊃  Lua
  *   Sol  ⊃  Marte
+ *   Sol  ⊃  Vênus
+ *   Sol  ⊃  Mercúrio
  * </pre>
- * O estado é sempre relativo ao corpo dominante, então toda troca é EXATA em posição e velocidade absolutas (só muda a origem, e,
- * entre a Terra e o Sol, o referencial: I e H giram um em relação ao outro, ver {@link Heliocentric}).
+ * A árvore é LIDA dos corpos ({@link SolarSystem#childrenOf}, pelo {@link SolarSystem.Body#parent()}): o pai de cada um está
+ * no próprio corpo. O estado é sempre relativo ao corpo dominante, então toda troca é EXATA em posição e velocidade absolutas
+ * (só muda a origem, e, entre a Terra e o Sol, o referencial: I e H giram um em relação ao outro, ver {@link Heliocentric}).
  *
  * <h2>Dentro do sistema Terra-Lua (I)</h2>
  * A Lua anda em círculo kepleriano, a ~38 blocos/tick, e a velocidade relativa ao entrar na esfera dela é a da transferência menos
@@ -22,15 +25,26 @@ import com.spacehorizons.space.SolarSystem;
  * Entra na Lua a 95% do raio da esfera (91.457 blocos) e só volta à Terra a 105% (101.085).
  *
  * <h2>Entre o sol e os planetas (H)</h2>
- * O sol é o corpo dominante do espaço interplanetário e o estado dele (e o de Marte) vive em H, eixos que não giram:
+ * O sol é o corpo dominante do espaço interplanetário e o estado dele (e o dos planetas) vive em H, eixos que não giram:
  * <pre>
- *   Sol → Marte:  r' = r − centro_Marte(clock),  v' = v − velocidade_Marte(clock)               (mesmos eixos)
- *   Sol → Terra:  r' = Ry(θ_T)·(r − centro_Terra), v' = Ry(θ_T)·(v − velocidade_Terra)            (de H para I)
- *   Terra → Sol:  r' = centro_Terra + Ry(−θ_T)·r,  v' = velocidade_Terra + Ry(−θ_T)·v             (de I para H)
+ *   Sol → Planeta:  r' = r − centro_P(clock),  v' = v − velocidade_P(clock)                    (mesmos eixos)
+ *   Sol → Terra:    r' = Ry(θ_T)·(r − centro_Terra), v' = Ry(θ_T)·(v − velocidade_Terra)        (de H para I)
+ *   Terra → Sol:    r' = centro_Terra + Ry(−θ_T)·r,  v' = velocidade_Terra + Ry(−θ_T)·v         (de I para H)
  * </pre>
- * A Terra tem esfera de ~834.000 blocos (Laplace contra o sol) e Marte ~521.000; a da Lua cabe dentro da da Terra.
+ * A Terra tem esfera de ~834.000 blocos (Laplace contra o sol), Marte ~521.000, Vênus ~555.500 e Mercúrio ~101.400; a da Lua cabe
+ * dentro da da Terra.
+ *
+ * <h2>Dominância entre irmãos (D3)</h2>
+ * Duas esferas de planetas podem se sobrepor (a de Vênus e a da Terra, na conjunção, se sobrepõem 281.000 blocos). Quando o
+ * estado está dentro de mais de uma, o dominante é o de MENOR razão {@code r/SOI}, medida no próprio corpo: {@code ρ = |r|/SOI}.
+ * Para não oscilar na fronteira, a troca entre irmãos exige {@code ρ_novo < 0,95 · ρ_atual} (5% de histerese, como a de
+ * entrada e saída). Com isso, de dentro da Terra para dentro de Vênus, a troca acontece uma vez, e a volta só se a razão cair
+ * 5% abaixo da de Vênus. A troca passa pelo sol (duas trocas exatas em sequência, a segunda sem re-verificar a primeira).
  */
 public final class SoiTracker {
+    /** Fração da razão r/SOI que um irmão precisa ficar abaixo do corpo atual para a troca (a mesma histerese de 5%). */
+    private static final double SIBLING_MARGIN = 1.0 - FlightConstants.SOI_HYSTERESIS;
+
     private SoiTracker() {
     }
 
@@ -46,43 +60,119 @@ public final class SoiTracker {
      */
     public static FlightState update(FlightState s, double clock, double clockRate) {
         SolarSystem.Body body = s.body();
-        if (body == SolarSystem.EARTH) {
-            if (s.r().length() > BodyPhysics.of(SolarSystem.EARTH).soiExitRadius()) {
-                return earthToSun(s, clock, clockRate);
-            }
-            V3 center = position(SolarSystem.MOON, clock);
-            V3 relative = s.r().minus(center);
-            if (relative.length() < BodyPhysics.of(SolarSystem.MOON).soiEnterRadius()) {
-                return s.withBody(SolarSystem.MOON, relative, s.v().minus(velocity(SolarSystem.MOON, clock, clockRate)));
-            }
-            return s;
+        if (body != SolarSystem.SUN && s.r().length() > BodyPhysics.of(body).soiExitRadius()) {
+            return exit(s, body, clock, clockRate);
         }
-        if (body == SolarSystem.MOON) {
-            if (s.r().length() > BodyPhysics.of(SolarSystem.MOON).soiExitRadius()) {
-                return s.withBody(SolarSystem.EARTH, s.r().plus(position(SolarSystem.MOON, clock)),
-                        s.v().plus(velocity(SolarSystem.MOON, clock, clockRate)));
+        SolarSystem.Body child = dominantChild(s.r(), body, clock);
+        if (child != null) {
+            return enter(s, body, child, clock, clockRate);
+        }
+        if (body != SolarSystem.SUN && body.parent() == SolarSystem.SUN) {
+            SolarSystem.Body sibling = betterSibling(s.r(), body, clock);
+            if (sibling != null) {
+                return enter(exit(s, body, clock, clockRate), SolarSystem.SUN, sibling, clock, clockRate);
             }
-            return s;
-        }
-        if (body == SolarSystem.MARS) {
-            if (s.r().length() > BodyPhysics.of(SolarSystem.MARS).soiExitRadius()) {
-                return s.withBody(SolarSystem.SUN, s.r().plus(position(SolarSystem.MARS, clock)),
-                        s.v().plus(velocity(SolarSystem.MARS, clock, clockRate)));
-            }
-            return s;
-        }
-        // o sol: entra na esfera de Marte ou na da Terra
-        V3 marsCenter = position(SolarSystem.MARS, clock);
-        V3 toMars = s.r().minus(marsCenter);
-        if (toMars.length() < BodyPhysics.of(SolarSystem.MARS).soiEnterRadius()) {
-            return s.withBody(SolarSystem.MARS, toMars, s.v().minus(velocity(SolarSystem.MARS, clock, clockRate)));
-        }
-        V3 earthCenter = earthHelioPosition(clock);
-        V3 toEarth = s.r().minus(earthCenter);
-        if (toEarth.length() < BodyPhysics.of(SolarSystem.EARTH).soiEnterRadius()) {
-            return sunToEarth(s, toEarth, clock, clockRate);
         }
         return s;
+    }
+
+    /** Sai de {@code body} para o pai dele (um passo exato). */
+    private static FlightState exit(FlightState s, SolarSystem.Body body, double clock, double clockRate) {
+        if (body == SolarSystem.EARTH) {
+            return earthToSun(s, clock, clockRate);
+        }
+        if (body == SolarSystem.MOON) {
+            return s.withBody(SolarSystem.EARTH, s.r().plus(position(SolarSystem.MOON, clock)),
+                    s.v().plus(velocity(SolarSystem.MOON, clock, clockRate)));
+        }
+        // planeta do sol: de P para H, sem giro
+        return s.withBody(SolarSystem.SUN, s.r().plus(position(body, clock)), s.v().plus(velocity(body, clock, clockRate)));
+    }
+
+    /** Entra em {@code child}, filho de {@code parent}, a partir do estado de {@code parent} (um passo exato). */
+    private static FlightState enter(FlightState s, SolarSystem.Body parent, SolarSystem.Body child, double clock, double clockRate) {
+        if (parent == SolarSystem.SUN) {
+            if (child == SolarSystem.EARTH) {
+                return sunToEarth(s, s.r().minus(earthHelioPosition(clock)), clock, clockRate);
+            }
+            // planeta do sol: de H para P, sem giro
+            return s.withBody(child, s.r().minus(position(child, clock)), s.v().minus(velocity(child, clock, clockRate)));
+        }
+        // Terra → Lua
+        return s.withBody(child, s.r().minus(position(child, clock)), s.v().minus(velocity(child, clock, clockRate)));
+    }
+
+    /** O filho de {@code parent} cuja esfera de entrada (95%) contém {@code r} e de menor razão r/SOI; null se nenhum. */
+    private static SolarSystem.Body dominantChild(V3 r, SolarSystem.Body parent, double clock) {
+        SolarSystem.Body best = null;
+        double bestRatio = Double.POSITIVE_INFINITY;
+        for (SolarSystem.Body child : SolarSystem.childrenOf(parent)) {
+            BodyPhysics physics = BodyPhysics.of(child);
+            double distance = r.minus(centerIn(parent, child, clock)).length();
+            if (distance < physics.soiEnterRadius()) {
+                double ratio = distance / physics.soiRadius();
+                if (ratio < bestRatio) {
+                    best = child;
+                    bestRatio = ratio;
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Irmão de {@code body} (outro filho do sol) que tem o estado dentro da esfera de entrada dele e razão r/SOI menor que
+     * {@code 0,95 · ρ_atual}; null se nenhum. A razão do atual conta com o estado relativo ao próprio corpo.
+     */
+    private static SolarSystem.Body betterSibling(V3 r, SolarSystem.Body body, double clock) {
+        double current = r.length() / BodyPhysics.of(body).soiRadius();
+        SolarSystem.Body best = null;
+        double bestRatio = SIBLING_MARGIN * current;
+        for (SolarSystem.Body sibling : SolarSystem.childrenOf(SolarSystem.SUN)) {
+            if (sibling == body) {
+                continue;
+            }
+            BodyPhysics physics = BodyPhysics.of(sibling);
+            double distance = r.minus(siblingCenterIn(body, sibling, clock)).length();
+            if (distance < physics.soiEnterRadius()) {
+                double ratio = distance / physics.soiRadius();
+                if (ratio < bestRatio) {
+                    best = sibling;
+                    bestRatio = ratio;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** Centro de {@code child} no referencial de estado de {@code parent}: H para o sol como pai, I para a Terra como pai. */
+    private static V3 centerIn(SolarSystem.Body parent, SolarSystem.Body child, double clock) {
+        if (parent == SolarSystem.SUN) {
+            double[] out = new double[3];
+            child.heliocentricPositionAt(clock, out);
+            return V3.of(out);
+        }
+        return position(child, clock);
+    }
+
+    /**
+     * Centro do irmão {@code sibling} no referencial de {@code body} (um planeta do sol): em I se {@code body} é a Terra (o giro
+     * {@code Ry(θ_T)} entra só aqui), em H para os outros.
+     */
+    private static V3 siblingCenterIn(SolarSystem.Body body, SolarSystem.Body sibling, double clock) {
+        double[] hs = new double[3];
+        double[] hb = new double[3];
+        sibling.heliocentricPositionAt(clock, hs);
+        body.heliocentricPositionAt(clock, hb);
+        double dx = hs[0] - hb[0];
+        double dy = hs[1] - hb[1];
+        double dz = hs[2] - hb[2];
+        if (body == SolarSystem.EARTH) {
+            double[] i = new double[3];
+            Heliocentric.toEarthSystem(clock, dx, dy, dz, i);
+            return V3.of(i);
+        }
+        return new V3(dx, dy, dz);
     }
 
     /** Terra → Sol: a posição e a velocidade relativas à Terra (em I) viram heliocêntricas (em H). */
@@ -108,25 +198,38 @@ public final class SoiTracker {
 
     /**
      * Corpo dominante de um ponto absoluto de I (o sistema Terra-Lua, a Terra na origem), SEM histerese (para criar um estado a partir
-     * de uma posição, por exemplo ao entrar vindo da dimensão de espaço): a Lua dentro da esfera de Laplace dela, a Terra dentro da
-     * dela, Marte dentro da sua e o sol no resto.
+     * de uma posição, por exemplo ao entrar vindo da dimensão de espaço): a Lua dentro da esfera de Laplace dela; senão, entre as
+     * esferas dos planetas do sol que contêm o ponto, a de menor razão r/SOI; senão o sol.
      */
     public static SolarSystem.Body dominantAt(V3 absolute, double clock) {
-        if (absolute.length() < BodyPhysics.of(SolarSystem.EARTH).soiRadius()) {
-            if (absolute.minus(position(SolarSystem.MOON, clock)).length() < BodyPhysics.of(SolarSystem.MOON).soiRadius()) {
-                return SolarSystem.MOON;
+        SolarSystem.Body best = null;
+        double bestRatio = Double.POSITIVE_INFINITY;
+        for (SolarSystem.Body planet : SolarSystem.childrenOf(SolarSystem.SUN)) {
+            double distance = planet == SolarSystem.EARTH ? absolute.length() : absolute.minus(inEarthCenter(planet, clock)).length();
+            double soi = BodyPhysics.of(planet).soiRadius();
+            if (distance < soi && distance / soi < bestRatio) {
+                best = planet;
+                bestRatio = distance / soi;
             }
-            return SolarSystem.EARTH;
         }
-        double[] mars = new double[3];
-        Heliocentric.marsInEarthSystem(clock, mars);
-        if (absolute.minus(V3.of(mars)).length() < BodyPhysics.of(SolarSystem.MARS).soiRadius()) {
-            return SolarSystem.MARS;
+        if (best == null) {
+            return SolarSystem.SUN;
         }
-        return SolarSystem.SUN;
+        if (best == SolarSystem.EARTH && absolute.minus(position(SolarSystem.MOON, clock)).length()
+                < BodyPhysics.of(SolarSystem.MOON).soiRadius()) {
+            return SolarSystem.MOON;
+        }
+        return best;
     }
 
-    /** Posição do centro do corpo no referencial de estado do PAI dele (I para a Lua, H para Marte). */
+    /** Centro de um planeta do sol no sistema Terra-Lua (I), relativo à Terra. */
+    private static V3 inEarthCenter(SolarSystem.Body planet, double clock) {
+        double[] out = new double[3];
+        Heliocentric.inEarthSystem(planet.orbit(), clock, out);
+        return V3.of(out);
+    }
+
+    /** Posição do centro do corpo no referencial de estado do PAI dele (I para a Lua, H para os planetas). */
     static V3 position(SolarSystem.Body b, double clock) {
         double[] out = new double[3];
         b.inertialPositionAt(clock, out);
