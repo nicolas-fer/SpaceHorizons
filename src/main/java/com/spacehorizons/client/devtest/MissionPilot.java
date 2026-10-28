@@ -4,6 +4,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 import org.joml.Matrix3d;
+import org.joml.Quaterniondc;
 import org.joml.Vector3d;
 import org.jspecify.annotations.Nullable;
 
@@ -17,6 +18,7 @@ import com.spacehorizons.space.flight.BodyPhysics;
 import com.spacehorizons.space.flight.FlightState;
 import com.spacehorizons.space.flight.FrameBridge;
 import com.spacehorizons.space.flight.FrameBridge.Local;
+import com.spacehorizons.space.flight.HorizontalBurn;
 import com.spacehorizons.space.flight.Kepler;
 import com.spacehorizons.space.flight.LunarPlanner;
 import com.spacehorizons.space.flight.MarsPlanner;
@@ -388,19 +390,11 @@ final class MissionPilot {
         return new Out(c[0], c[1], throttle, false, false);
     }
 
-    /** Direção do empuxo para acelerar na horizontal segurando a altitude: a componente vertical cancela {@code g − v²/r} e a velocidade vertical. */
+    /** Direção do empuxo para acelerar na horizontal segurando a altitude ({@link HorizontalBurn#direction}, compartilhada com a nave). */
     private V3 horizontalThrust(FlightState st, double fuelMb) {
         BodyPhysics bp = BodyPhysics.of(st.body());
-        V3 up = st.r().unit();
-        double vv = st.v().dot(up);
-        V3 horizontal = st.v().minus(up.times(vv));
-        double vh = horizontal.length();
-        double r = st.r().length();
         double a = this.stats.acceleration(fuelMb, 1.0);
-        double aUp = bp.gravityAt(r) - vh * vh / r - 0.3 * vv;
-        aUp = Math.max(-0.6 * a, Math.min(0.6 * a, aUp));
-        double aH = Math.sqrt(Math.max(1.0e-12, a * a - aUp * aUp));
-        return horizontal.unit().times(aH).plus(up.times(aUp)).unit();
+        return HorizontalBurn.direction(st.r(), st.v(), bp.gravityAt(st.r().length()), a);
     }
 
     // ------------------------------------------------------------------ LEO e TLI
@@ -1077,8 +1071,13 @@ final class MissionPilot {
     }
 
     /** Comando proporcional de arfagem e guinada para apontar o nariz para {@code desired} (inercial): {pitch, yaw}. */
-    private static double[] steer(Snapshot s, V3 desired) {
-        V3 nose = AttitudeMath.noseDirection(s.attitude());
+    static double[] steer(Snapshot s, V3 desired) {
+        return steer(s.attitude(), desired);
+    }
+
+    /** Comando de arfagem e guinada que aponta a proa para {@code desired} (o mesmo do piloto de missão, para a nave virtual também). */
+    static double[] steer(Quaterniondc attitude, V3 desired) {
+        V3 nose = AttitudeMath.noseDirection(attitude);
         double angle = nose.angleTo(desired);
         if (angle < 1.0e-4 || desired.lengthSquared() == 0.0) {
             return new double[] {0.0, 0.0};
@@ -1088,7 +1087,7 @@ final class MissionPilot {
             axis = nose.cross(new V3(1.0, 0.0, 0.0));
         }
         axis = axis.unit();
-        Vector3d inBody = s.attitude().transformInverse(axis.x(), axis.y(), axis.z(), new Vector3d());
+        Vector3d inBody = attitude.transformInverse(axis.x(), axis.y(), axis.z(), new Vector3d());
         double k = 0.35 * angle / AttitudeControl.MAX_SPIN;
         return new double[] {Math.max(-1.0, Math.min(1.0, inBody.x * k)), Math.max(-1.0, Math.min(1.0, inBody.z * k))};
     }
