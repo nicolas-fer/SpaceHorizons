@@ -458,5 +458,11 @@
   "advancements.spacehorizons.story_probe.title": "A Vigia-3",
   "advancements.spacehorizons.story_probe.description": "Leia a telemetria da sonda caída: ela só repete um sinal.",
   "advancements.spacehorizons.story_mars.title": "O eco vem de Marte",
-  "advancements.spacehorizons.story_mars.description": "Leia o recado final de Helena: o sinal vem de Marte, e Marte pede mais que um foguete lunar."
+  "advancements.spacehorizons.story_mars.description": "Leia o recado final de Helena: o sinal vem de Marte, e Marte pede mais que um foguete lunar.",
+  "item.spacehorizons.thermal_helmet": "Capacete Térmico",
+  "item.spacehorizons.thermal_chestplate": "Peitoral Térmico",
+  "item.spacehorizons.thermal_leggings": "Calças Térmicas",
+  "item.spacehorizons.thermal_boots": "Botas Térmicas",
+  "death.attack.spacehorizons_heat": "%1$s foi cozido pelo calor do planeta",
+  "death.attack.spacehorizons_heat.player": "%1$s foi cozido pelo calor do planeta ao tentar escapar de %2$s"
 }

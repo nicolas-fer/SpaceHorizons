@@ -85,7 +85,7 @@ final class MissionPilot {
     private Planner planner = Planner.EARTH_TO_MARS;
     /** Altitude do periastro da chegada e da órbita de captura no destino. */
     private double destAltitude = MARS_ORBIT_ALTITUDE;
-    /** O destino tem pouso (Marte)? Vênus e Mercúrio na F1 não: a missão termina na órbita capturada. */
+    /** O destino tem pouso (Marte, e Vênus e Mercúrio na F2)? Sem pouso (a F1 de Vênus e Mercúrio) a missão termina na órbita capturada. */
     private boolean destLand = true;
     /** Decolagem DE Marte até a órbita de espera (cenário {@code marsorbit}): sobe, circulariza, fica em órbita e desce de volta. */
     private boolean marsLaunch;
@@ -173,6 +173,44 @@ final class MissionPilot {
         this.destLand = false;
         this.orbitWait = orbitTicks;
         return this;
+    }
+
+    /**
+     * Depois da captura o piloto desce e pousa no destino de {@link #toPlanet} (F2): freia contra a velocidade ao chão na órbita, cai, e pousa
+     * com o paraquedas se o destino tem ar (Vênus, atmosfera densa) ou só com o motor se não tem (Mercúrio, como a Lua).
+     */
+    MissionPilot landAtDestination() {
+        this.destLand = true;
+        return this;
+    }
+
+    /** O destino tem ar na física de voo (a descida usa o paraquedas) ou é vácuo (a descida é toda no motor)? */
+    private boolean destHasAir() {
+        return com.spacehorizons.planet.Planets.spec(this.planner.destination().planet()).atmosphere().present();
+    }
+
+    /**
+     * O pouso, como o piloto o mediu: a velocidade ao chão (referencial local: vertical e horizontal) no último tick de voo antes do toque, se o
+     * paraquedas abriu, o Δv da frenagem na órbita e o da descida.
+     */
+    record Landing(boolean touched, double vertical, double horizontal, boolean parachute, double brakeDv, double descentDv, double maxHeat) {
+    }
+
+    private double touchVertical = Double.NaN;
+    private double touchHorizontal = Double.NaN;
+    private boolean chuteSeen;
+    private double repBrakeDv = Double.NaN;
+    private double repDescentDv = Double.NaN;
+    private boolean touched;
+
+    Landing landing() {
+        return new Landing(this.touched, this.touchVertical, this.touchHorizontal, this.chuteSeen, this.repBrakeDv, this.repDescentDv, this.maxHeat);
+    }
+
+    private void noteDescent(Snapshot s, Local loc) {
+        this.touchVertical = loc.vy();
+        this.touchHorizontal = Math.hypot(loc.vx(), loc.vz());
+        this.chuteSeen |= s.mode() == FlightMode.PARACHUTE;
     }
 
     /**
@@ -386,7 +424,9 @@ final class MissionPilot {
                 return Out.IDLE;
             }
             case MARS_DESCENT -> {
-                // pousou em Marte: o fim da missão
+                // pousou no destino (Marte, Vênus, Mercúrio): o fim da missão
+                this.touched = true;
+                this.repDescentDv = dv(this.phaseFuel, s.fuelMb());
                 next(Phase.MARS_LANDED, s, null);
                 next(Phase.DONE, s, null);
                 return Out.IDLE;
@@ -1196,6 +1236,7 @@ final class MissionPilot {
         double[] c = steer(s, ground.unit().negate());
         double aTick = this.stats.acceleration(s.fuelMb(), 1.0);
         if (speed < 1.2 || s.fuelMb() < 20.0) {
+            this.repBrakeDv = dv(this.phaseFuel, s.fuelMb());
             next(Phase.MARS_DESCENT, s, st);
             return new Out(c[0], c[1], 0.0, false, false);
         }
@@ -1215,7 +1256,14 @@ final class MissionPilot {
 
     private Out marsDescent(Snapshot s, FlightState st, double clock) {
         SolarSystem.Body body = st.body();
+        if (!destHasAir()) {
+            // sem ar (Mercúrio): o paraquedas não freia; a descida é a da Lua, toda no motor
+            Local air = FrameBridge.toDimension(body, clock, this.clockRate, st.r(), st.v());
+            noteDescent(s, air);
+            return lunarDescent(s, st, clock, LUNAR_BRAKE_FRACTION);
+        }
         Local loc = FrameBridge.toDimension(body, clock, this.clockRate, st.r(), st.v());
+        noteDescent(s, loc);
         double surface = this.terrain.surfaceY(body, loc.x(), loc.z());
         double clearance = Double.isNaN(surface) ? loc.y() - body.planet().seaLevel() - 120.0 : loc.y() - this.boxHalfHeight - surface;
         this.landingClearance = clearance;
@@ -1233,9 +1281,10 @@ final class MissionPilot {
         if (!opened && speed > limit && clearance < 1_200.0 && angle < 0.3) {
             throttle = Math.min(1.0, 0.2 + (speed - limit) * 0.1 / Math.max(aMax, 1.0e-6));
         }
-        if (this.phaseTicks % 100 == 0) {
-            this.log.accept(String.format(Locale.ROOT, "DESCIDA MARTE t=%d: altura=%.0f v ao chão=%.2f vv=%.2f vh=%.2f acelerador=%.2f paraquedas=%s combustível=%.0f zona=%s", this.phaseTicks,
-                    clearance, speed, loc.vy(), Math.hypot(loc.vx(), loc.vz()), throttle, s.mode(), s.fuelMb(), s.zoneBody() == null ? "espaço" : "marte"));
+        if (this.phaseTicks % 100 == 0 || (this.phaseTicks % 20 == 0 && clearance < 1_300.0)) {
+            this.log.accept(String.format(Locale.ROOT, "DESCIDA %s t=%d: altura=%.0f v ao chão=%.2f vv=%.2f vh=%.2f acelerador=%.2f paraquedas=%s combustível=%.0f calor=%.2f zona=%s",
+                    destName().toUpperCase(Locale.ROOT), this.phaseTicks, clearance, speed, loc.vy(), Math.hypot(loc.vx(), loc.vz()), throttle, s.mode(), s.fuelMb(), st.heat(),
+                    s.zoneBody() == null ? "espaço" : destName()));
         }
         if (this.phaseTicks > 20_000) {
             fail(s, "a descida de Marte não terminou");

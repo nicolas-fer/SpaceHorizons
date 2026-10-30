@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "spacehorizons:space_chestplate",
+    "spacehorizons:titanium_plate",
+    "spacehorizons:titanium_plate",
+    "spacehorizons:titanium_plate",
+    "spacehorizons:titanium_plate"
+  ],
+  "result": {
+    "id": "spacehorizons:thermal_chestplate"
+  }
+}

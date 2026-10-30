@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "spacehorizons:space_boots",
+    "spacehorizons:titanium_plate",
+    "spacehorizons:titanium_plate"
+  ],
+  "result": {
+    "id": "spacehorizons:thermal_boots"
+  }
+}

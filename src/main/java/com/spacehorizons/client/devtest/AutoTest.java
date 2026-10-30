@@ -318,6 +318,18 @@ public final class AutoTest {
             venusMercuryScenario();
             return;
         }
+        if ("venusland".equals(ONLY)) {
+            venusLandScenario();
+            return;
+        }
+        if ("mercuryland".equals(ONLY)) {
+            mercuryLandScenario();
+            return;
+        }
+        if ("suitheat".equals(ONLY)) {
+            suitHeatScenario();
+            return;
+        }
         if (ONLY != null && ONLY.startsWith("flight")) {
             // flight = voos A, B, C e D; flightb, flightc, flightbc... = só os voos citados (depuração)
             flightScenario(ONLY.length() == 6 ? "abcd" : ONLY.substring(6));
@@ -6696,7 +6708,20 @@ public final class AutoTest {
      * {@link MissionDevtest} escreve as verificações (injeção, chegada à esfera, periastro, captura, Δv e tempo contra o {@code Planner}).
      */
     private void venusTripScenario() {
-        planetTripScenario("vt", com.spacehorizons.space.flight.Planner.EARTH_TO_VENUS, "Vênus", VENUS_CLOCK, Double.NaN, Double.NaN);
+        planetTripScenario("vt", com.spacehorizons.space.flight.Planner.EARTH_TO_VENUS, "Vênus", VENUS_CLOCK, Double.NaN, Double.NaN, false);
+    }
+
+    /**
+     * O POUSO EM VÊNUS (F2, rodada 2; {@code -PshOnly=venusland}): a viagem do {@code venustrip} e, depois da captura, a frenagem na órbita, a queda
+     * pela atmosfera densa (densidade 4), o paraquedas e o toque abaixo de 1,0 b/t, tudo com o foguete de verdade e o piloto de teste.
+     */
+    private void venusLandScenario() {
+        planetTripScenario("vl", com.spacehorizons.space.flight.Planner.EARTH_TO_VENUS, "Vênus", VENUS_CLOCK, Double.NaN, Double.NaN, true);
+    }
+
+    /** O POUSO EM MERCÚRIO (F2, rodada 2; {@code -PshOnly=mercuryland}): a viagem do {@code mercurytrip} e o pouso só com o motor (sem ar), como na Lua. */
+    private void mercuryLandScenario() {
+        planetTripScenario("ml", com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, "Mercúrio", MERCURY_CLOCK, MERCURY_PSI_MIN, MERCURY_PSI_MAX, true);
     }
 
     /** Trecho do arco de queima de Mercúrio em que o piloto injeta: o fim do arco (27,5° a 57,5°), onde o Δv de captura é de ~47 a 65 b/t e não de 90. */
@@ -6710,10 +6735,10 @@ public final class AutoTest {
      * de ψ do fim do arco ({@value #MERCURY_PSI_MIN}° a {@value #MERCURY_PSI_MAX}°), onde a captura custa menos.
      */
     private void mercuryTripScenario() {
-        planetTripScenario("mt", com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, "Mercúrio", MERCURY_CLOCK, MERCURY_PSI_MIN, MERCURY_PSI_MAX);
+        planetTripScenario("mt", com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, "Mercúrio", MERCURY_CLOCK, MERCURY_PSI_MIN, MERCURY_PSI_MAX, false);
     }
 
-    private void planetTripScenario(String p, com.spacehorizons.space.flight.Planner planner, String name, int clock, double psiMin, double psiMax) {
+    private void planetTripScenario(String p, com.spacehorizons.space.flight.Planner planner, String name, int clock, double psiMin, double psiMax, boolean land) {
         cmd(5, "gamerule send_command_feedback false");
         cmd(20, "weather clear 1000000");
         cmd(10, "gamemode creative");
@@ -6725,7 +6750,13 @@ public final class AutoTest {
         thirdPerson();
         step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma"));
         shot(40, p + "_01_pad");
-        step(0, mc -> MissionDevtest.goPlanet(mc, planner, VENUS_ORBIT_ALTITUDE, VENUS_ORBIT_WAIT, psiMin, psiMax));
+        step(0, mc -> {
+            if (land) {
+                MissionDevtest.goPlanetLand(mc, planner, VENUS_ORBIT_ALTITUDE, VENUS_ORBIT_WAIT, psiMin, psiMax);
+            } else {
+                MissionDevtest.goPlanet(mc, planner, VENUS_ORBIT_ALTITUDE, VENUS_ORBIT_WAIT, psiMin, psiMax);
+            }
+        });
         marsShot("phase_ASCENT", p + "_02_liftoff", 400);
         marsShot("phase_MARS_LEO_WAIT", p + "_03_leo", 3_000);
         marsShot("phase_MARS_TMI", p + "_04_injection_burn", 40_000);
@@ -6733,13 +6764,132 @@ public final class AutoTest {
         marsShot("phase_MARS_CAPTURE_COAST", p + "_06_dest_soi", 120_000);
         marsShot("phase_MARS_CAPTURE", p + "_07_capture_burn", 30_000);
         marsShot("phase_MARS_ORBIT", p + "_08_dest_orbit", 2_000);
-        marsShot("phase_DONE", p + "_09_dest_orbit_end", 6_000);
+        if (land) {
+            marsShot("phase_MARS_BRAKE", p + "_09_brake_in_orbit", 2_000);
+            marsShot("phase_MARS_DESCENT", p + "_10_descent_start", 4_000);
+            if (com.spacehorizons.planet.Planets.spec(planner.destination().planet()).atmosphere().present()) {
+                marsShot("parachute", p + "_11_parachute_open", 20_000);
+            }
+            marsShot("phase_DONE", p + "_12_landed", 20_000);
+        } else {
+            marsShot("phase_DONE", p + "_09_dest_orbit_end", 6_000);
+        }
         tickerStep(0, waitFor("end", 6_000));
-        step(20, mc -> FlightDevtest.clientCheck(mc, "M em órbita de " + name));
+        step(20, mc -> FlightDevtest.clientCheck(mc, (land ? "M pousado em " : "M em órbita de ") + name));
+        if (land) {
+            shot(20, p + "_13_landed_third_person");
+            step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+            shot(20, p + "_14_landed_first_person");
+        }
         cmd(2, "tick rate 20");
         step(40, mc -> {
+            MissionDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
+        });
+    }
+
+    /**
+     * O TRAJE TÉRMICO (F2, rodada 2; {@code -PshOnly=suitheat}): em Mercúrio, de dia (o sol a pino), o jogador em sobrevivência com o traje espacial
+     * comum leva dano de calor; com o traje térmico completo não leva NENHUM em 20 minutos (24.000 ticks do servidor). O mesmo em Vênus (464 °C o
+     * tempo todo), e a temperatura do ambiente de dia (430 °C) e de noite (-180 °C) em Mercúrio. O oxigênio vem da fonte de teste (isola o calor do vácuo).
+     */
+    private void suitHeatScenario() {
+        cmd(20, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(20, "difficulty normal");
+        cmd(5, "gamerule advance_time false");
+        cmd(5, "gamerule natural_health_regeneration false");
+        cmd(5, "time set 6000");
+        cmd(20, "gamemode survival");
+        cmd(5, "spacehorizons oxygen supply true");
+        // Mercúrio, de dia
+        cmd(20, "spacehorizons goto mercury");
+        cmd(300, "time set 6000");
+        cmd(5, "gamemode survival");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        step(20, mc -> SuitHeatDevtest.checkAmbient(mc, "mercurio_dia", 430.0, 1.0));
+        suitHeatEquip("space");
+        step(10, mc -> SuitHeatDevtest.checkGear(mc, "mercurio_traje_espacial", 0, 4));
+        step(0, SuitHeatDevtest::start);
+        suitHeatWait(100, 4_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            SuitHeatDevtest.checkHurt("mercurio");
+        });
+        // o traje térmico completo, 20 minutos de dia
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        suitHeatEquip("thermal");
+        step(10, mc -> {
+            SuitHeatDevtest.checkGear(mc, "mercurio_traje_termico", 4, 4);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        });
+        shot(20, "sh_01_mercury_thermal_suit");
+        step(0, SuitHeatDevtest::start);
+        cmd(1, "tick rate 300");
+        suitHeatWait(SUITHEAT_MINUTES_TICKS, SUITHEAT_MINUTES_TICKS * 4);
+        cmd(1, "tick rate 20");
+        step(5, mc -> {
+            SuitHeatDevtest.stop();
+            SuitHeatDevtest.checkSafe("mercurio_20_minutos_de_dia", SUITHEAT_MINUTES_TICKS);
+        });
+        shot(10, "sh_02_mercury_thermal_after_20min");
+        // a noite de Mercúrio: a temperatura cai para -180 °C (o calor não fere; o frio é do traje, como no vácuo)
+        step(0, mc -> mc.player.connection.sendCommand("time set " + Math.round(6_000 + Planets.spec(SolarSystem.MERCURY.planet()).dayLengthTicks() / 2.0)));
+        step(30, mc -> SuitHeatDevtest.checkAmbient(mc, "mercurio_noite", -180.0, 1.0));
+        cmd(5, "time set 6000");
+        // Vênus: 464 °C o tempo todo
+        cmd(20, "spacehorizons goto venus");
+        cmd(300, "time set 6000");
+        cmd(5, "gamemode survival");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        step(20, mc -> SuitHeatDevtest.checkAmbient(mc, "venus", 464.0, 1.0));
+        step(0, SuitHeatDevtest::start);
+        suitHeatWait(1_200, 6_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            SuitHeatDevtest.checkSafe("venus_1_minuto", 1_200);
+        });
+        shot(10, "sh_03_venus_thermal_suit");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        suitHeatEquip("space");
+        step(10, mc -> SuitHeatDevtest.checkGear(mc, "venus_traje_espacial", 0, 4));
+        step(0, SuitHeatDevtest::start);
+        suitHeatWait(100, 4_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            SuitHeatDevtest.checkHurt("venus");
+        });
+        cmd(5, "gamemode creative");
+        step(20, mc -> {
+            SuitHeatDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** 20 minutos de jogo em ticks. */
+    private static final int SUITHEAT_MINUTES_TICKS = 24_000;
+
+    private void suitHeatEquip(String kind) {
+        cmd(5, "item replace entity @s armor.head with spacehorizons:" + kind + "_helmet");
+        cmd(5, "item replace entity @s armor.chest with spacehorizons:" + kind + "_chestplate");
+        cmd(5, "item replace entity @s armor.legs with spacehorizons:" + kind + "_leggings");
+        cmd(5, "item replace entity @s armor.feet with spacehorizons:" + kind + "_boots");
+    }
+
+    /** Espera o servidor contar {@code serverTicks} ticks de observação do {@link SuitHeatDevtest}, com um teto de {@code maxClientTicks} ticks do cliente (o servidor pode atrasar). */
+    private void suitHeatWait(long serverTicks, long maxClientTicks) {
+        long[] waited = {0};
+        tickerStep(0, mc -> {
+            if (SuitHeatDevtest.ticks() >= serverTicks) {
+                return true;
+            }
+            if (++waited[0] > maxClientTicks) {
+                SpaceHorizons.LOGGER.error(TAG + "tempo esgotado esperando {} ticks do servidor (contou {})", serverTicks, SuitHeatDevtest.ticks());
+                return true;
+            }
+            return false;
         });
     }
 

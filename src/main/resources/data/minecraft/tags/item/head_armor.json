@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "spacehorizons:space_helmet"
+    "spacehorizons:space_helmet",
+    "spacehorizons:thermal_helmet"
   ]
 }

@@ -42,6 +42,16 @@ public final class ContentIds {
     /** Botas: 4 placas de aço. */
     public static final String SPACE_BOOTS = "space_boots";
 
+    // --- Traje térmico (F2 dos planetas distantes): o traje espacial com isolamento contra o calor de Vênus e do dia de Mercúrio ---
+    /** Capacete térmico: o capacete espacial e 2 placas de titânio (arte provisória: textura do traje espacial). */
+    public static final String THERMAL_HELMET = "thermal_helmet";
+    /** Peitoral térmico: o peitoral espacial e 4 placas de titânio. */
+    public static final String THERMAL_CHESTPLATE = "thermal_chestplate";
+    /** Calças térmicas: as calças espaciais e 3 placas de titânio. */
+    public static final String THERMAL_LEGGINGS = "thermal_leggings";
+    /** Botas térmicas: as botas espaciais e 2 placas de titânio. */
+    public static final String THERMAL_BOOTS = "thermal_boots";
+
     // --- Foguete de blocos (etapa 3a): peças montadas pelo clique no cockpit (ver com.spacehorizons.rocket) ---
     /** Plataforma de lançamento: o foguete se monta sobre ela e a deixa para trás. */
     public static final String LAUNCH_PAD = "launch_pad";
@@ -131,7 +141,7 @@ public final class ContentIds {
     public static final List<String> ITEMS = List.of(
             STEEL_BLEND, STEEL_INGOT, STEEL_NUGGET, FORGE_HAMMER, STEEL_PLATE, BASIC_CIRCUIT, FUEL_CANISTER,
             OXYGEN_TANK_SMALL, OXYGEN_TANK_LARGE,
-            SPACE_HELMET, SPACE_CHESTPLATE, SPACE_LEGGINGS, SPACE_BOOTS, ROCKET_BLUEPRINT,
+            SPACE_HELMET, SPACE_CHESTPLATE, SPACE_LEGGINGS, SPACE_BOOTS, THERMAL_HELMET, THERMAL_CHESTPLATE, THERMAL_LEGGINGS, THERMAL_BOOTS, ROCKET_BLUEPRINT,
             RAW_TITANIUM, TITANIUM_INGOT, TITANIUM_PLATE, RARE_EARTH_DUST, HELIUM3_CANISTER, HYDROGEN_CANISTER, XENON_CANISTER,
             NUCLEAR_FUEL_ROD, SUPERCONDUCTOR_COIL, LUNAR_ICE, JOURNAL_ENTRY);
 

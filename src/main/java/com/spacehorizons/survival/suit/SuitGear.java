@@ -20,13 +20,25 @@ public final class SuitGear {
     private SuitGear() {
     }
 
-    /** Peças do traje vestidas (cada uma precisa ser a peça certa no espaço certo: o capacete só vale na cabeça). */
+    /**
+     * Peças do traje vestidas (cada uma precisa ser a peça certa no espaço certo: o capacete só vale na cabeça). A peça do traje térmico vale
+     * como a do traje espacial (respira, isola do frio) e ainda isola do calor ({@link #thermalPiecesOf}).
+     */
     public static SuitPieces piecesOf(LivingEntity entity) {
         return new SuitPieces(
-                entity.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET.get()),
-                entity.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SPACE_CHESTPLATE.get()),
-                entity.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.SPACE_LEGGINGS.get()),
-                entity.getItemBySlot(EquipmentSlot.FEET).is(ModItems.SPACE_BOOTS.get()));
+                entity.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET.get()) || entity.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.THERMAL_HELMET.get()),
+                entity.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SPACE_CHESTPLATE.get()) || entity.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.THERMAL_CHESTPLATE.get()),
+                entity.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.SPACE_LEGGINGS.get()) || entity.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.THERMAL_LEGGINGS.get()),
+                entity.getItemBySlot(EquipmentSlot.FEET).is(ModItems.SPACE_BOOTS.get()) || entity.getItemBySlot(EquipmentSlot.FEET).is(ModItems.THERMAL_BOOTS.get()));
+    }
+
+    /** Só as peças do traje TÉRMICO vestidas: as quatro isolam do calor ({@link SuitHeat}). */
+    public static SuitPieces thermalPiecesOf(LivingEntity entity) {
+        return new SuitPieces(
+                entity.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.THERMAL_HELMET.get()),
+                entity.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.THERMAL_CHESTPLATE.get()),
+                entity.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.THERMAL_LEGGINGS.get()),
+                entity.getItemBySlot(EquipmentSlot.FEET).is(ModItems.THERMAL_BOOTS.get()));
     }
 
     /**

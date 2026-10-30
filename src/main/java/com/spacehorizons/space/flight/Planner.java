@@ -417,13 +417,22 @@ public final class Planner {
      */
     private double solveAlong(FlightState s, double clock, V3 direction, double target, double fromDv, double toDv, double step,
             double horizon) {
+        return solveAlong(s, clock, direction, target, fromDv, toDv, step, horizon, Double.POSITIVE_INFINITY);
+    }
+
+    /**
+     * Como {@link #solveAlong(FlightState, double, V3, double, double, double, double, double)}, descartando a raiz cuja chegada à esfera do
+     * destino leva mais de {@code maxEntryTicks} (a raiz de um encontro de uma volta adiante também acerta o alvo, mas leva o dobro ou mais).
+     */
+    private double solveAlong(FlightState s, double clock, V3 direction, double target, double fromDv, double toDv, double step,
+            double horizon, double maxEntryTicks) {
         double previousX = fromDv;
         double previousF = miss(s, clock, direction, fromDv, target, horizon);
         for (double x = fromDv + step; x <= toDv + 1.0e-9; x += step) {
             double f = miss(s, clock, direction, x, target, horizon);
             if (!Double.isNaN(previousF) && !Double.isNaN(f) && previousF * f <= 0.0 && Math.abs(previousF) + Math.abs(f) < 4.0 * to.soiRadius()) {
                 double root = bisect(s, clock, direction, target, previousX, x, previousF, horizon);
-                if (isRoot(s, clock, direction, root, target, horizon)) {
+                if (isRoot(s, clock, direction, root, target, horizon, maxEntryTicks)) {
                     return root;
                 }
                 // raiz falsa (descontinuidade do erro de pontaria, ou a bissecção parou numa região sem previsão): segue a varredura
@@ -463,12 +472,12 @@ public final class Planner {
      * (resíduo de até {@value #ROOT_RESIDUAL} do alvo). Descarta a raiz falsa: o salto do erro de pontaria na borda da esfera (passa de
      * "parâmetro de impacto" para "distância de passagem" e o sinal troca), ou a bissecção parada numa região sem previsão.
      */
-    private boolean isRoot(FlightState s, double clock, V3 direction, double x, double target, double horizon) {
+    private boolean isRoot(FlightState s, double clock, V3 direction, double x, double target, double horizon, double maxEntryTicks) {
         if (Double.isNaN(x)) {
             return false;
         }
         Arrival a = arrival(s.withRV(s.r(), s.v().plus(direction.times(x))), clock, horizon);
-        return a != null && Math.abs(a.bSigned() - target) <= ROOT_RESIDUAL * Math.abs(target) + 50.0;
+        return a != null && a.ticksToEntry() <= maxEntryTicks && Math.abs(a.bSigned() - target) <= ROOT_RESIDUAL * Math.abs(target) + 50.0;
     }
 
     private double miss(FlightState s, double clock, V3 direction, double x, double target, double horizon) {
@@ -487,10 +496,11 @@ public final class Planner {
         double target = targetImpact(targetPeriapsisAltitude, vInf, prograde);
         V3 along = s.v().unit();
         V3 radial = along.cross(POLE).unit();
+        double maxEntry = maxCorrectionEntryTicks(s, clock, horizon);
         double best = Double.NaN;
         V3 bestDirection = null;
         for (V3 direction : new V3[] {along, along.negate(), radial, radial.negate()}) {
-            double x = solveAlong(s, clock, direction, target, 0.0, maxDeltaV, maxDeltaV / 40.0, horizon);
+            double x = solveAlong(s, clock, direction, target, 0.0, maxDeltaV, maxDeltaV / 40.0, horizon, maxEntry);
             if (!Double.isNaN(x) && (Double.isNaN(best) || x < best)) {
                 best = x;
                 bestDirection = direction;
@@ -506,7 +516,7 @@ public final class Planner {
             iterations++;
             double v = Math.sqrt(Math.max(1.0, after.relativeSpeed() * after.relativeSpeed() - 2.0 * to.mu() / to.soiEnterRadius()));
             double x = solveAlong(s, clock, bestDirection, targetImpact(targetPeriapsisAltitude, v, prograde), Math.max(-maxDeltaV, best - 1.0),
-                    Math.min(maxDeltaV, best + 1.0), 0.02, horizon);
+                    Math.min(maxDeltaV, best + 1.0), 0.02, horizon, maxEntry);
             if (Double.isNaN(x)) {
                 break;
             }
@@ -514,6 +524,33 @@ public final class Planner {
             after = arrival(s.withRV(s.r(), s.v().plus(bestDirection.times(best))), clock, horizon);
         }
         return after == null ? null : new Correction(bestDirection.times(best), after, iterations);
+    }
+
+    /** Folga (ticks) somada ao limite da correção: perto do fim da viagem o tempo que falta até cruzar a órbita do destino é curto e o encontro cai um pouco depois. */
+    private static final double CORRECTION_ENTRY_SLACK = 2_000.0;
+
+    /**
+     * O limite do tempo até a esfera do destino para a correção de meio de curso a partir de {@code s}: {@value #MAX_FLIGHT_FACTOR} vezes o
+     * tempo que a órbita atual leva para cruzar a órbita do destino (o mesmo "voo" da tabela da injeção, só que do ponto atual) mais uma folga.
+     * Sem ele a correção podia aceitar a raiz do encontro de uma volta adiante (voo de ~220.000 ticks contra ~85.000 em Mercúrio, partindo dos
+     * relógios 20.000 e 60.000) e a nave nunca chegava. Sem cruzamento da órbita do destino no prazo, sem limite.
+     */
+    private double maxCorrectionEntryTicks(FlightState s, double clock, double horizon) {
+        SunState ss = toSun(s, clock, horizon, false);
+        if (ss == null) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double target = toOrbit.radius();
+        boolean outward = target > ss.state().r().length();
+        double previousR = ss.state().r().length();
+        for (double dt = 500.0; dt < horizon; dt += 500.0) {
+            double rr = Kepler.propagate(SUN.mu(), ss.state().r(), ss.state().v(), dt).r().length();
+            if (outward ? previousR < target && rr >= target : previousR > target && rr <= target) {
+                return MAX_FLIGHT_FACTOR * (ss.offset() + dt) + CORRECTION_ENTRY_SLACK;
+            }
+            previousR = rr;
+        }
+        return Double.POSITIVE_INFINITY;
     }
 
     /**

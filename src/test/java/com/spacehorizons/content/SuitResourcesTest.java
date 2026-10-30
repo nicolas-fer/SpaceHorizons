@@ -113,4 +113,27 @@ class SuitResourcesTest {
             assertEquals(SpaceHorizons.MODID + ":" + piece, recipe.getAsJsonObject("result").get("id").getAsString());
         }
     }
+
+    @Test
+    void thermalSuitPiecesHaveRecipesFromTheSpaceSuitAndAreInTheArmorTags() throws IOException {
+        List<List<String>> thermal = List.of(
+                List.of("head_armor", ContentIds.THERMAL_HELMET, ContentIds.SPACE_HELMET), List.of("chest_armor", ContentIds.THERMAL_CHESTPLATE, ContentIds.SPACE_CHESTPLATE),
+                List.of("leg_armor", ContentIds.THERMAL_LEGGINGS, ContentIds.SPACE_LEGGINGS), List.of("foot_armor", ContentIds.THERMAL_BOOTS, ContentIds.SPACE_BOOTS));
+        for (List<String> piece : thermal) {
+            assertTrue(ContentIds.ITEMS.contains(piece.get(1)), piece.get(1) + " fora de ContentIds.ITEMS");
+            JsonObject recipe = json(DATA + "recipe/" + piece.get(1) + ".json");
+            assertEquals(SpaceHorizons.MODID + ":" + piece.get(1), recipe.getAsJsonObject("result").get("id").getAsString());
+            assertTrue(recipe.getAsJsonArray("ingredients").contains(JsonParser.parseString("\"" + SpaceHorizons.MODID + ":" + piece.get(2) + "\"")),
+                    piece.get(1) + " sem a peça do traje espacial na receita");
+            JsonObject tag = json("data/minecraft/tags/item/" + piece.get(0) + ".json");
+            assertTrue(tag.getAsJsonArray("values").contains(JsonParser.parseString("\"" + SpaceHorizons.MODID + ":" + piece.get(1) + "\"")),
+                    piece.get(1) + " fora de " + piece.get(0));
+        }
+        JsonObject damage = json(DATA + "damage_type/heat.json");
+        assertEquals("spacehorizons_heat", damage.get("message_id").getAsString());
+        for (String language : List.of("en_us", "pt_br")) {
+            JsonObject lang = json(ASSETS + "lang/" + language + ".json");
+            assertTrue(lang.has("death.attack.spacehorizons_heat") && lang.has("death.attack.spacehorizons_heat.player"), language + " sem a morte por calor");
+        }
+    }
 }
