@@ -38,6 +38,7 @@ import com.spacehorizons.space.SolarSystem;
 import com.spacehorizons.space.SpaceDimension;
 import com.spacehorizons.space.SpaceFrame;
 import com.spacehorizons.space.SunModel;
+import com.spacehorizons.space.flight.Zones;
 import com.spacehorizons.space.travel.TravelMath;
 
 import org.lwjgl.sdl.SDLVideo;
@@ -311,6 +312,10 @@ public final class AutoTest {
         }
         if ("mars".equals(ONLY)) {
             marsScenario();
+            return;
+        }
+        if ("venusmercury".equals(ONLY)) {
+            venusMercuryScenario();
             return;
         }
         if (ONLY != null && ONLY.startsWith("flight")) {
@@ -1820,6 +1825,9 @@ public final class AutoTest {
                     mc.player.connection.sendCommand(command);
                 }
                 if (lastDim != null && !lastDim.equals(dim)) {
+                    transferArrival = new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()};
+                    transferArrivalMotion = mc.player.getDeltaMovement();
+                    transferArrivalDimSpace = SpaceDimension.is(mc.level);
                     SpaceHorizons.LOGGER.info(TAG + "{} TROCA DE DIMENSAO tick={} {} -> {} pos=({}, {}, {}) yaw={} pitch={}", prefix, n,
                             lastDim, dim, f(mc.player.getX()), f(mc.player.getY()), f(mc.player.getZ()), f(mc.player.getYRot()),
                             f(mc.player.getXRot()));
@@ -5856,6 +5864,154 @@ public final class AutoTest {
         double target = Math.sin(altitude);
         double[] sun = new double[3];
         for (double t = 6_000; t < 6_000 + day / 2; t += 10) {
+            SunModel.localDirection(body, mc.player.getX(), mc.player.getZ(), t, sun);
+            if (sun[1] <= target) {
+                return Math.round(t);
+            }
+        }
+        return Math.round(6_000 + day / 4);
+    }
+
+    /** Posição (da dimensão) e movimento do jogador no tick da última troca vista por {@link #transferWatch}, e se a nova dimensão é a de espaço. */
+    private double[] transferArrival;
+    private Vec3 transferArrivalMotion;
+    private boolean transferArrivalDimSpace;
+
+    /** Posição absoluta do jogador antes de uma travessia de {@code venusmercury} (eixos do espaço). */
+    private double[] vmBefore;
+    /** Altitude (acima do nível do mar) do jogador antes da travessia de {@code venusmercury}. */
+    private double vmAltitude;
+
+    /**
+     * F2 dos planetas distantes, rodada 1 ({@code -PshOnly=venusmercury}): Vênus e Mercúrio como mundos. Em cada um: {@code goto}, chão, gravidade,
+     * paleta e relevo; o sol (a pino, o sentido do dia, a direção geométrica) e o céu de dia, do entardecer e da noite; a atmosfera da física de voo (4 vezes
+     * a da Terra em Vênus, vácuo em Mercúrio); a zona de espaço; e a travessia superfície, espaço, superfície sem salto (e o teleporte à superfície de
+     * fora da zona).
+     */
+    private void venusMercuryScenario() {
+        cmd(20, "gamerule advance_time false");
+        cmd(20, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(20, "time set 6000");
+        venusMercuryLeg(SolarSystem.VENUS, true);
+        venusMercuryLeg(SolarSystem.MERCURY, false);
+        step(40, mc -> {
+            VenusMercuryDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "VENUSMERCURY FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void venusMercuryLeg(SolarSystem.Body body, boolean retrograde) {
+        String name = body.planet().id().getPath();
+        String p = "vm_" + name;
+        int sea = body.planet().seaLevel();
+        double exit = Zones.exitAltitude(body.planet());
+        cmd(20, "time set 6000");
+        cmd(20, "spacehorizons goto " + name);
+        cmd(300, "time set 6000");
+        step(100, mc -> {
+            VenusMercuryDevtest.checkArrival(mc, body);
+            VenusMercuryDevtest.checkSun(mc, body, retrograde);
+            VenusMercuryDevtest.checkAir(mc, body);
+            VenusMercuryDevtest.checkZone(mc, body);
+        });
+        // chão de dia
+        look(10, EAST, 8f);
+        shot(60, p + "_ground_e");
+        look(10, 90f, 8f);
+        shot(30, p + "_ground_w");
+        look(10, SOUTH, 35f);
+        shot(30, p + "_ground_s_down");
+        // céu: o sol a pino, o sol baixo da tarde e a noite
+        lookAtSun(10);
+        shot(30, p + "_sky_noon_sun");
+        step(10, mc -> {
+            long t = clockForSunHeight(mc, body.planet(), Math.toRadians(6.0));
+            SpaceHorizons.LOGGER.info(TAG + "VENUSMERCURY {} sol a 6 graus na tarde em relogio={}", name, t);
+            mc.player.connection.sendCommand("time set " + t);
+        });
+        look(40, 90f, 4f);
+        shot(30, p + "_sky_dusk_w");
+        lookAtSun(10);
+        shot(20, p + "_sky_dusk_sun");
+        step(10, mc -> mc.player.connection.sendCommand("time set " + Math.round(6_000 + Planets.spec(body.planet()).dayLengthTicks() / 2.0)));
+        look(40, EAST, -50f);
+        shot(30, p + "_sky_night");
+        cmd(20, "time set 6000");
+        // de cima: 1.000 de altitude (curvatura, nuvens de Vênus, a malha orbital)
+        cmd(20, "tp @s 0 " + (sea + 1_000) + " 0");
+        fly(20);
+        look(20, EAST, 90f);
+        shot(500, p + "_alt1000_down");
+        look(10, EAST, 25f);
+        shot(60, p + "_alt1000_horizon");
+        // travessia contínua a 70% da altitude de saída
+        double up = Math.round(exit * 0.7);
+        cmd(20, "tp @s 0 " + (sea + (int) up) + " 0");
+        fly(40);
+        look(10, EAST, 60f);
+        step(20, mc -> {
+            vmBefore = VenusMercuryDevtest.spacePosition(mc, body);
+            vmAltitude = mc.player.getY() - sea;
+            VenusMercuryDevtest.logClocks(mc, name + " antes de subir");
+        });
+        transferWatch(p + "_up", "spacehorizons goto space", 90);
+        step(10, mc -> {
+            VenusMercuryDevtest.check(name + "_no_espaco", SpaceDimension.is(mc.level), "dim=" + mc.level.dimension().identifier());
+            // no tick da troca (depois dele o jogador anda com a velocidade do chão do corpo, que em E é de centenas de blocos por tick)
+            double[] arrival = new double[3];
+            SpaceDimension.toSpace(transferArrival[0], transferArrival[1], transferArrival[2], arrival);
+            SpaceHorizons.LOGGER.info(TAG + "VENUSMERCURY {} velocidade na chegada ao espaço={} blocos/tick", name, f(transferArrivalMotion.length()));
+            double[] v = {transferArrivalMotion.y, transferArrivalMotion.z, transferArrivalMotion.x};   // dimensão de espaço → eixos do espaço
+            VenusMercuryDevtest.checkSeamAlong(name + "_ida_ao_espaco_sem_salto", vmBefore, arrival, v, 2.0, 2.0);
+        });
+        shot(200, p + "_space_down");
+        // a volta contínua: vai a 70% da altitude de saída (teleporte parado no espaço) e volta pelo comando
+        gotoSpacePoint(5, mc -> {
+            double[] c = new double[3];
+            body.positionAt(SpaceSun.clock(mc.level), c);
+            vmBefore = new double[] {c[0] + body.planet().radius() + up, c[1], c[2]};
+            return vmBefore;
+        }, name + " 70% da zona");
+        transferWatch(p + "_down", "spacehorizons goto " + name, 30);
+        step(10, mc -> {
+            VenusMercuryDevtest.check(name + "_de_volta_ao_corpo", VenusMercuryDevtest.on(mc, body) && !transferArrivalDimSpace,
+                    "dim=" + mc.level.dimension().identifier());
+            double[] arrival = new double[3];
+            double clock = SpaceSun.clock(mc.level);
+            SpaceFrame.toSpace(body, clock, transferArrival[0], transferArrival[1], transferArrival[2], arrival);
+            double[] v = new double[3];
+            SpaceFrame.localToSpace(body, clock, transferArrival[0], transferArrival[2], transferArrivalMotion.x, transferArrivalMotion.y,
+                    transferArrivalMotion.z, v);
+            VenusMercuryDevtest.checkSeamAlong(name + "_volta_ao_corpo_sem_salto", vmBefore, arrival, v, 2.0, 2.0);
+        });
+        // fora da zona (1,5 vez a altitude de saída): o espaço mostra o corpo de longe; o comando da volta leva à superfície
+        gotoSpacePoint(10, mc -> {
+            double[] c = new double[3];
+            body.positionAt(SpaceSun.clock(mc.level), c);
+            return new double[] {c[0] + body.planet().radius() + 1.5 * exit, c[1], c[2]};
+        }, name + " fora da zona");
+        step(120, mc -> {
+            VenusMercuryDevtest.check(name + "_espaco_fora_da_zona", SpaceDimension.is(mc.level), "dim=" + mc.level.dimension().identifier());
+            lookInSpace(mc, body);
+        });
+        shot(60, p + "_space_far");
+        cmd(10, "spacehorizons goto " + name);
+        step(300, mc -> {
+            double altitude = mc.player.getY() - sea;
+            VenusMercuryDevtest.check(name + "_fora_da_zona_vai_ao_chao", VenusMercuryDevtest.on(mc, body) && altitude < 400.0,
+                    "dim=" + mc.level.dimension().identifier() + " altitude=" + f(altitude));
+        });
+    }
+
+    /** Relógio (ticks) da tarde do dia 0 em que o sol de {@code planet}, no ponto do jogador, está a {@code altitude} rad do horizonte. */
+    private static long clockForSunHeight(Minecraft mc, com.spacehorizons.planet.PlanetDefinition planet, double altitude) {
+        SolarSystem.Body body = SolarSystem.skyBodyOf(planet);
+        double day = Planets.spec(planet).dayLengthTicks();
+        double target = Math.sin(altitude);
+        double[] sun = new double[3];
+        for (double t = 6_000; t < 6_000 + day / 2; t += Math.max(10.0, day / 2_400.0)) {
             SunModel.localDirection(body, mc.player.getX(), mc.player.getZ(), t, sun);
             if (sun[1] <= target) {
                 return Math.round(t);
