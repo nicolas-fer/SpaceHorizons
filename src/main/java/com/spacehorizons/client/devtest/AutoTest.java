@@ -6801,25 +6801,25 @@ public final class AutoTest {
         cmd(5, "gamerule advance_time false");
         cmd(5, "gamerule natural_health_regeneration false");
         cmd(5, "time set 6000");
-        cmd(20, "gamemode survival");
         cmd(5, "spacehorizons oxygen supply true");
-        // Mercúrio, de dia
+        // Mercúrio, de dia (em criativo até o traje estar vestido: sem traje térmico o calor mata em ~10 s)
         cmd(20, "spacehorizons goto mercury");
         cmd(300, "time set 6000");
-        cmd(5, "gamemode survival");
-        cmd(5, "effect give @s minecraft:instant_health 1 5");
         step(20, mc -> SuitHeatDevtest.checkAmbient(mc, "mercurio_dia", 430.0, 1.0));
         suitHeatEquip("space");
-        step(10, mc -> SuitHeatDevtest.checkGear(mc, "mercurio_traje_espacial", 0, 4));
+        step(1, mc -> SuitHeatDevtest.checkGear(mc, "mercurio_traje_espacial", 0, 4));
         step(0, SuitHeatDevtest::start);
-        suitHeatWait(100, 4_000);
+        cmd(1, "gamemode survival");
+        suitHeatWaitHits(2, 3_000);
         step(0, mc -> {
             SuitHeatDevtest.stop();
             SuitHeatDevtest.checkHurt("mercurio");
         });
         // o traje térmico completo, 20 minutos de dia
-        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        cmd(5, "gamemode creative");
         suitHeatEquip("thermal");
+        cmd(5, "gamemode survival");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
         step(10, mc -> {
             SuitHeatDevtest.checkGear(mc, "mercurio_traje_termico", 4, 4);
             mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
@@ -6852,10 +6852,12 @@ public final class AutoTest {
         });
         shot(10, "sh_03_venus_thermal_suit");
         cmd(5, "effect give @s minecraft:instant_health 1 5");
+        cmd(5, "gamemode creative");
         suitHeatEquip("space");
-        step(10, mc -> SuitHeatDevtest.checkGear(mc, "venus_traje_espacial", 0, 4));
+        step(1, mc -> SuitHeatDevtest.checkGear(mc, "venus_traje_espacial", 0, 4));
         step(0, SuitHeatDevtest::start);
-        suitHeatWait(100, 4_000);
+        cmd(1, "gamemode survival");
+        suitHeatWaitHits(2, 3_000);
         step(0, mc -> {
             SuitHeatDevtest.stop();
             SuitHeatDevtest.checkHurt("venus");
@@ -6876,6 +6878,21 @@ public final class AutoTest {
         cmd(5, "item replace entity @s armor.chest with spacehorizons:" + kind + "_chestplate");
         cmd(5, "item replace entity @s armor.legs with spacehorizons:" + kind + "_leggings");
         cmd(5, "item replace entity @s armor.feet with spacehorizons:" + kind + "_boots");
+    }
+
+    /** Espera o servidor contar {@code hits} golpes de dano (ou o teto de ticks do cliente). */
+    private void suitHeatWaitHits(int hits, long maxClientTicks) {
+        long[] waited = {0};
+        tickerStep(0, mc -> {
+            if (SuitHeatDevtest.hits() >= hits) {
+                return true;
+            }
+            if (++waited[0] > maxClientTicks) {
+                SpaceHorizons.LOGGER.error(TAG + "tempo esgotado esperando {} golpes de dano (contou {})", hits, SuitHeatDevtest.hits());
+                return true;
+            }
+            return false;
+        });
     }
 
     /** Espera o servidor contar {@code serverTicks} ticks de observação do {@link SuitHeatDevtest}, com um teto de {@code maxClientTicks} ticks do cliente (o servidor pode atrasar). */

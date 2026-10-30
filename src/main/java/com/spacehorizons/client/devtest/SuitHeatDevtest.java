@@ -82,6 +82,10 @@ final class SuitHeatDevtest {
         return ticks;
     }
 
+    static int hits() {
+        return hits;
+    }
+
     private static void sample(MinecraftServer server) {
         if (!watching || server.getPlayerList().getPlayers().isEmpty()) {
             return;
