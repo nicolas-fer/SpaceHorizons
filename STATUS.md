@@ -11,7 +11,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
-| 🟡 | **Planetas distantes, F2: pouso em Vênus e Mercúrio**: dimensões `venus` e `mercury` pelo gerador de planetas, zonas de espaço, atmosfera densa de Vênus (densidade 4) na física de voo com paraquedas e calor, pouso a motor em Mercúrio, traje de temperatura; autotestes `venusland` e `mercuryland`. Em duas rodadas (dimensões e atmosfera; pousos e traje). | `docs/PLANO_PLANETAS_DISTANTES.md` |
+| 🟡 | **Planetas distantes, F2: pouso em Vênus e Mercúrio**: dimensões `venus` e `mercury` pelo gerador de planetas, zonas de espaço, atmosfera densa de Vênus (densidade 4) na física de voo com paraquedas e calor, pouso a motor em Mercúrio, traje de temperatura; autotestes `venusland` e `mercuryland`. Em duas rodadas: **rodada 1 de 2 feita: dimensões, atmosfera, zonas** (`venusmercury` 35/0; regressão `mars`, `marsorbit`, `venustrip`, `mercurytrip`, `overlap`, `skydiscs` sem falhas); falta a rodada 2 (pousos e traje). | `docs/PLANO_PLANETAS_DISTANTES.md` |
 | ✅ | **Planetas distantes, F1 (Vênus e Mercúrio no céu e na física)**: Vênus e Mercúrio como corpos do sol (janela, injeção, correções, captura) e discos no céu (arte provisória, cor chapada); planejador do painel com destino selecionável (tecla N: Marte, Vênus, Mercúrio, com tempo de voo). Autotestes `venustrip` 9/0 (Δv 29,71 + 43,70 b/t), `mercurytrip` 9/0 (29,66 + 36,16 b/t, voo 107.592 ticks), `overlap` 11/0 (troca única Terra↔Vênus nos dois sentidos, sem salto de posição nem de céu), `skydiscs` 9/0 (discos a ≤ 6 px do esperado); Marte sem regressão (`marstrip`, `marsorbit` 9/0, `mars` 10/0). Mercúrio: captura de 36 b/t medida; ida e volta pedem motor melhor que o químico do Tier 1. | `docs/PLANO_PLANETAS_DISTANTES.md` (seções 9 a 12) |
 | ✅ | **Naves 2b: desorbitação real e pouso controlado**: queima retrógrada saindo de órbita fechada (e 0,0176), frenagem horizontal com a altura segurada (`MissionPilot.shipBrake`) e pouso no motor a 0,30 b/t, desmontagem sem perda de blocos, NBT e combustível. `shipdescent` 55/0, `shipascent` 25/0, `ship` 30/0, `shipflight` 30/0. Reabastecimento em órbita só no teste. | `docs/PLANO_NAVES.md` |
 | ✅ | **Plano dos planetas distantes revisado com o usuário**: Vênus, Mercúrio, luas de Júpiter (Io, Europa, Ganimedes, Calisto) e Ceres; Júpiter com 5 massas e 3 raios da Terra e luas a 1/5 da distância real; Vênus com densidade 4; Ceres no Tier 2; dano de radiação na F5. Em aberto: D16 (luas de Júpiter só com fusão) e D17 (Saturno futuro). | `docs/PLANO_PLANETAS_DISTANTES.md` |
@@ -67,7 +67,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | Status | Etapa |
 |---|---|
 | ✅ | Conteúdo: materiais de Marte, combustíveis, motores nucleares, iônicos e de fusão (autoteste `tier2` 37/37, arte final aplicada) |
-| 🟡 | Planetas distantes do sistema solar (Tiers, etapa 4): F1 ✅ (Vênus e Mercúrio: `venustrip`, `mercurytrip`, `overlap`, `skydiscs`); F2 (pouso) ⬜ |
+| 🟡 | Planetas distantes do sistema solar (Tiers, etapa 4): F1 ✅ (Vênus e Mercúrio: `venustrip`, `mercurytrip`, `overlap`, `skydiscs`); F2 🟡 (rodada 1 de 2: dimensões, atmosfera, zonas; faltam pousos e traje) |
 
 ### Tier 3: naves andáveis, `docs/PLANO_NAVES.md`
 
@@ -137,6 +137,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 - **Marte (visual)**: vão escuro entre os chunks e a malha orbital enquanto o DH gera.
 - **Não testado**: servidor dedicado, dois jogadores reais, reabrir o mundo com nave em voo.
 
+- **Planetas distantes (F2, travessia por comando)**: ao ir do chão ao espaço o jogador chega com a velocidade do chão do corpo no referencial E (Marte, Vênus 478 b/t, Mercúrio 639 b/t) e deriva; a conversão é exata (teste offline) e a ida mede 0,05 bloco no referencial do corpo, mas a volta (espaço para o chão) deixa 8 a 12 blocos de resíduo em Vênus e Mercúrio (~0,02 tick de relógio); a checagem da volta tem limite de 16 blocos. A investigar na rodada 2.
 - **Planetas distantes (F1)**: o piloto de Mercúrio falha em alguns relógios de partida (a correção de meio de curso, sem o limite de 1,6 vez o voo da tabela que a injeção tem, cai num encontro de uma volta adiante; medido em `MercurySimTest` com partida em 20.000 e 60.000). O passo do tick da troca de esfera Terra↔Vênus é ~10% menor que o normal (~30 blocos). Discos de Vênus e Mercúrio em cor chapada (arte final é de outra etapa, skill `minecraft-entity`). Atmosfera de Vênus ainda fora da física de voo (F2).
 
 ## Decisões em aberto

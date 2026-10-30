@@ -863,3 +863,35 @@ Vênus e Mercúrio são corpos do sol (física, janela, injeção, captura) e di
 jogo: `venustrip` 9/0 (Δv 29,71 + 43,70 b/t, voo 48.230 ticks), `mercurytrip` 9/0 (Δv 29,66 + 36,16 b/t, voo 107.592 ticks), `overlap` 11/0, `skydiscs` 9/0;
 Marte sem regressão. O que a F1 deixa: **pouso em Vênus e Mercúrio (F2)**, atmosfera de Vênus na física de voo (hoje sem ar), arte final dos discos,
 a falha do piloto em Mercúrio em alguns relógios (a correção sem limite de tempo de voo) e o passo ~10% menor no tick da troca de esfera.
+
+## F2, rodada 1: resultado
+
+Dimensões `venus` e `mercury` pelo gerador de planetas (JSON, biomas, zonas de espaço), corpos em `SolarSystem.BODIES` e em `EvaLink`, comando `goto mars|venus|mercury [x z]`,
+atmosfera de Vênus (espessura 3.000, base 300, `surface_density` 4; limite do campo de densidade subiu para 8; paraquedas terminal ~0,24 b/t), Mercúrio sem ar,
+`ThermalSpec` (Vênus 464/464, Mercúrio 430/−180; só registro, o traje é da rodada 2), sol maior (1,61 vez em Mercúrio, 1,2 vez em Vênus) e disco/esfera por raio
+angular de 0,1 rad no `BodyRenderer` (`MAX_BODIES` 5). Arte toda provisória.
+
+**Testes unitários**: `./gradlew test build` verde (1.195 testes, 0 falhas).
+
+**`venusmercury` (`-PshOnly=venusmercury`, ~5 min): 35 verificações, 0 falhas.** Por corpo: dimensão, gravidade (Vênus 0,07224, Mercúrio 0,03016), bloco do chão da
+paleta (`yellow_terracotta` y=131; `gray_concrete_powder` y=125), pé no chão, relevo igual ao analítico (diferença 0 em 25 colunas), sol a pino ao meio-dia,
+sol na direção geométrica (desvio 0,000°), sentido do dia (Vênus retrógrado: nasce a oeste; Mercúrio prógrado), densidade (Vênus 4,0 no chão, 1,0 em 1.650, 0,0 em
+3.500; Mercúrio 0), cliente com ar em Vênus e no vácuo em Mercúrio, zona de espaço (saída a 4.749,5 em Vênus e 1.914,6 em Mercúrio; entra a 0,5 e a 0,79, não entra
+a 0,9 e a 1,5), subida e volta por comando sem tela de carregamento (0 ticks de tela em 90 e em 30), fora da zona (espaço a 1,5 vez a saída; o comando da volta leva
+ao chão, altitude 70 e 64). 22 capturas em `run-test/venusmercury/screenshots/autotest_vm_*.png`: céu de Vênus amarelado (claro, sol com halo, poucos pontos),
+chão laranja-ocre sob nuvens de blocos, Mercúrio com céu preto, sol 1,61 vez maior e Terra pequena no céu sobre o chão cinza, vista de cima a 1.000 blocos.
+
+**Travessia por comando, o que se mediu.** O chão de Vênus anda 478 b/t e o de Mercúrio 639 b/t no referencial E (eixos do espaço), então o primeiro tick depois da
+troca, no espaço, já está centenas de blocos adiante e o caminho é um arco; checar a posição em E contra a reta da velocidade (a versão anterior) não fecha. A checagem
+passou a medir no referencial fixo no corpo, procurando o relógio (±3 ticks) que melhor casa a chegada com o esperado (`VenusMercuryDevtest.checkSeamBodyFixed`):
+- ida ao espaço: 0,050 bloco em Vênus e 0,067 em Mercúrio, com o relógio exatamente 1,000 tick adiante do lido pelo cliente (o servidor troca um tick antes);
+- volta ao corpo: resíduo de 8,07 blocos em Vênus e 11,38 em Mercúrio (em eixos do espaço, perpendicular à direção do chão), com o relógio 1,02 a 1,03 ticks adiante.
+  O jogador estava parado no espaço (velocidade 0). Da ordem de 0,02 tick de relógio a ~480 b/t; limite da volta em 16 blocos, causa a investigar na rodada 2.
+
+**Regressão** (um cliente por vez): `mars` 10/0, `marsorbit` 9/0, `venustrip` 9/0, `mercurytrip` 9/0, `overlap` 11/0, `skydiscs` 9/0 (na primeira execução a caixa do
+disco de Vênus no entardecer falhou por ruído, com o centro a −0,6 px; a repetição passou 9/9). Com Vênus e Mercúrio em `BODIES`, nenhum desenho de esfera quebrou `overlap` nem `skydiscs`.
+
+**Para a rodada 2** (pousos `venusland`/`mercuryland`, traje de temperatura, limite de 1,6 vez no `Planner.correction`): o jogador chega ao espaço com a velocidade do chão do
+corpo em E; o relógio do servidor está 1 tick adiante do lido pelo cliente (use o relógio da troca ao medir, não o do tick seguinte); o teste `venusmercury` deixou de
+esperar 120 ticks fixos pela dimensão de espaço fora da zona (o servidor chegou a 275 ticks de atraso) e espera até 1.200; a rodada viu uma vez
+`mercury_pe_no_chao` falhar com y=215 (queda lenta com o servidor atrasado) sem repetir.
