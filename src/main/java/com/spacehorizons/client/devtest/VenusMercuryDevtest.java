@@ -207,23 +207,28 @@ final class VenusMercuryDevtest {
     }
 
     /**
-     * A troca sem salto quando o jogador já chega com velocidade: na dimensão de espaço (eixos E) o chão de Vênus e de Mercúrio anda centenas de
-     * blocos por tick, e a travessia conserva a velocidade, então o primeiro quadro depois da troca já está um pouco adiante. O que não pode haver
-     * é desvio para os lados: o salto PERPENDICULAR à velocidade fica abaixo de {@code tolerance} e o deslocamento ao longo dela, entre 0 e
-     * {@code maxTicks} ticks de velocidade.
+     * A troca sem salto quando o relógio do instante da troca não é conhecido ao tick: na dimensão de espaço (eixos E) o chão de Vênus e de Mercúrio
+     * anda centenas de blocos por tick, então um tick de diferença entre o relógio do servidor e o que o cliente leu muda o ponto de E em centenas de
+     * blocos, e o caminho é um arco (não uma reta ao longo da velocidade). Por isso a continuidade se mede no referencial fixo no corpo: de todos os
+     * relógios de {@code clock - maxTicks} a {@code clock + maxTicks}, o que deixa a posição de chegada mais perto da esperada dá a distância, que tem
+     * de ficar abaixo de {@code tolerance}. {@code gap} recebe o vetor (chegada convertida - esperado) para o relógio {@code clock + offset}.
      */
-    static void checkSeamAlong(String name, double[] before, double[] after, double[] velocity, double maxTicks, double tolerance) {
-        double[] d = {after[0] - before[0], after[1] - before[1], after[2] - before[2]};
-        double speed = Math.sqrt(velocity[0] * velocity[0] + velocity[1] * velocity[1] + velocity[2] * velocity[2]);
-        double along = 0.0;
-        double perp = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-        if (speed > 1.0e-9) {
-            along = (d[0] * velocity[0] + d[1] * velocity[1] + d[2] * velocity[2]) / speed;
-            perp = Math.sqrt(Math.max(0.0, d[0] * d[0] + d[1] * d[1] + d[2] * d[2] - along * along));
+    static void checkSeamBodyFixed(String name, double clock, double maxTicks, double tolerance,
+            java.util.function.DoubleFunction<double[]> gap) {
+        double best = Double.MAX_VALUE;
+        double bestOffset = 0.0;
+        double[] bestGap = new double[3];
+        for (double off = -maxTicks; off <= maxTicks + 1.0e-9; off += 0.001) {
+            double[] d = gap.apply(clock + off);
+            double dist = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            if (dist < best) {
+                best = dist;
+                bestOffset = off;
+                bestGap = d;
+            }
         }
-        boolean ok = perp <= tolerance && along >= -tolerance && along <= maxTicks * speed + tolerance;
-        check(name, ok, "desvio para os lados=" + f(perp) + " (limite " + f(tolerance) + "), ao longo da velocidade=" + f(along) + " blocos de "
-                + f(speed) + " blocos/tick (" + f(speed > 0 ? along / speed : 0.0) + " ticks; limite " + f(maxTicks) + ")");
+        check(name, best <= tolerance, "distância no referencial do corpo=" + f(best) + " (" + f(bestGap[0]) + ", " + f(bestGap[1]) + ", " + f(bestGap[2]) + ")" + " blocos (limite " + f(tolerance) + ") com o relógio "
+                + f(bestOffset) + " ticks adiante do lido (procura em ±" + f(maxTicks) + ")");
     }
 
     private static String id(BlockState state) {
