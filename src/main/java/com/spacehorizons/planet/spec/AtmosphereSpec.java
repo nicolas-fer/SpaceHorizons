@@ -70,7 +70,7 @@ public record AtmosphereSpec(boolean present, Optional<Air> air) {
         }
 
         public Air {
-            require(surfaceDensity > 0.0 && surfaceDensity <= 2.0, "atmosphere.surface_density fora de (0, 2]: " + surfaceDensity);
+            require(surfaceDensity > 0.0 && surfaceDensity <= 8.0, "atmosphere.surface_density fora de (0, 8]: " + surfaceDensity);
             scatter = List.copyOf(scatter);
             require(scatter.size() == 3, "atmosphere.scatter precisa de 3 valores (r, g, b): " + scatter);
             // espessura maior que a base e valores não negativos: validados pelo próprio modelo

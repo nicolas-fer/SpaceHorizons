@@ -51,8 +51,8 @@ class PlanetSpecTest {
     }
 
     @Test
-    void theCatalogLoadsEarthMoonAndMars() {
-        assertEquals(3, Planets.ALL.size());
+    void theCatalogLoadsEarthMoonMarsVenusAndMercury() {
+        assertEquals(5, Planets.ALL.size());
         for (PlanetDefinition planet : Planets.ALL) {
             assertEquals(planet, Planets.spec(planet).definition());
             assertEquals(planet, Planets.byId(planet.id()).orElseThrow());
@@ -99,7 +99,7 @@ class PlanetSpecTest {
 
     @Test
     void unmodifiedFilesParse() throws IOException {
-        for (String planet : new String[] {"earth", "moon", "mars"}) {
+        for (String planet : new String[] {"earth", "moon", "mars", "venus", "mercury"}) {
             PlanetSpec spec = parseModified(planet, root -> { });
             assertEquals(TEST_ID, spec.id());
         }

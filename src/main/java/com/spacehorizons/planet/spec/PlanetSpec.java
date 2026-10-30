@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import com.google.gson.JsonElement;
@@ -30,7 +31,7 @@ import net.minecraft.resources.Identifier;
  * consegue trocá-los. Mudar um planeta é mudar o JSON e recompilar.
  */
 public record PlanetSpec(PlanetDefinition definition, int dayLengthTicks, TerrainParameters terrain, SurfaceSpec surface,
-        WaterSpec water, AtmosphereSpec atmosphere, List<OreVeinSpec> ores) {
+        WaterSpec water, AtmosphereSpec atmosphere, List<OreVeinSpec> ores, Optional<ThermalSpec> temperature) {
 
     /** Dia do jogo (o do Overworld); vale para planetas fora do SolarSystem que não dizem outra duração. */
     public static final int DEFAULT_DAY_TICKS = 24_000;
@@ -80,10 +81,11 @@ public record PlanetSpec(PlanetDefinition definition, int dayLengthTicks, Terrai
                 SurfaceSpec.CODEC.fieldOf("surface").forGetter(PlanetSpec::surface),
                 WaterSpec.CODEC.fieldOf("water").forGetter(PlanetSpec::water),
                 AtmosphereSpec.CODEC.fieldOf("atmosphere").forGetter(PlanetSpec::atmosphere),
-                OreVeinSpec.CODEC.listOf().optionalFieldOf("ores", List.of()).forGetter(PlanetSpec::ores))
-                .apply(i, (seed, circumference, sea, maxLat, gravity, style, day, terrain, surface, water, atmosphere, ores) ->
+                OreVeinSpec.CODEC.listOf().optionalFieldOf("ores", List.of()).forGetter(PlanetSpec::ores),
+                ThermalSpec.CODEC.optionalFieldOf("temperature").forGetter(PlanetSpec::temperature))
+                .apply(i, (seed, circumference, sea, maxLat, gravity, style, day, terrain, surface, water, atmosphere, ores, temperature) ->
                         new PlanetSpec(new PlanetDefinition(id, seed, circumference, sea, maxLat, terrain.amplitude(), style, gravity),
-                                day, terrain, surface, water, atmosphere, ores)));
+                                day, terrain, surface, water, atmosphere, ores, temperature)));
     }
 
     /**

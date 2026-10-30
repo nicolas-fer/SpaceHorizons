@@ -32,11 +32,23 @@ public final class Planets {
 
     /**
      * Marte (R ≈ 55.412, 0,53 da Terra do mod, a mesma razão da real): gravidade 0,38, atmosfera fina avermelhada sem
-     * oxigênio, crateras, vulcões em escudo e calotas de gelo. Fora da física orbital por enquanto (etapa 3 dos tiers).
+     * oxigênio, crateras, vulcões em escudo e calotas de gelo. Na física orbital desde a etapa 3 dos tiers.
      */
     public static final PlanetDefinition MARS = register("mars");
 
-    public static final List<PlanetDefinition> ALL = List.of(EARTH, MOON, MARS);
+    /**
+     * Vênus (R ≈ 99.070, 0,95 da Terra do mod): gravidade 0,903, atmosfera densa (densidade de superfície 4, D4 dos planetas
+     * distantes), amarelada e sem oxigênio, planície basáltica, tesserae e vulcões em escudo; 464 °C de superfície.
+     */
+    public static final PlanetDefinition VENUS = register("venus");
+
+    /**
+     * Mercúrio (R ≈ 39.938, 0,383 da Terra do mod): gravidade 0,377, sem ar, o mais craterizado do sistema; 430 °C de dia e
+     * −180 °C à noite.
+     */
+    public static final PlanetDefinition MERCURY = register("mercury");
+
+    public static final List<PlanetDefinition> ALL = List.of(EARTH, MOON, MARS, VENUS, MERCURY);
 
     private Planets() {
     }
@@ -52,7 +64,7 @@ public final class Planets {
         return Optional.ofNullable(SPECS.get(id)).map(PlanetSpec::definition);
     }
 
-    /** O planeta tem parâmetros no catálogo (JSON)? Vênus e Mercúrio não têm até a F2: existem só na física e no céu. */
+    /** O planeta tem parâmetros no catálogo (JSON)? O sol (corpo central da física) não tem; todos os planetas e luas têm. */
     public static boolean hasSpec(PlanetDefinition planet) {
         return SPECS.containsKey(planet.id());
     }

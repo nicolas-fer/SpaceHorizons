@@ -1,0 +1,64 @@
+{
+  "seed": 5539122,
+  "circumference": 250944,
+  "sea_level": 63,
+  "max_latitude": 75.0,
+  "gravity": 0.377,
+  "style": "parametric",
+  "day_length_ticks": 115600,
+  "temperature": {"day": 430.0, "night": -180.0},
+  "terrain": {
+    "amplitude": 40,
+    "relief": {
+      "base_height": 62.0,
+      "min_above_sea": 4,
+      "max_height": 300,
+      "lowlands": {"frequency": 1.0, "octaves": 3, "edge0": 0.04, "edge1": 0.24, "strength": 0.35},
+      "highlands": {"frequency": 1.6, "octaves": 3, "edge0": 0.05, "edge1": 0.28, "strength": 0.40},
+      "detail": {"frequency": 16.0, "octaves": 4, "roughness": 0.08, "lowland_smoothing": 0.85, "highland_roughening": 0.4},
+      "polar": {"wall_start": 0.90, "wall_height": 1.5, "cap_start": 0.93, "cap_type": "highland"},
+      "craters": {
+        "scales": [
+          {"frequency": 3.5, "probability": 0.60, "depth": 0.10, "rim": 0.07},
+          {"frequency": 11.0, "probability": 0.75, "depth": 0.13, "rim": 0.06},
+          {"frequency": 33.0, "probability": 0.85, "depth": 0.16, "rim": 0.05},
+          {"frequency": 99.0, "probability": 0.85, "depth": 0.18, "rim": 0.045}
+        ],
+        "radius_min": 0.20,
+        "radius_span": 0.30,
+        "influence": 2.0,
+        "rim_width": 0.22,
+        "floor_min_radius": 40.0,
+        "max_depth": 36.0,
+        "max_rise": 32.0
+      }
+    }
+  },
+  "surface": {
+    "subsurface": "minecraft:stone",
+    "types": {
+      "regolith": {"top": "minecraft:gray_concrete_powder", "filler": "minecraft:andesite", "biome": "spacehorizons:mercurian", "color": "#6e6a66"},
+      "mare": {"top": "minecraft:basalt", "filler": "minecraft:blackstone", "biome": "spacehorizons:mercurian", "color": "#3c3a3a"},
+      "highland": {"top": "minecraft:andesite", "filler": "minecraft:andesite", "biome": "spacehorizons:mercurian", "color": "#8d8a85"},
+      "crater_floor": {"top": "minecraft:tuff", "filler": "minecraft:tuff", "biome": "spacehorizons:mercurian", "color": "#5f5c58"}
+    }
+  },
+  "water": {
+    "ocean": false
+  },
+  "atmosphere": {
+    "present": false
+  },
+  "ores": [
+    {
+      "block": ["spacehorizons:mercury_thorium_ore", "minecraft:iron_ore"],
+      "min_y": -50,
+      "max_y": 110,
+      "scale": 22.0,
+      "thickness": 0.04,
+      "gate_scale": 100.0,
+      "gate_threshold": 0.0,
+      "salt": 2
+    }
+  ]
+}

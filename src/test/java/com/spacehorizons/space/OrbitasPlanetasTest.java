@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -91,10 +92,11 @@ class OrbitasPlanetasTest {
     }
 
     @Test
-    void venusAndMercuryAreNotSurfaceBodies() {
-        // sem dimensão nem zona (F2): fora de BODIES, como o sol
-        assertFalse(SolarSystem.BODIES.contains(SolarSystem.VENUS));
-        assertFalse(SolarSystem.BODIES.contains(SolarSystem.MERCURY));
+    void venusAndMercuryAreSurfaceBodies() {
+        // com dimensão e zona (F2): em BODIES, como Marte; o sol segue de fora
+        assertTrue(SolarSystem.BODIES.contains(SolarSystem.VENUS));
+        assertTrue(SolarSystem.BODIES.contains(SolarSystem.MERCURY));
+        assertFalse(SolarSystem.BODIES.contains(SolarSystem.SUN));
     }
 
     @Test

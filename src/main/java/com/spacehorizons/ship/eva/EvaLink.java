@@ -39,7 +39,7 @@ import io.netty.buffer.ByteBuf;
  */
 public final class EvaLink {
     /** Corpos que uma nave pode voar em volta; o índice é o que vai na rede. */
-    private static final List<SolarSystem.Body> BODIES = List.of(SolarSystem.SUN, SolarSystem.EARTH, SolarSystem.MOON, SolarSystem.MARS);
+    private static final List<SolarSystem.Body> BODIES = List.of(SolarSystem.SUN, SolarSystem.EARTH, SolarSystem.MOON, SolarSystem.MARS, SolarSystem.VENUS, SolarSystem.MERCURY);
     /** Folga numérica nos limites da validação (blocos ou blocos por tick). */
     static final double SLACK = 1.0e-6;
 

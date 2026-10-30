@@ -46,6 +46,9 @@ public final class SpaceSun {
     /** A câmera está na dimensão de espaço aberto (ligado por SpaceSkyClient a cada frame; lido por SkyRendererMixin). */
     private static boolean inSpace;
 
+    /** Fator do tamanho do disco do sol neste frame (1 = o de sempre; maior perto do sol, ver {@link #sunScaleOf}). */
+    private static float sunScale = 1.0F;
+
     /** A câmera está no céu de um planeta do mod (Terra ou Lua; ligado por BodyClient a cada frame). */
     private static boolean onPlanet;
 
@@ -55,6 +58,23 @@ public final class SpaceSun {
     /** O sol deste céu é o disco redondo do {@link SunDisc}? Sim no espaço, no estaleiro e nos planetas do mod; fora deles vale o vanilla. */
     public static boolean roundSun() {
         return inSpace || onPlanet;
+    }
+
+    /**
+     * Fator do tamanho aparente do sol visto de {@code body}: a raiz da razão entre a distância da Terra ao sol e a do corpo (amortecida
+     * porque o disco do jogo já é muito maior que o real), nunca menor que 1. Mercúrio (0,39 UA) fica com ~1,6 e Vênus (0,72 UA) com ~1,2;
+     * a Terra, a Lua e Marte seguem com o tamanho de sempre.
+     */
+    public static double sunScaleOf(SolarSystem.Body body) {
+        if (body.orbit() == null) {
+            return 1.0;
+        }
+        return Math.max(1.0, Math.sqrt(com.spacehorizons.space.Heliocentric.EARTH_ORBIT_RADIUS / body.orbit().radius()));
+    }
+
+    /** Fator do tamanho do disco do sol neste frame (lido por {@link SunDisc}). */
+    public static float sunScale() {
+        return sunScale;
     }
 
     static void setOnPlanet(boolean value) {
@@ -129,6 +149,7 @@ public final class SpaceSun {
      */
     public static void update(ClientLevel level, PlanetDefinition planet, double x, double z) {
         SolarSystem.Body body = SolarSystem.skyBodyOf(planet);
+        sunScale = (float) sunScaleOf(body);
         double clock = clock(level);
         double[] sun = new double[3];
         SunModel.localDirection(body, x, z, clock, sun);
@@ -154,6 +175,7 @@ public final class SpaceSun {
      * ângulo), aplicada por {@code SkyRendererMixin}. Com a atitude identidade sai o mesmo de {@link #update} no spawn da Terra.
      */
     public static void updateForObserver(SkyObserver observer) {
+        sunScale = 1.0F;
         double[] sun = new double[3];
         observer.sun(sun);
         skyAngle = (float) SunModel.vanillaSkyAngle(sun);

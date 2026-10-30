@@ -26,6 +26,6 @@ class AtmosphereSurfaceDensityTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new AtmosphereSpec.Air(1_000.0, 100.0, false, List.of(1.0, 0.5, 0.3), 0.5, 0xc89a6c, 0xd8ad82, false, 0.0));
         assertThrows(IllegalArgumentException.class,
-                () -> new AtmosphereSpec.Air(1_000.0, 100.0, false, List.of(1.0, 0.5, 0.3), 0.5, 0xc89a6c, 0xd8ad82, false, 3.0));
+                () -> new AtmosphereSpec.Air(1_000.0, 100.0, false, List.of(1.0, 0.5, 0.3), 0.5, 0xc89a6c, 0xd8ad82, false, 9.0));
     }
 }
