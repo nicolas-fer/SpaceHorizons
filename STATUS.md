@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 28/10/2026 (F1 dos planetas distantes fechada).
+Última atualização: 30/10/2026.
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -11,6 +11,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
+| 🟡 | **Planetas distantes, F2: pouso em Vênus e Mercúrio**: dimensões `venus` e `mercury` pelo gerador de planetas, zonas de espaço, atmosfera densa de Vênus (densidade 4) na física de voo com paraquedas e calor, pouso a motor em Mercúrio, traje de temperatura; autotestes `venusland` e `mercuryland`. Em duas rodadas (dimensões e atmosfera; pousos e traje). | `docs/PLANO_PLANETAS_DISTANTES.md` |
 | ✅ | **Planetas distantes, F1 (Vênus e Mercúrio no céu e na física)**: Vênus e Mercúrio como corpos do sol (janela, injeção, correções, captura) e discos no céu (arte provisória, cor chapada); planejador do painel com destino selecionável (tecla N: Marte, Vênus, Mercúrio, com tempo de voo). Autotestes `venustrip` 9/0 (Δv 29,71 + 43,70 b/t), `mercurytrip` 9/0 (29,66 + 36,16 b/t, voo 107.592 ticks), `overlap` 11/0 (troca única Terra↔Vênus nos dois sentidos, sem salto de posição nem de céu), `skydiscs` 9/0 (discos a ≤ 6 px do esperado); Marte sem regressão (`marstrip`, `marsorbit` 9/0, `mars` 10/0). Mercúrio: captura de 36 b/t medida; ida e volta pedem motor melhor que o químico do Tier 1. | `docs/PLANO_PLANETAS_DISTANTES.md` (seções 9 a 12) |
 | ✅ | **Naves 2b: desorbitação real e pouso controlado**: queima retrógrada saindo de órbita fechada (e 0,0176), frenagem horizontal com a altura segurada (`MissionPilot.shipBrake`) e pouso no motor a 0,30 b/t, desmontagem sem perda de blocos, NBT e combustível. `shipdescent` 55/0, `shipascent` 25/0, `ship` 30/0, `shipflight` 30/0. Reabastecimento em órbita só no teste. | `docs/PLANO_NAVES.md` |
 | ✅ | **Plano dos planetas distantes revisado com o usuário**: Vênus, Mercúrio, luas de Júpiter (Io, Europa, Ganimedes, Calisto) e Ceres; Júpiter com 5 massas e 3 raios da Terra e luas a 1/5 da distância real; Vênus com densidade 4; Ceres no Tier 2; dano de radiação na F5. Em aberto: D16 (luas de Júpiter só com fusão) e D17 (Saturno futuro). | `docs/PLANO_PLANETAS_DISTANTES.md` |
