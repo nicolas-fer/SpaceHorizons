@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 30/10/2026.
+Última atualização: 31/10/2026.
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -11,6 +11,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
+| ⬜ | **Planetas em cubo-esfera (plano escrito, branch `cubo-esfera`)**: trocar o cilindro (x dá a volta, calota nos polos) por 6 faces com polos de verdade, face de lado C/4 (raio e física orbital idênticos), projeção equiangular, 12 arestas por teletransporte com zona fantasma, mistura de ruído na aresta e nos cantos (Terra), cubo só em mundos novos (preset), cilindro como legado. Fases F0 a F6 com autotestes `cubecross`, `cubecorner`, `cubeseam`, `cubefly`, `cubetransfer`, `cubeworld`, `cubemap`. Aguarda as decisões D1 a D12. | `docs/PLANO_CUBO_ESFERA.md` |
 | 🟡 | **Planetas distantes, F2: pouso em Vênus e Mercúrio**: dimensões `venus` e `mercury` pelo gerador de planetas, zonas de espaço, atmosfera densa de Vênus (densidade 4) na física de voo com paraquedas e calor, pouso a motor em Mercúrio, traje de temperatura; autotestes `venusland` e `mercuryland`. Em duas rodadas (dimensões e atmosfera; pousos e traje). | `docs/PLANO_PLANETAS_DISTANTES.md` |
 | ✅ | **Planetas distantes, F1 (Vênus e Mercúrio no céu e na física)**: Vênus e Mercúrio como corpos do sol (janela, injeção, correções, captura) e discos no céu (arte provisória, cor chapada); planejador do painel com destino selecionável (tecla N: Marte, Vênus, Mercúrio, com tempo de voo). Autotestes `venustrip` 9/0 (Δv 29,71 + 43,70 b/t), `mercurytrip` 9/0 (29,66 + 36,16 b/t, voo 107.592 ticks), `overlap` 11/0 (troca única Terra↔Vênus nos dois sentidos, sem salto de posição nem de céu), `skydiscs` 9/0 (discos a ≤ 6 px do esperado); Marte sem regressão (`marstrip`, `marsorbit` 9/0, `mars` 10/0). Mercúrio: captura de 36 b/t medida; ida e volta pedem motor melhor que o químico do Tier 1. | `docs/PLANO_PLANETAS_DISTANTES.md` (seções 9 a 12) |
 | ✅ | **Naves 2b: desorbitação real e pouso controlado**: queima retrógrada saindo de órbita fechada (e 0,0176), frenagem horizontal com a altura segurada (`MissionPilot.shipBrake`) e pouso no motor a 0,30 b/t, desmontagem sem perda de blocos, NBT e combustível. `shipdescent` 55/0, `shipascent` 25/0, `ship` 30/0, `shipflight` 30/0. Reabastecimento em órbita só no teste. | `docs/PLANO_NAVES.md` |
@@ -37,6 +38,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 ## Próximos passos (em ordem)
 
 1. Planetas distantes, F2 (`docs/PLANO_PLANETAS_DISTANTES.md`): pouso em Vênus (atmosfera densa, paraquedas e calor) e em Mercúrio (sem ar, pouso no motor), com os JSON e as dimensões dos dois corpos.
+2. Cubo-esfera (`docs/PLANO_CUBO_ESFERA.md`): decidir D1 a D12 e, com D1 aprovada, F0 (matemática pura, `./gradlew test`) e F1 (spike na dimensão de teste `cubetest`, autotestes `cubecross` e `cubecorner`). A conversão dos corpos reais (F4) espera o merge da F2 dos planetas distantes e vem antes de Júpiter, luas e Ceres.
 
 ## Mapa geral
 
@@ -61,6 +63,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | ✅ | História (estruturas abandonadas, diários, sinal lunar) | Autoteste `story` 45/0 (22/10/2026); arte provisória |
 | ⬜ | Separação de estágios | Sobrevivência, etapa 6 |
 | ⬜ | LODs do planeta inteiro com gerador próprio | `docs/PLANO_LOD_PLANETA.md` (polimento) |
+| ⬜ | Planetas em cubo-esfera (polos, sem costura em X) | `docs/PLANO_CUBO_ESFERA.md` (plano escrito em 31/10/2026; aguarda D1 a D12) |
 
 ### Tier 2: motores além da realidade
 
@@ -139,6 +142,10 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 - **Planetas distantes (F1)**: o piloto de Mercúrio falha em alguns relógios de partida (a correção de meio de curso, sem o limite de 1,6 vez o voo da tabela que a injeção tem, cai num encontro de uma volta adiante; medido em `MercurySimTest` com partida em 20.000 e 60.000). O passo do tick da troca de esfera Terra↔Vênus é ~10% menor que o normal (~30 blocos). Discos de Vênus e Mercúrio em cor chapada (arte final é de outra etapa, skill `minecraft-entity`). Atmosfera de Vênus ainda fora da física de voo (F2).
 
+- **Cubo-esfera, (a) costura com mistura de ruído dos dois lados, cancelamento de estruturas perto da emenda e pré-carga do destino**: o mod já tem tudo isso na costura em X (`periodic_x`, margem de 640 blocos, chunks espelhados); falta generalizar para 12 arestas e 8 cantos (mistura de 3 faces). Vem do No Mine's Sky (faixa de 256 blocos, estruturas a menos de 160 canceladas, ticket do destino a 800 blocos). Fases F1 e F2 do `docs/PLANO_CUBO_ESFERA.md`.
+- **Cubo-esfera, (b) gerador vazio do Distant Horizons nas dimensões próprias (espaço, estaleiro)**: registrar por `DhApi.worldGenOverrides` um gerador que devolve colunas vazias, para o DH não gerar LOD nelas (hoje `DhIntegration` só trata planetas). Independe do cubo; cabe na F5 do plano ou antes.
+- **Cubo-esfera, (c) LOD do planeta visto da órbita com relevo real**: esfera de blocos de terreno com níveis de detalhe (seis quadtrees por face no cubo), montados fora da thread principal; substituiria a malha orbital e o mapa de 320 blocos. Fora da etapa do cubo; ver `docs/PLANO_LOD_PLANETA.md`.
+
 ## Decisões em aberto
 
 | | Decisão | Onde |
@@ -147,6 +154,18 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | D7 | Batida de nave grande: o que acontece com os blocos (caixas de destroços)? | `docs/PLANO_NAVES.md` |
 | D8 | Luz do sol nas janelas e luz do céu dentro da nave | `docs/PLANO_NAVES.md` |
 | A2 a A4 | Nave andável no planeta: interações em movimento, custo da âncora, limite de velocidade do convés | `docs/PLANO_NAVE_ATMOSFERA.md` |
+| Cubo D1 | Fazer o cubo-esfera (recomendo: sim, para mundos novos, com F0 e F1 como spike que pode parar o plano) | `docs/PLANO_CUBO_ESFERA.md` |
+| Cubo D2 | Projeção (recomendo equiangular; conformal só medido na F0) | `docs/PLANO_CUBO_ESFERA.md` |
+| Cubo D3 | Giro de yaw na aresta (recomendo manter o céu contínuo, sem suavização no cliente) | `docs/PLANO_CUBO_ESFERA.md` |
+| Cubo D4 | Disposição das faces (recomendo lacuna uniforme, 12 arestas por teletransporte, em vez da faixa contígua do NMS) | `docs/PLANO_CUBO_ESFERA.md` |
+| Cubo D5 | Mundos existentes (recomendo só mundos novos por preset; cilindro como legado; sem migração) | `docs/PLANO_CUBO_ESFERA.md` |
+| Cubo D6 | Lado da face S = C/4 múltiplo de 16 e ajustar Io, Europa, Ganimedes e Ceres para C múltiplo de 64 (recomendo sim) | `docs/PLANO_CUBO_ESFERA.md` |
+| Cubo D7 | Polos: sem calota intransponível no cubo, clima por latitude real (recomendo sim) | `docs/PLANO_CUBO_ESFERA.md` |
+| Cubo D8 | Faixa de mistura de ruído na aresta da Terra (recomendo 512, medido no `cubeseam`) | `docs/PLANO_CUBO_ESFERA.md` |
+| Cubo D9 | Alcance do LOD do DH perto das arestas (recomendo aceitar e medir na F5) | `docs/PLANO_CUBO_ESFERA.md` |
+| Cubo D10 | Ordem com os planetas distantes (recomendo em paralelo: F0 a F3 já; F4 depois da F2 de Vênus/Mercúrio e antes de Júpiter, luas e Ceres) | `docs/PLANO_CUBO_ESFERA.md` |
+| Cubo D11 | Presets (recomendo dois itens no seletor: cubo, padrão, e cilindro legado) | `docs/PLANO_CUBO_ESFERA.md` |
+| Cubo D12 | Zona fantasma (recomendo bloquear quebrar, colocar, nascer e estruturas) | `docs/PLANO_CUBO_ESFERA.md` |
 
 ## Como verificar
 
@@ -182,3 +201,4 @@ conhecida, falha também no commit anterior ao merge). Um trecho sozinho, na sua
 | `docs/GERADOR_PLANETAS.md` | Planetas por parâmetros (formato JSON) e Marte |
 | `docs/TIER2_IDS.md` | Ids do conteúdo do Tier 2 (contrato entre código e arte) |
 | `docs/PLANO_PLANETAS_DISTANTES.md` | Planetas distantes (etapa 4 dos tiers): Vênus, Mercúrio, Júpiter e luas, Ceres; escala, Δv, fases e decisões |
+| `docs/PLANO_CUBO_ESFERA.md` | Planetas em cubo-esfera: faces, projeção, arestas e cantos, geração (mistura de ruído), física e travessias, mundos existentes, riscos, fases F0 a F6 e decisões D1 a D12 |
