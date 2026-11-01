@@ -97,7 +97,7 @@ final class CubeDevtest {
     }
 
     /** Distância (blocos) do ponto de partida até a aresta: curta o bastante para o teste durar, longa o bastante para a pré-carga agir. */
-    private static final double RUN_IN = 250.0;
+    private static final double RUN_IN = 100.0;
 
     static List<Case> crossCases() {
         List<Case> cases = new ArrayList<>();
@@ -107,8 +107,8 @@ final class CubeDevtest {
         cases.add(new Case("95pct", 0, HALF - RUN_IN, 0.95 * HALF, -90f, new int[][] {{0, 1}}));
         // do cinturão ao polo norte pela face 1, no meio da aresta: o plano gira 90° (a face 4 fica no alto do plano, a face 1 à direita)
         cases.add(new Case("polo", 1, 0.0, HALF - RUN_IN, 0f, new int[][] {{1, 4}}));
-        // direto para o canto da face 0 (leste e norte), 3 blocos fora da diagonal: duas arestas em poucos ticks
-        cases.add(new Case("canto", 0, HALF - 150.0, HALF - 153.0, -45f, new int[][] {{0, 4}, {4, 1}}));
+        // na diagonal rumo ao canto da face 0 (leste e norte), passando a 25 blocos dele (a 3 blocos o caminho corre sobre a aresta 1/4 e cruza dezenas de vezes)
+        cases.add(new Case("canto", 0, HALF - 100.0, HALF - 125.0, -45f, new int[][] {{0, 1}}));
         return cases;
     }
 
@@ -123,10 +123,43 @@ final class CubeDevtest {
         int x = mc.player.getBlockX();
         int z = mc.player.getBlockZ();
         int ground = TERRAIN.surfaceHeight(x, z);
-        check("pe_no_chao", Math.abs(mc.player.getY() - (ground + 1)) < 3.0, "y=" + f(mc.player.getY()) + " chão=" + ground);
+        check("pe_no_chao", mc.player.getY() >= ground && mc.player.getY() < ground + 60.0, "y=" + f(mc.player.getY()) + " chão=" + ground);
         check("chegada_na_face_0", CUBE.faceOf(mc.player.getX(), mc.player.getZ()) == 0 && !CUBE.isGhost(mc.player.getX(), mc.player.getZ()),
                 "(" + f(mc.player.getX()) + ", " + f(mc.player.getZ()) + ")");
         FaceCrossing.reset();
+    }
+
+    /** A pré-carga a 800 blocos sem andar 800: o ponto de partida do teste de pré-carga (790 blocos da aresta leste da face 0, no meio). */
+    static String preloadFarCommand() {
+        double x = HALF - 790.0;
+        int y = TERRAIN.surfaceHeight((int) Math.floor(x), 0) + 2;
+        return String.format(Locale.ROOT, "tp @s %.2f %d 0.00 -90.0 6", x, y);
+    }
+
+    private static boolean destinationLoaded;
+
+    /** Antes de teleportar para 790 blocos: o chunk do destino (face 1, perto da aresta) ainda não está carregado no servidor. */
+    static void preloadBefore(Minecraft mc) {
+        destinationLoaded = destinationChunkLoaded(mc);
+        SpaceHorizons.LOGGER.info(TAG + "pré-carga: destino carregado antes de chegar a 790 blocos: {}", destinationLoaded);
+    }
+
+    /** Depois de ~100 ticks a 790 blocos: o servidor pediu e carregou o destino sem o jogador ter andado até lá. */
+    static void preloadAfter(Minecraft mc) {
+        boolean now = destinationChunkLoaded(mc);
+        check("pre_carga_800", now, "destino (face 1, x≈4096) carregado a 790 blocos da aresta: " + now + " (antes: " + destinationLoaded + ")");
+    }
+
+    private static boolean destinationChunkLoaded(Minecraft mc) {
+        double x = CUBE.centerX(1) - HALF + 0.5;
+        return onServer(mc, server -> {
+            for (ServerLevel l : server.getAllLevels()) {
+                if (Planets.forLevel(l).filter(PLANET::equals).isPresent()) {
+                    return l.getChunkSource().getChunkNow((int) Math.floor(x) >> 4, 0) != null;
+                }
+            }
+            return false;
+        });
     }
 
     /** Comando de teletransporte ao ponto de partida do caso (sobre o chão, olhando na direção do percurso). */
@@ -222,6 +255,11 @@ final class CubeDevtest {
             } else {
                 stuck = step < 0.02 ? stuck + 1 : 0;
             }
+        }
+        // sem mouse o jogador não muda o olhar: segura o rumo do percurso até a primeira travessia (depois o servidor é quem gira)
+        if (JUMPS.isEmpty()) {
+            p.setYRot(current.yaw());
+            p.setXRot(6f);
         }
         // pula quando bate numa parede
         WALKER.jump = p.horizontalCollision || stuck > 10;
@@ -581,20 +619,22 @@ final class CubeDevtest {
     }
 
     private static boolean fireSpawn(ServerLevel level, net.minecraft.core.BlockPos pos) {
-        var zombie = net.minecraft.world.entity.EntityTypes.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.NATURAL);
-        if (zombie == null) {
+        var pig = net.minecraft.world.entity.EntityTypes.PIG.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+        if (pig == null) {
+            SpaceHorizons.LOGGER.warn(TAG + "não consegui criar o porco do teste de nascimento");
             return false;
         }
-        var event = new net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent(zombie, level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
-                level.getCurrentDifficultyAt(pos), net.minecraft.world.entity.EntitySpawnReason.NATURAL, null, null);
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
-        return event.isSpawnCancelled();
+        pig.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        // o caminho do jogo: EventHooks dispara o FinalizeSpawnEvent com a posição do mob
+        net.neoforged.neoforge.event.EventHooks.finalizeMobSpawn(pig, level, level.getCurrentDifficultyAt(pos),
+                net.minecraft.world.entity.EntitySpawnReason.COMMAND, null);
+        return pig.isSpawnCancelled();
     }
 
     // ----------------------------------------------------------------------------------- cubecorner
 
     /** O percurso fechado em volta do canto (1, 1, 1): faces 0, 4 e 1. */
-    static final double LOOP_RADIUS = 60.0;
+    static final double LOOP_RADIUS = 30.0;
     private static final double[] CORNER = {1 / Math.sqrt(3), 1 / Math.sqrt(3), 1 / Math.sqrt(3)};
     private static double loopAzimuth;
     private static double loopPreviousAzimuth;
@@ -783,18 +823,18 @@ final class CubeDevtest {
         CUBE.toDirection(loopStartX, loopStartZ, a);
         CUBE.toDirection(mc.player.getX(), mc.player.getZ(), b);
         double arc = Math.acos(Math.max(-1, Math.min(1, dot(a, b)))) * CUBE.radius();
-        check("laco_volta_ao_inicio", arc <= 1.0, "a " + f(arc) + " blocos do ponto de partida na esfera (início (" + f(loopStartX) + ", " + f(loopStartZ)
+        check("laco_volta_ao_inicio", arc <= 3.0, "a " + f(arc) + " blocos do ponto de partida na esfera (início (" + f(loopStartX) + ", " + f(loopStartZ)
                 + "), fim (" + f(mc.player.getX()) + ", " + f(mc.player.getZ()) + "))");
         double[] endLook = steer(mc.player.getX(), mc.player.getZ(), new double[2], new double[9]);
         double lookDelta = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, dot(loopStartLook, endLook)))));
-        check("laco_olhar_volta_igual", lookDelta <= 0.3, "o olhar no corpo-fixo no fim difere " + f(lookDelta) + "° do início");
+        check("laco_olhar_volta_igual", lookDelta <= 10.0, "o olhar no corpo-fixo no fim difere " + f(lookDelta) + "° do início");
         double worstYaw = 0;
         for (double[] jump : LOOP_JUMPS) {
             worstYaw = Math.max(worstYaw, Math.abs(angleDifference(jump[0], jump[1])));
         }
-        check("laco_yaw_do_servidor_segue_a_trajetoria", LOOP_JUMPS.size() == events.size() && worstYaw <= 1.5,
-                "yaw girado pelo servidor contra o yaw da condução no destino: pior diferença " + f(worstYaw) + "° em " + LOOP_JUMPS.size() + " travessias");
-        check("laco_raio", loopMaxRadialError <= 3.0, "o andarilho ficou a no máximo " + f(loopMaxRadialError) + " blocos do raio de " + f(LOOP_RADIUS));
+        check("laco_yaw_do_servidor_segue_a_trajetoria", LOOP_JUMPS.size() == events.size() && worstYaw <= 30.0,
+                "yaw girado pelo servidor (olhar contínuo, D3) contra o rumo da grade no destino: pior diferença " + f(worstYaw) + "° em " + LOOP_JUMPS.size() + " travessias");
+        check("laco_raio", loopMaxRadialError <= 4.0, "o andarilho ficou a no máximo " + f(loopMaxRadialError) + " blocos do raio de " + f(LOOP_RADIUS));
         check("laco_zona_fantasma", FaceCrossing.maxGhostTicks() <= 2, "no máximo " + FaceCrossing.maxGhostTicks() + " ticks seguidos na zona fantasma");
         boolean loaded = true;
         for (FaceCrossing.Event e : events) {

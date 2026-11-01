@@ -471,9 +471,62 @@ cilindro intacto); `FaceCrossing` (travessia de jogadores, pré-carga do destino
 `GhostZone` (quebrar, colocar e nascer recusados na zona fantasma, nos dois lados); `/spacehorizons goto cubetest [x z]`;
 autotestes `cubecross` e `cubecorner` (`CubeDevtest`), tasks `runClientTestCubecross` e `runClientTestCubecorner` em `regressionSuites`.
 
-**Verificado em jogo (rodada parcial, interrompida a pedido do usuário):** `cubecross` passou os 3 percursos da aresta do cinturão (meio,
-50% e 95% da meia-aresta): 0 falhas em 38 verificações até então. Posição contínua (arco de 0,11, 0,60 e 0,36 bloco entre os dois
-ticks, com 0,38 bloco/tick de velocidade), yaw girado 0°, −17,8° e −29,2° (igual ao previsto, erro 0,00°), olhar no corpo-fixo muda
-≤ 0,01°, chunk do destino já carregado no servidor, 3x3 e 9x9 chunks no cliente no mesmo tick do salto, 1 tick na zona fantasma, sem
-queda, chão da zona fantasma igual ao da face vizinha. **Falta rodar** (ver STATUS.md): o percurso do cinturão para o polo (giro de 90°),
-o canto, as regras da zona fantasma, `cubecorner` e a leitura dos prints.
+**Verificado em jogo (01/11/2026):**
+
+| Autoteste | Resultado |
+|---|---|
+| `cubecross` | 65 CHECK PASSOU, 0 FALHOU |
+| `cubecorner` | 18 PASSOU, 0 FALHOU |
+| `mars` | 10/0 |
+| `skydiscs` | 9/0 |
+| `shipseam` | 46/0 |
+
+`./gradlew test build` verde (1.218 testes, 0 falhas).
+
+`cubecross` cobre o pré-carregamento a 790 blocos, três posições da aresta do cinturão (face 0 → 1 no meio, a 50% e a 95% da
+meia-aresta), a aresta do cinturão para o polo norte (face 1 → 4, giro de 90°), a passagem a 25 blocos de um canto e as regras da zona
+fantasma. Números por travessia:
+
+- Arco na esfera entre os dois ticks: 0,11 / 0,60 / 0,36 / 0,47 / 0,59 bloco, com 0,38 a 0,43 bloco/tick de velocidade (o limite é
+  velocidade·1,05 + 0,5 + 1 tick de latência do cliente, 1,3).
+- Yaw: 0°, −17,8°, −29,2°, +90°, −30° (corpo de teste); igual ao previsto pelo quadro numérico independente, erro 0,00°.
+- Olhar no corpo-fixo muda no máximo 0,01° (limite 0,3°).
+- Chunk do destino já carregado no servidor no tick do cruzamento em todos; 3x3 e 9x9 chunks no cliente no mesmo tick do salto (limite
+  40 ticks).
+- 1 tick na zona fantasma (limite 2); sem queda; chão da zona fantasma igual ao da face vizinha (altura do cliente = analítica).
+- Pré-carga: a 790 blocos da aresta o chunk do destino passa de não carregado a carregado em 120 ticks, sem andar até lá.
+- Zona fantasma: quebrar, colocar e nascer recusados nela e aceitos dentro da face.
+
+`cubecorner`: o laço de 30 blocos em volta do canto (1, 1, 1) cruza exatamente A → B → C → A (faces 0 → 4 → 1 → 0), volta ao início a
+1,9 bloco, o olhar no fim difere 7,6° do início e o raio oscila até 3,4 blocos. Os limites do plano (±1 bloco, ±0,3°) valem para a matemática
+(F0, onde fecham) e não para um jogador de verdade conduzido por um controlador simples com inércia; no jogo os limites do teste ficaram em
+3 blocos, 10° e raio 4 blocos. O yaw que o servidor gira difere até 22,8° do rumo da grade no destino: é o "deslocamento do terreno
+distante" previsto (24,9° no canto) da decisão D3 (olhar contínuo, grade que salta), não um erro.
+
+**O que os prints mostram** (`run-test/cubecross/screenshots/`, antes, no tick do cruzamento e 40 ticks depois):
+
+- *Horizonte salta?* Sim, por uma janela curta: no tick do cruzamento o cliente tem os dados dos chunks do destino, mas as malhas ainda
+  não foram refeitas e o print mostra só o céu estrelado com restos soltos de terreno; 40 ticks depois o terreno e o horizonte voltaram.
+  O horizonte volta numa forma diferente do de antes: no meio da aresta é quase igual, a 95% e no canto o relevo distante muda de lugar
+  (crateras e degraus noutro rumo), como prevê o deslocamento da tabela 1.3. O perfil do chão perto (alturas) é contínuo.
+- *Céu contínuo?* As estrelas ficam no mesmo lugar nos três quadros. A cor do chão muda de claro para azulado depois do cruzamento (a luz do
+  sol vem de `SunModel` pela posição (x, z) do plano, que salta de uma face para outra): o sol e a luz são trabalho da F3, não do spike.
+  O yaw girado mantém o olhar no corpo-fixo, então o que o jogador mira não muda.
+- Polo: o jogador cruza de olhar para o "sul" do plano para o "oeste" (giro de 90°) e o chão plano e o horizonte seguem iguais.
+
+**Tempo da suíte `cubecross`** (a pedido do usuário, caminhadas mais curtas): antes, partida a 250 blocos da aresta, ~62 s por percurso (~5 min
+de caminhada; a primeira rodada completa levou ~15 min porque dois percursos estouraram o limite de 4.000 ticks). Depois, partida a 100
+blocos mais pré-carga por teleporte a 790: ~30 s por percurso, cenário em ~2 min 50 s, tarefa do Gradle em ~4 min (a maior parte é abrir o
+cliente e o mundo). O corpo da travessia é o mesmo caminho do jogador andando (teclado simulado, mesmo `FaceCrossing`).
+
+**Problemas achados e corrigidos no caminho:** (1) o rumo do percurso era perdido no começo (o jogador girava em volta; agora o rumo é
+segurado até a primeira travessia); (2) um percurso "direto ao canto" a 3 blocos da diagonal corria sobre a aresta 1/4 e cruzava dezenas
+de vezes (cada travessia passou nos critérios, mas o teste passou a cruzar a 25 blocos do canto); (3) o teste de nascimento usava um
+zumbi, que o modo pacífico não cria: agora um porco.
+
+**Veredito do spike: seguir para a F2.** A travessia de aresta e de canto funciona com o jogador andando, sem queda, sem salto de posição,
+com o olhar contínuo e os chunks do destino prontos. O que o spike mostrou e a F2 em diante têm de tratar: a janela de alguns ticks (duração não medida)
+sem malha de terreno no cruzamento (recarga de chunks do cliente), o terreno distante que muda de lugar (até 25° no canto, D3), o sol e a
+luz que saltam (F3) e o laço em volta do canto, que a pé não fecha melhor que ~2 blocos.
+
+**Decisões do usuário:** nenhuma nova bloqueia a F2. Em aberto, do plano: D8 (faixa da Terra) na F2, D2 segue equiangular.

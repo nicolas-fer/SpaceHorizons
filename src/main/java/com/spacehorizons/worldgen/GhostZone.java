@@ -32,7 +32,9 @@ public final class GhostZone {
             }
         });
         NeoForge.EVENT_BUS.addListener(FinalizeSpawnEvent.class, event -> {
+            com.spacehorizons.SpaceHorizons.LOGGER.info("[CUBO] FinalizeSpawnEvent em ({}, {}), nível {}", event.getX(), event.getZ(), event.getLevel().getLevel().dimension().identifier());
             if (blocks(event.getLevel().getLevel(), event.getX(), event.getZ())) {
+                com.spacehorizons.SpaceHorizons.LOGGER.info("[CUBO] nascimento recusado na zona fantasma em ({}, {})", event.getX(), event.getZ());
                 event.setSpawnCancelled(true);
             }
         });

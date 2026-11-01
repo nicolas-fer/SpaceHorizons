@@ -6720,9 +6720,13 @@ public final class AutoTest {
         step(5, mc -> mc.options.renderDistance().set(8));
         cmd(10, "spacehorizons goto cubetest");
         step(300, CubeDevtest::arrival);
+        // pré-carga a 800 blocos sem andar 800: teleporte a 790 da aresta e confere que o destino foi pedido
+        step(5, CubeDevtest::preloadBefore);
+        step(5, mc -> mc.player.connection.sendCommand(CubeDevtest.preloadFarCommand()));
+        step(120, CubeDevtest::preloadAfter);
         for (CubeDevtest.Case c : CubeDevtest.crossCases()) {
             step(5, mc -> mc.player.connection.sendCommand(CubeDevtest.teleportCommand(c)));
-            step(200, mc -> CubeDevtest.begin(mc, c));
+            step(100, mc -> CubeDevtest.begin(mc, c));
             tickerStep(1, CubeDevtest::tick);
             step(5, CubeDevtest::finish);
         }
@@ -6745,6 +6749,7 @@ public final class AutoTest {
         step(5, mc -> mc.options.renderDistance().set(8));
         cmd(10, "spacehorizons goto cubetest");
         step(300, CubeDevtest::arrival);
+        step(5, CubeDevtest::ghostRules);
         step(5, mc -> mc.player.connection.sendCommand(CubeDevtest.loopTeleportCommand()));
         step(250, CubeDevtest::beginLoop);
         tickerStep(1, CubeDevtest::loopTick);
