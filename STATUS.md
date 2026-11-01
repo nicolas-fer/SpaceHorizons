@@ -47,7 +47,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 ## Próximos passos (em ordem)
 
-1. Planetas distantes: mesclar o branch `planetas-f3b` (F3 parte 2 e F4); depois o `Planner` Terra → Ceres no painel, a lua como destino no painel e a F5 (conteúdo e radiação) em `docs/PLANO_PLANETAS_DISTANTES.md`. O cubo-esfera (F0 a F6) está mesclado e é o preset padrão.
+1. Planetas distantes: Ceres e as luas de Júpiter como destinos do painel (`Planner` Terra → Ceres e planeta → lua) e a F5 (conteúdo, recursos e radiação) em `docs/PLANO_PLANETAS_DISTANTES.md`; a arte nova da F5 sai pela skill `minecraft-entity` com escolha do usuário. O cubo-esfera (F0 a F6) está mesclado e é o preset padrão.
 
 ## Mapa geral
 
