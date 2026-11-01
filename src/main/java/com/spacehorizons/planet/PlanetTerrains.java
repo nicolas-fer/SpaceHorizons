@@ -5,6 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.jspecify.annotations.Nullable;
 
+import com.spacehorizons.planet.geometry.WorldShape;
 import com.spacehorizons.planet.map.PlanetMap;
 import com.spacehorizons.planet.map.PlanetMapTerrain;
 import com.spacehorizons.planet.terrain.ParametricTerrain;
@@ -19,15 +20,24 @@ import com.spacehorizons.planet.terrain.SphericalTerrain;
  * ({@code PlanetMapService} no servidor, o handler de rede no cliente) o limpa ao sair do mundo.
  */
 public final class PlanetTerrains {
-    private static final Map<PlanetDefinition, PlanetTerrain> ANALYTIC = new ConcurrentHashMap<>();
-    private static final Map<PlanetDefinition, PlanetTerrain> CACHE = new ConcurrentHashMap<>();
+    /** Terreno de um planeta numa forma de mundo: o mesmo planeta tem terrenos diferentes no cilindro e no cubo. */
+    private record Key(PlanetDefinition planet, WorldShape shape) {
+    }
+
+    private static final Map<Key, PlanetTerrain> ANALYTIC = new ConcurrentHashMap<>();
+    private static final Map<Key, PlanetTerrain> CACHE = new ConcurrentHashMap<>();
 
     private PlanetTerrains() {
     }
 
     /** Terreno de longe do planeta: com mapa (Terra) quando disponível, senão o analítico. */
     public static PlanetTerrain get(PlanetDefinition planet) {
-        return CACHE.computeIfAbsent(planet, PlanetTerrains::create);
+        return get(planet, WorldShape.current());
+    }
+
+    /** Como {@link #get(PlanetDefinition)}, para um mundo da forma dada. */
+    public static PlanetTerrain get(PlanetDefinition planet, WorldShape shape) {
+        return CACHE.computeIfAbsent(new Key(planet, shape), PlanetTerrains::create);
     }
 
     /**
@@ -35,7 +45,12 @@ public final class PlanetTerrains {
      * (PlanetChunkGenerator/PlanetBiomeSource) deve usar, para nunca ler um mapa que veio de outro gerador.
      */
     public static PlanetTerrain analytic(PlanetDefinition planet) {
-        return ANALYTIC.computeIfAbsent(planet, PlanetTerrains::createAnalytic);
+        return analytic(planet, WorldShape.current());
+    }
+
+    /** Como {@link #analytic(PlanetDefinition)}, para um mundo da forma dada (os geradores de chunks a carregam no JSON). */
+    public static PlanetTerrain analytic(PlanetDefinition planet, WorldShape shape) {
+        return ANALYTIC.computeIfAbsent(new Key(planet, shape), PlanetTerrains::createAnalytic);
     }
 
     /** Publica o mapa do planeta (troca o anterior). Só planetas estilo Terra têm mapa. */
@@ -79,17 +94,19 @@ public final class PlanetTerrains {
         throw new IllegalArgumentException("o planeta " + planet.id() + " não usa mapa");
     }
 
-    private static PlanetTerrain create(PlanetDefinition planet) {
+    private static PlanetTerrain create(Key key) {
+        PlanetDefinition planet = key.planet();
         return switch (planet.style()) {
-            case EARTH -> new PlanetMapTerrain(planet, analytic(planet));
-            case PARAMETRIC -> analytic(planet);
+            case EARTH -> new PlanetMapTerrain(planet, analytic(planet, key.shape()));
+            case PARAMETRIC -> analytic(planet, key.shape());
         };
     }
 
-    private static PlanetTerrain createAnalytic(PlanetDefinition planet) {
+    private static PlanetTerrain createAnalytic(Key key) {
+        PlanetDefinition planet = key.planet();
         return switch (planet.style()) {
-            case EARTH -> new SphericalTerrain(planet);
-            case PARAMETRIC -> new ParametricTerrain(planet);
+            case EARTH -> new SphericalTerrain(planet, key.shape());
+            case PARAMETRIC -> new ParametricTerrain(planet, key.shape());
         };
     }
 }

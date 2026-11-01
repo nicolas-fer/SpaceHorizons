@@ -2,13 +2,13 @@
   "type": "minecraft:ore_vein",
   "density": {
     "type": "spacehorizons:face_blend",
-    "planet": "spacehorizons:cubetest_earth",
+    "planet": "spacehorizons:earth",
     "input": "minecraft:overworld/ore_vein/copper_density"
   },
   "filler_block": "minecraft:granite",
   "filler_gap": {
     "type": "spacehorizons:face_blend",
-    "planet": "spacehorizons:cubetest_earth",
+    "planet": "spacehorizons:earth",
     "input": "minecraft:overworld/ore_vein/gap"
   },
   "ore_block": "minecraft:copper_ore",
@@ -16,7 +16,7 @@
   "raw_ore_chance": 0.02,
   "richness": {
     "type": "spacehorizons:face_blend",
-    "planet": "spacehorizons:cubetest_earth",
+    "planet": "spacehorizons:earth",
     "input": "minecraft:overworld/ore_vein/richness"
   }
 }

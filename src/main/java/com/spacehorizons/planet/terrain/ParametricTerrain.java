@@ -10,6 +10,7 @@ import com.spacehorizons.planet.SurfaceColors;
 import com.spacehorizons.planet.SurfaceType;
 import com.spacehorizons.planet.geometry.CubeGeometry;
 import com.spacehorizons.planet.geometry.PlanetGeometries;
+import com.spacehorizons.planet.geometry.WorldShape;
 import com.spacehorizons.planet.spec.SurfaceSpec;
 import com.spacehorizons.planet.spec.TerrainParameters;
 import com.spacehorizons.planet.spec.TerrainParameters.CraterScale;
@@ -63,10 +64,19 @@ public final class ParametricTerrain implements PlanetTerrain {
 
     /** Terreno do planeta do catálogo (os parâmetros saem do JSON do planeta de mesmo id). */
     public ParametricTerrain(PlanetDefinition planet) {
-        this(planet, Planets.spec(planet).terrain(), Planets.spec(planet).surface());
+        this(planet, WorldShape.current());
+    }
+
+    /** Terreno do planeta num mundo da forma dada (cilindro ou cubo-esfera). */
+    public ParametricTerrain(PlanetDefinition planet, WorldShape shape) {
+        this(planet, Planets.spec(planet).terrain(), Planets.spec(planet).surface(), shape);
     }
 
     public ParametricTerrain(PlanetDefinition planet, TerrainParameters terrain, SurfaceSpec surface) {
+        this(planet, terrain, surface, WorldShape.current());
+    }
+
+    public ParametricTerrain(PlanetDefinition planet, TerrainParameters terrain, SurfaceSpec surface, WorldShape shape) {
         this.planet = planet;
         this.relief = terrain.relief().orElseThrow(() -> new IllegalArgumentException(
                 "o planeta " + planet.id() + " não tem terrain.relief"));
@@ -84,7 +94,7 @@ public final class ParametricTerrain implements PlanetTerrain {
         this.amplitude = planet.terrainAmplitude();
         List<CraterScale> scales = relief.craters().scales();
         this.craterScales = scales.toArray(new CraterScale[0]);
-        this.cube = PlanetGeometries.cubeOf(planet);
+        this.cube = PlanetGeometries.cubeOf(planet, shape);
     }
 
     @Override
@@ -141,7 +151,29 @@ public final class ParametricTerrain implements PlanetTerrain {
     }
 
     private Sample sample(int blockX, int blockZ) {
-        double[] p = unit(blockX, blockZ);
+        return sample(unit(blockX, blockZ), blockZ);
+    }
+
+    /**
+     * Altura da superfície na direção {@code dir} (vetor unitário do corpo-fixo), só no cubo-esfera: a função analítica
+     * {@code terrain(dir)} do plano do cubo, que não passa pela carta das faces (os autotestes comparam com o chão gerado).
+     */
+    public double heightAtDirection(double dx, double dy, double dz) {
+        if (cube == null) {
+            throw new IllegalStateException("heightAtDirection só vale no cubo-esfera");
+        }
+        return sample(new double[] {dx, dy, dz}, 0).height;
+    }
+
+    /** O papel de superfície na direção {@code dir} (cubo-esfera), ver {@link #heightAtDirection}. */
+    public SurfaceType typeAtDirection(double dx, double dy, double dz) {
+        if (cube == null) {
+            throw new IllegalStateException("typeAtDirection só vale no cubo-esfera");
+        }
+        return sample(new double[] {dx, dy, dz}, 0).type;
+    }
+
+    private Sample sample(double[] p, int blockZ) {
         double px = p[0];
         double py = p[1];
         double pz = p[2];

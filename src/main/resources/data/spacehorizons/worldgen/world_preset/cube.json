@@ -1,0 +1,143 @@
+{
+  "dimensions": {
+    "minecraft:overworld": {
+      "type": "spacehorizons:earth_cube",
+      "generator": {
+        "type": "spacehorizons:vanilla_planet",
+        "planet": "spacehorizons:earth",
+        "geometry": "cube",
+        "biome_source": {
+          "type": "minecraft:multi_noise",
+          "preset": "minecraft:overworld"
+        },
+        "settings": "spacehorizons:earth_cube"
+      }
+    },
+    "spacehorizons:moon": {
+      "type": "spacehorizons:moon_cube",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:moon",
+        "geometry": "cube",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:moon",
+          "geometry": "cube",
+          "biomes": {
+            "regolith": "spacehorizons:lunar",
+            "mare": "spacehorizons:lunar",
+            "highland": "spacehorizons:lunar",
+            "crater_floor": "spacehorizons:lunar"
+          }
+        }
+      }
+    },
+    "spacehorizons:mars": {
+      "type": "spacehorizons:mars_cube",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:mars",
+        "geometry": "cube",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:mars",
+          "geometry": "cube",
+          "biomes": {
+            "regolith": "spacehorizons:martian",
+            "mare": "spacehorizons:martian",
+            "highland": "spacehorizons:martian",
+            "crater_floor": "spacehorizons:martian",
+            "polar_ice": "spacehorizons:martian",
+            "volcanic": "spacehorizons:martian"
+          }
+        }
+      }
+    },
+    "spacehorizons:venus": {
+      "type": "spacehorizons:venus_cube",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:venus",
+        "geometry": "cube",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:venus",
+          "geometry": "cube",
+          "biomes": {
+            "regolith": "spacehorizons:venusian",
+            "mare": "spacehorizons:venusian",
+            "highland": "spacehorizons:venusian",
+            "crater_floor": "spacehorizons:venusian",
+            "volcanic": "spacehorizons:venusian"
+          }
+        }
+      }
+    },
+    "spacehorizons:mercury": {
+      "type": "spacehorizons:mercury_cube",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:mercury",
+        "geometry": "cube",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:mercury",
+          "geometry": "cube",
+          "biomes": {
+            "regolith": "spacehorizons:mercurian",
+            "mare": "spacehorizons:mercurian",
+            "highland": "spacehorizons:mercurian",
+            "crater_floor": "spacehorizons:mercurian"
+          }
+        }
+      }
+    },
+    "spacehorizons:space": {
+      "type": "spacehorizons:space",
+      "generator": {
+        "type": "minecraft:flat",
+        "settings": {
+          "biome": "spacehorizons:space",
+          "features": false,
+          "lakes": false,
+          "layers": [],
+          "structure_overrides": []
+        }
+      }
+    },
+    "spacehorizons:shipyard": {
+      "type": "spacehorizons:shipyard",
+      "generator": {
+        "type": "minecraft:flat",
+        "settings": {
+          "biome": "spacehorizons:space",
+          "features": false,
+          "lakes": false,
+          "layers": [],
+          "structure_overrides": []
+        }
+      }
+    },
+    "minecraft:the_end": {
+      "type": "minecraft:the_end",
+      "generator": {
+        "type": "minecraft:noise",
+        "biome_source": {
+          "type": "minecraft:the_end"
+        },
+        "settings": "minecraft:end"
+      }
+    },
+    "minecraft:the_nether": {
+      "type": "minecraft:the_nether",
+      "generator": {
+        "type": "minecraft:noise",
+        "biome_source": {
+          "type": "minecraft:multi_noise",
+          "preset": "minecraft:nether"
+        },
+        "settings": "minecraft:nether"
+      }
+    }
+  }
+}

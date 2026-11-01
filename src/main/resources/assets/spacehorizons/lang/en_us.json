@@ -1,5 +1,6 @@
 {
-  "generator.spacehorizons.earth": "Space Horizons (Curved Earth)",
+  "generator.spacehorizons.cube": "Space Horizons (Cube Sphere)",
+  "generator.spacehorizons.earth": "Space Horizons (Curved Earth, legacy cylinder)",
   "biome.spacehorizons.lunar": "Lunar Surface",
   "dimension.spacehorizons.moon": "The Moon",
   "itemGroup.spacehorizons.main": "Space Horizons",

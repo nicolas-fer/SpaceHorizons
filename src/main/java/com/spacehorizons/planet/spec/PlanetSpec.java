@@ -40,6 +40,9 @@ public record PlanetSpec(PlanetDefinition definition, int dayLengthTicks, Terrai
         ores = List.copyOf(ores);
         PlanetDefinition p = definition;
         require(dayLengthTicks >= 1_000 && dayLengthTicks <= 2_400_000, "day_length_ticks fora de [1000, 2400000]: " + dayLengthTicks);
+        // cubo-esfera: a face tem S = C/4 blocos e S precisa alinhar a chunks (múltiplo de 16), logo C é múltiplo de 64
+        require(p.circumferenceBlocks() % 64 == 0, "circumference deve ser múltiplo de 64 (a face do cubo-esfera, C/4, alinha a chunks): "
+                + p.circumferenceBlocks());
         require(p.seaLevel() >= -60 && p.seaLevel() <= 250, "sea_level fora de [-60, 250]: " + p.seaLevel());
         require(water.ocean() == (p.style() == TerrainStyle.EARTH),
                 "water.ocean: por enquanto só o estilo earth tem oceano (e ele sempre tem)");

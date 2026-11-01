@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 01/11/2026.
+Última atualização: 01/11/2026 (F4 do cubo).
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -11,6 +11,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
+| 🧪 | **Planetas em cubo-esfera, F4 (corpos reais)** (01/11/2026, branch `cubo-f4`): Terra, Lua, Marte, Vênus e Mercúrio em cubo, em mundos novos pelo preset "Space Horizons (cubo-esfera)" (o "cilindro legado" é o `earth` de sempre, intacto). `WorldShape` (definido no início do servidor e mandado ao cliente), tipos de dimensão `*_cube`, geradores com `"geometry": "cube"`, `PlanetSpec` (circunferência múltipla de 64), `StorySites` em (face, u, v), calota por latitude real, `goto <corpo> face|pole|latlon`, noise settings da Terra real em cubo (S = 163.840). Em jogo: `cubeworld` 61/0 (20 amostras por corpo = `terrain(dir)`, 10 polos alcançáveis com céu, sol e terreno, aresta da Terra real, fecha e reabre o mundo), `mars` 10/0, `moonbase` 24/0 e `story` 45/0 no cubo e no legado; regressão curta no legado: `cubecross` 65/0, `cubeseam` 19/0, `cubefly` 13/0, `venustrip` 9/0, `skydiscs` 8/1 nas duas execuções (a1_venus_terra_entardecer: o disco certo, 2.009 pixels e centro a 0,5 px; a caixa passa do alcance por UM pixel solto em (1315, 664) que muda entre os dois quadros; no `main` o mesmo trecho deu 9/0 e a medição já tinha o diagnóstico de pixels soltos), ; `./gradlew test build` verde. Pendências: vista de longe do mundo em cubo (F5), sol sempre no horizonte nos polos (sem inclinação do eixo), subida real à órbita e descida em jogo nos corpos reais, merge. | `docs/PLANO_CUBO_ESFERA.md` (seção 13) |
 | 🧪 | **Planetas em cubo-esfera, F3 (espaço e voo no cubo)** (01/11/2026, branch `cubo-f3`): `SpaceFrame`, `FrameBridge`, `BodyTransfer`, `FlightGuide`, `FlightPlan` e `Autopilot` pela `PlanetGeometry` (quadro `Q` no céu; sol e luz da direção real, relógio efetivo pelo leste verdadeiro), `ChunkGate`, `LandingPreloadDriver`, `RocketFlightController` e `FaceCrossing` (foguete e veículos) pelo cubo, na dimensão `cubetest`; corpo de teste `SolarSystem.CUBETEST` (só com `-Dspacehorizons.cubetest=true`); `DeckPoseTimeline` não interpola saltos de pose. Em jogo: `cubefly` 13/0 (foguete decola a 120 blocos da aresta e cruza em cruzeiro a 6 b/t: passo 5,52 b/t, sol na câmera 1,44 px, passageiro junto, chunks prontos), `cubetransfer` 11/0 (6 faces e 8 cantos: posição 0,000 bloco, velocidade 8,6e-13; luz do chão sem salto nas 72 travessias das 12 arestas), `cubecross` 65/0, `pilotsky` 16/0, `skydiscs` 9/0, `shipsky` 57/0 (56/1 na primeira execução, disco a 5,18 px; passou ao repetir), `marsorbit` 9/0, `mars` 10/0; `./gradlew test build` verde (1.261 testes). Em conta pura (JUnit): elementos orbitais iguais aos do cilindro (< 0,5%), órbita polar de 90° sem erro, descida cruzando a aresta sem salto no espaço. Pendências: a subida real até a órbita e a descida de 2.000 de altitude no ar só valem de verdade na F4 (o `cubetest` tem 125 de altitude de saída); travessias reais `goto space` a 0,6 a 6,4 blocos do ponto esperado (tick exato da troca desconhecido); `shipsky` 1P órbita oscilou uma vez em 5,18 px. 🧪 até o usuário olhar os prints. | `docs/PLANO_CUBO_ESFERA.md` (seção 12) |
 | 🧪 | **Cubo-esfera F2: gerador vanilla da Terra no cubo** (01/11/2026): dimensão de teste `cubetest_earth` (S = 8.192), `FaceBlend*` (2 faces nas arestas, 3 nos cantos, valor função da direção), clima por latitude real, margem de estruturas em qualquer aresta, zona fantasma. Em jogo `cubeseam` 19/0 (spawn idêntico em 1.000 colunas; degraus através da aresta 0,59% contra 0,78% no interior; biomas 30/30; estruturas 0 a < 640; chunk na faixa 1,14x o interior); `cubecross` 65/0, `mars` 10/0, `skydiscs` 9/0; `./gradlew test build` verde (1.245 testes). D8: W = 512 (256 piora, 1.024 não ajuda). Desvio: meta literal "\|Δh\| ≤ 3" inalcançável (o vanilla tem penhascos); critério virou taxa de degraus. Marcado 🧪 até o merge com a F3 e a regressão completa. | `docs/PLANO_CUBO_ESFERA.md` (seção 11) |
 | ✅ | **Planetas em cubo-esfera, F0 e F1 (spike)** (01/11/2026): F0 (matemática pura, ida e volta 3e-11 bloco, tabelas 1.2 e 1.3 reproduzidas, conformal medido, 55 ns por conversão; D2 equiangular se mantém). F1: dimensão `cubetest` (S = 4.096), `FaceCrossing`, pré-carga, zona fantasma, `goto cubetest`. Em jogo: `cubecross` 65/0, `cubecorner` 18/0 (laço A→B→C→A fecha a 1,9 bloco), `mars` 10/0, `skydiscs` 9/0, `shipseam` 46/0; `./gradlew test build` verde. Veredito: seguir para a F2. Pendências: janela de alguns ticks (não medida) sem malha de terreno no cruzamento, terreno distante que muda de lugar (até 25° no canto), sol e luz que saltam entre faces (F3). Decisões do usuário (31/10/2026): D1 sim, D3 céu contínuo, D5 só mundos novos, D7 polos jogáveis e frios; as demais seguem o plano de forma provisória. | `docs/PLANO_CUBO_ESFERA.md` (seção 10) |
@@ -41,7 +42,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 ## Próximos passos (em ordem)
 
-1. Cubo-esfera (`docs/PLANO_CUBO_ESFERA.md`): F2 feita (🧪, seção 11); F3 (espaço e voo) feita no branch `cubo-f3` (🧪, seção 12; falta mesclar). A conversão dos corpos reais (F4) espera o merge da F2 dos planetas distantes e vem antes de Júpiter, luas e Ceres.
+1. Cubo-esfera (`docs/PLANO_CUBO_ESFERA.md`): F2 (seção 11) e F3 (seção 12) mescladas; F4 (corpos reais, seção 13) feita no branch `cubo-f4` (🧪, falta mesclar). Próxima: F5 (vista de longe e DH no cubo), antes de Júpiter, luas e Ceres.
 
 ## Mapa geral
 
@@ -66,7 +67,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | ✅ | História (estruturas abandonadas, diários, sinal lunar) | Autoteste `story` 45/0 (22/10/2026); arte provisória |
 | ⬜ | Separação de estágios | Sobrevivência, etapa 6 |
 | ⬜ | LODs do planeta inteiro com gerador próprio | `docs/PLANO_LOD_PLANETA.md` (polimento) |
-| 🟡 | Planetas em cubo-esfera (polos, sem costura em X) | `docs/PLANO_CUBO_ESFERA.md` (plano escrito em 31/10/2026; F0 e F1 em andamento) |
+| 🟡 | Planetas em cubo-esfera (polos, sem costura em X) | `docs/PLANO_CUBO_ESFERA.md` (plano escrito em 31/10/2026; F0 a F4 feitas, F5 e F6 por fazer) |
 
 ### Tier 2: motores além da realidade
 

@@ -55,7 +55,7 @@
           "type": "minecraft:multi_noise",
           "preset": "minecraft:overworld"
         },
-        "settings": "spacehorizons:earth_cube"
+        "settings": "spacehorizons:cubetest_earth"
       }
     },
     "spacehorizons:mars": {

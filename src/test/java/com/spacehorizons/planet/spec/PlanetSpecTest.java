@@ -108,6 +108,8 @@ class PlanetSpecTest {
     @Test
     void invalidWorldParametersAreRefused() {
         assertRefused("mars", root -> root.addProperty("circumference", 348_161));
+        // múltiplo de 16 mas não de 64: a face do cubo (C/4) não alinharia a chunks
+        assertRefused("mars", root -> root.addProperty("circumference", 348_176));
         assertRefused("mars", root -> root.addProperty("circumference", -16));
         assertRefused("mars", root -> root.addProperty("gravity", 0.0));
         assertRefused("mars", root -> root.addProperty("max_latitude", 95.0));

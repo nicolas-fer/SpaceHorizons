@@ -6,6 +6,7 @@ import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.Planets;
 import com.spacehorizons.planet.geometry.CubeGeometry;
 import com.spacehorizons.planet.geometry.PlanetGeometries;
+import com.spacehorizons.planet.geometry.WorldShape;
 
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -21,16 +22,18 @@ import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
  * Função de densidade "spacehorizons:latitude_cooling": só depende de Z e devolve o deslocamento de
  * temperatura por latitude (LatitudeClimate) do planeta. O datapack soma isto à temperatura do Overworld.
  */
-public record LatitudeCoolingFunction(Identifier planet) implements DensityFunction {
+public record LatitudeCoolingFunction(Identifier planet, WorldShape geometry) implements DensityFunction {
     public static final MapCodec<LatitudeCoolingFunction> CODEC = RecordCodecBuilder.mapCodec(
-            instance -> instance.group(Identifier.CODEC.fieldOf("planet").forGetter(LatitudeCoolingFunction::planet))
+            instance -> instance.group(
+                    Identifier.CODEC.fieldOf("planet").forGetter(LatitudeCoolingFunction::planet),
+                    WorldShape.CODEC.optionalFieldOf("geometry", WorldShape.CYLINDER).forGetter(LatitudeCoolingFunction::geometry))
                     .apply(instance, LatitudeCoolingFunction::new));
 
     @Override
     public DensitySampler compileSampler(DensityFunction.CompileContext context) {
         PlanetDefinition definition = Planets.byId(this.planet)
                 .orElseThrow(() -> new IllegalStateException("planeta desconhecido em latitude_cooling: " + this.planet));
-        CubeGeometry cube = PlanetGeometries.cubeOf(definition);
+        CubeGeometry cube = PlanetGeometries.cubeOf(definition, this.geometry);
         if (cube != null) {
             return new CubeSampler(cube, definition.maxLatitudeDegrees());
         }
@@ -50,7 +53,7 @@ public record LatitudeCoolingFunction(Identifier planet) implements DensityFunct
     @Override
     public @DensityFunction.Axes int domainAxes() {
         // no cubo a latitude vem da direção na esfera, que depende de X e de Z do plano
-        boolean cube = Planets.byId(this.planet).map(PlanetGeometries::isCube).orElse(false);
+        boolean cube = Planets.byId(this.planet).map(p -> PlanetGeometries.cubeOf(p, this.geometry) != null).orElse(false);
         return cube ? DensityFunction.axesFrom(Direction.Axis.X) | DensityFunction.axesFrom(Direction.Axis.Z)
                 : DensityFunction.axesFrom(Direction.Axis.Z);
     }

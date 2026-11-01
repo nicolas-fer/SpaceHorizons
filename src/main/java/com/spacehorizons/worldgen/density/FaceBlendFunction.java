@@ -7,6 +7,7 @@ import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.Planets;
 import com.spacehorizons.planet.geometry.CubeGeometry;
 import com.spacehorizons.planet.geometry.PlanetGeometries;
+import com.spacehorizons.planet.geometry.WorldShape;
 
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Interval;
@@ -38,7 +39,7 @@ public record FaceBlendFunction(Identifier planet, int halfBand, DensityFunction
     public DensityFunction rewriteChildren(DfRewriteRule rule) {
         PlanetDefinition definition = Planets.byId(this.planet)
                 .orElseThrow(() -> new IllegalStateException("planeta desconhecido em face_blend: " + this.planet));
-        CubeGeometry cube = PlanetGeometries.cubeOf(definition);
+        CubeGeometry cube = PlanetGeometries.cubeOf(definition, WorldShape.CUBE);
         if (cube == null) {
             throw new IllegalStateException("face_blend exige um planeta em cubo-esfera: " + this.planet);
         }
