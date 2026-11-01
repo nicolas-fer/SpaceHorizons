@@ -530,3 +530,48 @@ sem malha de terreno no cruzamento (recarga de chunks do cliente), o terreno dis
 luz que saltam (F3) e o laço em volta do canto, que a pé não fecha melhor que ~2 blocos.
 
 **Decisões do usuário:** nenhuma nova bloqueia a F2. Em aberto, do plano: D8 (faixa da Terra) na F2, D2 segue equiangular.
+
+---
+
+## 11. F2 do cubo: resultado (01/11/2026)
+
+Gerador vanilla da Terra no cubo, na dimensão de teste `spacehorizons:cubetest_earth` (S = 8.192, R ≈ 5.215, Gh = 1.024, `circumference` 32.768,
+mesma semente da Terra). Entregue:
+
+- `worldgen/density/FaceBlend*` (`FaceBlendMath`, `FaceBlendSampler`, `FaceBlendLeaf`, `FaceBlendRewrite`, `FaceBlendFunction`, nó
+  `spacehorizons:face_blend`): mesma árvore de reescrita do `periodic_x`. O valor da coluna é **função da direção na esfera**: cada face com
+  margem `m_f > −W` entra com `ω_f = smoothstep((m_f + W)/2W)` e a avaliação no ponto da carta dela; o resultado é `Σ ω f / √Σ ω²`. São 2 termos
+  nas arestas e 3 nos cantos, e a zona fantasma mostra o terreno da vizinha (mesmo valor dos dois lados, 1e-8 em teste). Fora da faixa é a entrada
+  intacta (o spawn tem o terreno de hoje).
+- Dados: `noise_settings/earth_cube`, `material_rule/earth_cube` (+ veios), `dimension_type/cubetest_earth`, `planet/cubetest_earth`, entrada no preset.
+- Clima por latitude real (`LatitudeCoolingFunction` no cubo: `asin(dir.y)`, frio total em `max_latitude` = 70°, como a barreira de hoje; polos jogáveis e frios).
+- Estruturas: `PlanetNoiseChunkGenerator.structuresBlocked` (qualquer aresta a < 640 blocos e toda a zona fantasma).
+- Comando `/spacehorizons goto cubetest_earth [x z]`; autoteste `cubeseam` (`CubeSeamDevtest`), em `regressionSuites`. Testes unitários: `FaceBlendTest` (8).
+
+**Resultados do `cubeseam` (19 verificações, 19/0, ~2,5 min de tarefa):**
+
+| Critério | Resultado |
+|---|---|
+| Spawn com o terreno de hoje | 1.000 de 1.000 colunas a < 800 do centro com altura igual à do Overworld |
+| Altura entre colunas vizinhas através da aresta (510 pares: 6 posições + 4 cantos, W = 512) | média 0,31, p99 2, 3 pares com \|Δh\| > 3 (0,59%); máximo 11. Interior (4.000 pares): média 0,33, p99 3, 0,78% acima de 3, máximo 49 |
+| 4.000 pares aleatórios na faixa (W = 512) | 1,18% acima de 3 (interior 0,78%), máximo 56 |
+| Biomas (6 posições, 5 colunas por lado) | 30 de 30 pares com o mesmo bioma |
+| Clima por latitude (temperatura média) | equador 0,52, 30° 0,01, polo norte −1,69 |
+| Zona fantasma | quebrar, colocar e nascer recusados; altura = a do mesmo ponto na vizinha (máx 3, p90 1) |
+| Estruturas | 0 inícios em 2.440 chunks a < 640 blocos da aresta e na zona fantasma; controle no interior achou 1 em 120 chunks |
+| Tempo por chunk (biomas + ruído, estruturas fora da conta) | interior 37,7 ms; faixa 42,9 ms (1,14x); canto 43,6 ms (1,16x); só o ruído: 25,4 → 30,1 ms (1,19x). Meta 2,0x |
+
+**Decisão D8 (W): fica 512.** `W = 256` deu os piores degraus (máximo 29 contra 11 e 14); `W = 1.024` não melhorou a média nem o p99 de forma que
+pague o dobro da área da faixa. A meia-faixa não muda o resultado de forma monotônica nas taxas de degrau (ruído estatístico de ±7 pares em 4.000).
+
+**Desvio da meta do plano.** "\|Δh\| ≤ 3 e ≤ 1,5× o máximo do interior" não é alcançável: o próprio relevo do vanilla tem penhascos (no interior, 31 de
+4.000 pares passam de 3 e o máximo é 49; a amostra de 510 pares do interior deu máximo 4 só por sorte). O teste compara a taxa de degraus
+e a média/p99 (aresta ≤ 1,5× o interior; faixa aleatória ≤ 2×). O pior degrau da aresta (34 → 23, num canto) tem os ruídos misturados lisos
+dos dois lados: é o relevo do vanilla, não emenda.
+
+**Prints** (`run-test/cubeseam/screenshots/`): `autotest_cubeseam_meio.png`, `_95pct.png`, `_canto.png` (60 blocos antes da aresta, olhando para ela;
+sem emenda visível).
+
+**Limitações:** as regras de superfície (`SurfaceSystem`) e o sorteio das células dos aquíferos seguem indexados pelo plano e podem destoar na aresta
+(mesma limitação do `periodic_x`); a Terra real ainda é o cilindro (conversão na F4). O estado de `FaceBlendMath.setHalfBandOverride` existe só
+para o autoteste medir W numa corrida.
