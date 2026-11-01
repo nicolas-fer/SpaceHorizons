@@ -134,7 +134,7 @@ public final class DeckPoseTimeline {
         }
         Sample a = pair[0];
         Sample b = pair[1];
-        double t = a == b ? 0.0 : Math.max(0.0, Math.min(1.0, (this.serverTimeAt(clientTick) - a.stamp) / (b.stamp - a.stamp)));
+        double t = a == b || jumps(a, b) ? 0.0 : Math.max(0.0, Math.min(1.0, (this.serverTimeAt(clientTick) - a.stamp) / (b.stamp - a.stamp)));
         Quaterniond q = new Quaterniond(a.qx, a.qy, a.qz, a.qw).slerp(new Quaterniond(b.qx, b.qy, b.qz, b.qw), t, new Quaterniond());
         return new DeckFrame(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t,
                 new Quaternionf((float) q.x, (float) q.y, (float) q.z, (float) q.w), pivot);
@@ -148,7 +148,7 @@ public final class DeckPoseTimeline {
         }
         Sample a = pair[0];
         Sample b = pair[1];
-        double t = a == b ? 0.0 : Math.max(0.0, Math.min(1.0, (this.serverTimeAt(clientTick) - a.stamp) / (b.stamp - a.stamp)));
+        double t = a == b || jumps(a, b) ? 0.0 : Math.max(0.0, Math.min(1.0, (this.serverTimeAt(clientTick) - a.stamp) / (b.stamp - a.stamp)));
         return new Quaterniond(a.qx, a.qy, a.qz, a.qw).slerp(new Quaterniond(b.qx, b.qy, b.qz, b.qw), t, new Quaterniond());
     }
 
@@ -165,8 +165,22 @@ public final class DeckPoseTimeline {
         }
         Sample a = pair[0];
         Sample b = pair[1];
-        double t = a == b ? 0.0 : Math.max(0.0, Math.min(1.0, (serverTime - a.stamp) / (b.stamp - a.stamp)));
+        double t = a == b || jumps(a, b) ? 0.0 : Math.max(0.0, Math.min(1.0, (serverTime - a.stamp) / (b.stamp - a.stamp)));
         return new double[] {a.vx + (b.vx - a.vx) * t, a.vy + (b.vy - a.vy) * t, a.vz + (b.vz - a.vz) * t, a.clock + (b.clock - a.clock) * t};
+    }
+
+    /** Deslocamento (blocos) entre dois ticks do servidor acima do qual a pose é um salto (travessia de aresta do cubo-esfera, costura em X), não um voo. */
+    static final double JUMP_BLOCKS = 512.0;
+
+    /**
+     * As duas amostras são separadas por um SALTO de posição (o foguete foi recolocado do outro lado de uma aresta ou da costura)? Então não se
+     * interpola: nem a posição (atravessaria o vão) nem a atitude (o quadro local gira junto): vale a primeira até o tick da segunda e depois a segunda,
+     * de uma vez, posição e atitude no mesmo instante.
+     */
+    private static boolean jumps(Sample a, Sample b) {
+        double dx = b.x - a.x;
+        double dz = b.z - a.z;
+        return dx * dx + dz * dz > JUMP_BLOCKS * JUMP_BLOCKS;
     }
 
     /** As duas amostras em volta do tempo do servidor {@code serverTime} (a mesma duas vezes nas pontas); null se vazia. */

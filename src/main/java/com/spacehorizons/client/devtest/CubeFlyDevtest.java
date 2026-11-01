@@ -249,7 +249,8 @@ final class CubeFlyDevtest {
         double east = HEADING[0] * basis[0] + HEADING[1] * basis[1] + HEADING[2] * basis[2];
         double north = HEADING[0] * basis[6] + HEADING[1] * basis[7] + HEADING[2] * basis[8];
         Local local = new Local(rocket.getX(), h.cruiseY, rocket.getZ(), east * SPEED, 0.0, north * SPEED);
-        rocket.flight().devtestSetBodyState(BODY, local, SpaceClock.ticks(rocket.level()), 1.0);
+        // a atitude inercial fica a do primeiro tick do cruzeiro (o foguete não gira; o sol na câmera tem de ficar parado)
+        rocket.flight().devtestSetBodyState(BODY, local, SpaceClock.ticks(rocket.level()), 1.0, cruiseTicks > 0);
         rocket.setFlightMode(FlightMode.FLIGHT);
         cruiseTicks++;
     }
