@@ -93,11 +93,23 @@ public final class RocketFlight {
      * a velocidade constante sobre o terreno de verdade.
      */
     public void devtestSetEarthState(FrameBridge.Local local, double clock, double rate) {
+        devtestSetBodyState(SolarSystem.EARTH, local, clock, rate);
+    }
+
+    /** O mesmo de {@link #devtestSetEarthState} para a dimensão de qualquer corpo (o autoteste do cubo-esfera voa na dimensão de teste). */
+    public void devtestSetBodyState(SolarSystem.Body body, FrameBridge.Local local, double clock, double rate) {
+        devtestSetBodyState(body, local, clock, rate, false);
+    }
+
+    /** Idem; com {@code keepAttitude} a atitude inercial do voo anterior fica (só a posição e a velocidade são repostas). */
+    public void devtestSetBodyState(SolarSystem.Body body, FrameBridge.Local local, double clock, double rate, boolean keepAttitude) {
         Snapshot old = this.snapshot;
         double fuel = old == null ? 0.0 : old.fuelMb();
-        FlightState state = FrameBridge.fromDimension(SolarSystem.EARTH, clock, rate, local, fuel);
-        Quaterniond upright = AttitudeMath.localToInertial(SolarSystem.EARTH, clock, local.x(), local.z(), new Quaterniond());
-        this.snapshot = new Snapshot(FlightMode.FLIGHT, state, upright, V3.ZERO, SasMode.OFF, 0.0, false, SolarSystem.EARTH, fuel);
+        FlightState state = FrameBridge.fromDimension(body, clock, rate, local, fuel);
+        Quaterniond upright = keepAttitude && old != null && old.flying()
+                ? new Quaterniond(old.attitude())
+                : AttitudeMath.localToInertial(body, clock, local.x(), local.z(), new Quaterniond());
+        this.snapshot = new Snapshot(FlightMode.FLIGHT, state, upright, V3.ZERO, SasMode.OFF, 0.0, false, body, fuel);
     }
 
     /** O relógio do céu do tick atual do voo (o que a atitude e a posição sincronizadas valem); NaN se o voo ainda não andou. */

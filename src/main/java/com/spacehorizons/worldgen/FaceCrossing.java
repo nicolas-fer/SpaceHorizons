@@ -13,12 +13,16 @@ import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.planet.geometry.CubeGeometry;
 import com.spacehorizons.planet.geometry.Crossing;
 
+import com.spacehorizons.rocket.RocketEntity;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -29,8 +33,12 @@ import net.minecraft.world.phys.Vec3;
  *
  * Perto da aresta (a menos de {@link #PRELOAD_DISTANCE} blocos) o destino é segurado por tickets de chunk, renovados a cada
  * {@link #PRELOAD_INTERVAL} ticks, para estar gerado quando o jogador chegar. Cada travessia imprime a linha
- * {@code CRUZAMENTO face a → b} no log e fica em {@link #events()} (o autoteste lê dali). Só jogadores a pé: veículos e
- * foguetes são da F3.
+ * {@code CRUZAMENTO face a → b} no log e fica em {@link #events()} (o autoteste lê dali).
+ *
+ * F3: jogador montado num veículo (barco, vagoneta, cavalo...) leva o veículo inteiro com os passageiros pela mesma travessia (o
+ * olhar do jogador gira junto). O foguete em voo é o caso diferente: o estado dele é inercial e a posição na dimensão sai do espaço a
+ * cada tick, então ele cruza sozinho (a posição canônica salta de face em {@code RocketFlightController}); aqui só se registra o
+ * cruzamento dele ({@link #recordRocket}), para o log e o autoteste.
  */
 public final class FaceCrossing {
     /** Distância até a aresta (blocos) a partir da qual o destino é pré-carregado. */
@@ -46,13 +54,31 @@ public final class FaceCrossing {
     private static final Map<UUID, Integer> GHOST_TICKS = new ConcurrentHashMap<>();
     private static final AtomicInteger MAX_GHOST_TICKS = new AtomicInteger();
     private static final List<Event> EVENTS = new CopyOnWriteArrayList<>();
+    private static final List<RocketEvent> ROCKET_EVENTS = new CopyOnWriteArrayList<>();
 
     /** Uma travessia: onde, quando e quanto o olhar girou. */
     public record Event(long gameTime, UUID player, int fromFace, int toFace, double fromX, double fromZ, double toX, double toZ,
             float yawBefore, float yawAfter, double turnDegrees, int ghostTicks, boolean destinationLoaded) {
     }
 
+    /** O cruzamento de uma aresta por um foguete em voo (posição canônica antes e depois). */
+    public record RocketEvent(long gameTime, UUID rocket, int fromFace, int toFace, Vec3 from, Vec3 to) {
+    }
+
     private FaceCrossing() {
+    }
+
+    /** Os cruzamentos de foguete desde o início (ou {@link #reset()}). */
+    public static List<RocketEvent> rocketEvents() {
+        return List.copyOf(ROCKET_EVENTS);
+    }
+
+    /** O foguete em voo passou da face {@code from} à {@code to}: guarda o evento (o teletransporte em si é do controlador de voo). */
+    public static void recordRocket(ServerLevel level, Entity rocket, int from, int to, Vec3 before, Vec3 after) {
+        ROCKET_EVENTS.add(new RocketEvent(level.getGameTime(), rocket.getUUID(), from, to, before, after));
+        if (ROCKET_EVENTS.size() > MAX_EVENTS) {
+            ROCKET_EVENTS.remove(0);
+        }
     }
 
     /** As travessias desde o início (ou desde {@link #reset()}), da mais antiga para a mais nova. */
@@ -68,6 +94,7 @@ public final class FaceCrossing {
     /** Esquece as travessias e os contadores (começo de um autoteste). */
     public static void reset() {
         EVENTS.clear();
+        ROCKET_EVENTS.clear();
         GHOST_TICKS.clear();
         MAX_GHOST_TICKS.set(0);
     }
@@ -76,11 +103,17 @@ public final class FaceCrossing {
         boolean preload = level.getGameTime() % PRELOAD_INTERVAL == 0;
         int radius = Math.min(MAX_PRELOAD_RADIUS, level.getServer().getPlayerList().getViewDistance());
         for (ServerPlayer player : level.players()) {
-            if (player.isPassenger() || player.isRemoved()) {
-                continue; // veículos e foguetes: F3
+            if (player.isRemoved()) {
+                continue;
             }
-            double x = player.getX();
-            double z = player.getZ();
+            Entity vehicle = player.isPassenger() ? player.getRootVehicle() : null;
+            if (vehicle instanceof RocketEntity) {
+                continue; // o foguete cruza sozinho (RocketFlightController) e leva o passageiro
+            }
+            // jogador a pé ou o veículo inteiro em que ele está montado: a posição que vale é a da raiz
+            Entity body = vehicle != null ? vehicle : player;
+            double x = body.getX();
+            double z = body.getZ();
             if (geometry.isGhost(x, z)) {
                 int ticks = GHOST_TICKS.merge(player.getUUID(), 1, Integer::sum);
                 MAX_GHOST_TICKS.accumulateAndGet(ticks, Math::max);
@@ -89,11 +122,47 @@ public final class FaceCrossing {
             }
             Crossing crossing = geometry.crossing(x, z);
             if (crossing != null) {
-                cross(level, player, crossing, geometry);
+                if (vehicle != null) {
+                    crossVehicle(level, player, vehicle, crossing);
+                } else {
+                    cross(level, player, crossing, geometry);
+                }
             } else if (preload) {
                 preload(level, player, geometry, radius);
             }
         }
+    }
+
+    /**
+     * A travessia de um veículo (a raiz da cadeia de montaria): o veículo vai ao ponto do destino com a velocidade girada, os
+     * passageiros vão junto (o teleporte na mesma dimensão leva a cadeia, como o do foguete) e o jogador tem o olhar girado pelo
+     * mesmo giro, para ver o mesmo lugar do corpo-fixo.
+     */
+    private static void crossVehicle(ServerLevel level, ServerPlayer player, Entity vehicle, Crossing c) {
+        double fromX = vehicle.getX();
+        double fromZ = vehicle.getZ();
+        float yawBefore = player.getYRot();
+        Vec3 velocity = vehicle.getDeltaMovement();
+        double[] v = {velocity.x, velocity.z};
+        c.rotate(v[0], v[1], v);
+        float yawAfter = c.rotateYaw(yawBefore);
+        float vehicleYaw = c.rotateYaw(vehicle.getYRot());
+        ChunkPos destination = new ChunkPos((int) Math.floor(c.x()) >> 4, (int) Math.floor(c.z()) >> 4);
+        boolean loaded = level.getChunkSource().getChunkNow(destination.x(), destination.z()) != null;
+        int ghostTicks = GHOST_TICKS.getOrDefault(player.getUUID(), 0);
+        vehicle.teleport(new TeleportTransition(level, new Vec3(c.x(), vehicle.getY(), c.z()), new Vec3(v[0], velocity.y, v[1]), vehicleYaw,
+                vehicle.getXRot(), TeleportTransition.DO_NOTHING));
+        player.setYRot(yawAfter);
+        player.setYHeadRot(yawAfter);
+        GHOST_TICKS.remove(player.getUUID());
+        Event event = new Event(level.getGameTime(), player.getUUID(), c.fromFace(), c.toFace(), fromX, fromZ, c.x(), c.z(), yawBefore,
+                yawAfter, c.turnDegrees(), ghostTicks, loaded);
+        EVENTS.add(event);
+        if (EVENTS.size() > MAX_EVENTS) {
+            EVENTS.remove(0);
+        }
+        SpaceHorizons.LOGGER.info("[CUBO] CRUZAMENTO de veículo {} face {} → {}: ({}, {}) → ({}, {}), giro {}°, chunk do destino carregado: {}",
+                vehicle.getType().toShortString(), c.fromFace(), c.toFace(), fmt(fromX), fmt(fromZ), fmt(c.x()), fmt(c.z()), fmt(c.turnDegrees()), loaded);
     }
 
     private static void cross(ServerLevel level, ServerPlayer player, Crossing c, CubeGeometry geometry) {

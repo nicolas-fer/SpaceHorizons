@@ -345,8 +345,27 @@ public final class SolarSystem {
             clock -> planetEarthPose(Heliocentric.MERCURY_ORBIT, MERCURY_DAY_TICKS, clock),
             new Pose(Heliocentric.MERCURY_ORBIT.radius() - Heliocentric.EARTH_ORBIT_RADIUS, 0, 0, IDENTITY));
 
+    /** Propriedade de sistema que liga o corpo de TESTE do cubo-esfera ({@link #CUBETEST}) ao sistema (só os autotestes {@code cube*}). */
+    public static final String CUBETEST_PROPERTY = "spacehorizons.cubetest";
+
+    /**
+     * Corpo de TESTE do cubo-esfera (F3 de {@code docs/PLANO_CUBO_ESFERA.md}): a dimensão {@code spacehorizons:cubetest} (R ≈ 2.608, seis
+     * faces) como um planeta do sol, na órbita da Terra e do lado oposto, longe de tudo. Só entra em {@link #BODIES} e na árvore de
+     * esferas com {@code -Dspacehorizons.cubetest=true} (os autotestes {@code cubefly} e {@code cubetransfer}); no jogo normal existe
+     * como constante, mas não é um corpo do sistema, então o resto do mod não muda. O dia de 24.000 ticks é o padrão do catálogo.
+     */
+    public static final Body CUBETEST = new Body(Planets.CUBETEST, SUN, Heliocentric.CUBETEST_ORBIT, Frame.HELIOCENTRIC,
+            clock -> orbitPose(Heliocentric.CUBETEST_ORBIT, clock),
+            clock -> planetHelioPose(Heliocentric.CUBETEST_ORBIT, Planets.spec(Planets.CUBETEST).dayLengthTicks(), clock),
+            clock -> planetEarthPose(Heliocentric.CUBETEST_ORBIT, Planets.spec(Planets.CUBETEST).dayLengthTicks(), clock),
+            new Pose(-2.0 * Heliocentric.EARTH_ORBIT_RADIUS, 0, 0, IDENTITY));
+
+    private static final boolean CUBETEST_ENABLED = Boolean.getBoolean(CUBETEST_PROPERTY);
+
     /** Os corpos de superfície do sistema (os que têm dimensão, zona e céu): Terra, Lua, Marte, Vênus e Mercúrio. O sol fica de fora. */
-    public static final List<Body> BODIES = List.of(EARTH, MOON, MARS, VENUS, MERCURY);
+    public static final List<Body> BODIES = CUBETEST_ENABLED
+            ? List.of(EARTH, MOON, MARS, VENUS, MERCURY, CUBETEST)
+            : List.of(EARTH, MOON, MARS, VENUS, MERCURY);
 
     /**
      * Planetas que, de longe, são um DISCO com fase no céu (F1 dos planetas distantes): Vênus e Mercúrio. Também estão em {@link #BODIES}
@@ -355,7 +374,9 @@ public final class SolarSystem {
     public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY);
 
     /** Os corpos da árvore de esferas exceto o sol (o sol é a raiz). Ver {@link #childrenOf}. */
-    private static final List<Body> TREE = List.of(EARTH, MOON, MARS, MERCURY, VENUS);
+    private static final List<Body> TREE = CUBETEST_ENABLED
+            ? List.of(EARTH, MOON, MARS, MERCURY, VENUS, CUBETEST)
+            : List.of(EARTH, MOON, MARS, MERCURY, VENUS);
 
     /** Filhos de cada corpo da árvore, lidos do {@link Body#parent()} uma vez. */
     private static final Map<Body, List<Body>> CHILDREN = childrenMap();

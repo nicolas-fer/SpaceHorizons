@@ -1,6 +1,8 @@
 package com.spacehorizons.space;
 
 import com.spacehorizons.planet.PlanetDefinition;
+import com.spacehorizons.planet.geometry.CubeGeometry;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
 
 /**
  * Conversões entre coordenadas de bloco de uma dimensão-planeta e o referencial do espaço (SolarSystem).
@@ -9,6 +11,10 @@ import com.spacehorizons.planet.PlanetDefinition;
  * Mapeamento ESFÉRICO VERDADEIRO (não o azimutal da curvatura local): lon = x/R, lat = z/R,
  * raio = R + (y - seaLevel). É o mapeamento que a malha orbital já usa em altitude, então outros corpos
  * desenhados com ele batem com o planeta atual visto de longe.
+ *
+ * Corpo em CUBO-ESFERA (F3 do plano do cubo, {@link PlanetGeometries}): (x, z) é o plano de seis faces e o ponto/base local
+ * saem da {@link CubeGeometry} (projeção equiangular, quadro ortonormal {@code Q} da face); {@code fromBodyFixed} devolve sempre a
+ * posição canônica (dentro da face de maior componente, nunca na zona fantasma). O cilindro segue exatamente a conta de antes.
  *
  * Três sistemas de eixos:
  * <ul>
@@ -38,6 +44,14 @@ public final class SpaceFrame {
     public static void toBodyFixed(SolarSystem.Body body, double x, double y, double z, double[] out) {
         PlanetDefinition planet = body.planet();
         double r = planet.radius() + (y - planet.seaLevel());
+        CubeGeometry cube = PlanetGeometries.cubeOf(planet);
+        if (cube != null) {
+            cube.toDirection(x, z, out);
+            out[0] *= r;
+            out[1] *= r;
+            out[2] *= r;
+            return;
+        }
         // seno/cosseno já são periódicos: não precisa de wrapX aqui
         double lon = x / planet.radius();
         double lat = z / planet.radius();
@@ -51,6 +65,16 @@ public final class SpaceFrame {
     public static void fromBodyFixed(SolarSystem.Body body, double bx, double by, double bz, double[] out) {
         PlanetDefinition planet = body.planet();
         double r = Math.sqrt(bx * bx + by * by + bz * bz);
+        CubeGeometry cube = PlanetGeometries.cubeOf(planet);
+        if (cube != null) {
+            double inv = r < 1.0e-12 ? 0.0 : 1.0 / r;
+            double[] plane = new double[3];
+            cube.fromDirection(bx * inv, r < 1.0e-12 ? 1.0 : by * inv, bz * inv, plane);
+            out[0] = plane[1];
+            out[1] = r - planet.radius() + planet.seaLevel();
+            out[2] = plane[2];
+            return;
+        }
         double lat = r < 1.0e-12 ? 0.0 : Math.asin(Math.max(-1.0, Math.min(1.0, by / r)));
         double lon = Math.atan2(bz, bx);
         out[0] = lon * planet.radius();
@@ -170,6 +194,11 @@ public final class SpaceFrame {
     /** Base local no ponto (x, z) do corpo: east, up, north (3 doubles cada) em out[0..8], nos eixos fixos no corpo. */
     public static void localBasis(SolarSystem.Body body, double x, double z, double[] out) {
         PlanetDefinition planet = body.planet();
+        CubeGeometry cube = PlanetGeometries.cubeOf(planet);
+        if (cube != null) {
+            cube.frame(x, z, out);
+            return;
+        }
         double lon = x / planet.radius();
         double lat = z / planet.radius();
         double sinLat = Math.sin(lat);

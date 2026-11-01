@@ -155,6 +155,22 @@ public final class SunModel {
     public static double effectiveClock(SolarSystem.Body body, double x, double z, double clockTicks) {
         double[] local = new double[3];
         localDirection(body, x, z, clockTicks, local);
+        if (com.spacehorizons.planet.geometry.PlanetGeometries.isCube(body.planet())) {
+            // cubo-esfera: o "leste" do quadro Q gira até 30 graus ao cruzar uma aresta, e o sinal dele (manhã ou tarde) saltaria com a luz.
+            // A manhã e a tarde saem do leste VERDADEIRO da esfera (a rotação do corpo, y x cima), que não depende da face.
+            double[] b = new double[9];
+            SpaceFrame.localBasis(body, x, z, b);
+            double tx = -b[5];
+            double tz = b[3];
+            double tn = Math.hypot(tx, tz);
+            if (tn > 1.0e-9) {
+                tx /= tn;
+                tz /= tn;
+                double toEast = tx * b[0] + tz * b[2];
+                double toNorth = tx * b[6] + tz * b[8];
+                local = new double[] {toEast * local[0] + toNorth * local[2], local[1], local[2]};
+            }
+        }
         double tod = effectiveTimeOfDay(local);
         double dayStart = Math.floor(clockTicks / DAY_TICKS) * DAY_TICKS;
         double candidate = dayStart + tod;

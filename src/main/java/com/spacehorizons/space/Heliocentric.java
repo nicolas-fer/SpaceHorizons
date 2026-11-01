@@ -80,6 +80,12 @@ public final class Heliocentric {
      */
     public static final Orbit MERCURY_ORBIT = new Orbit(1_548_000.0, Math.toRadians(61.0), 1);
 
+    /**
+     * Órbita do corpo de TESTE do cubo-esfera ({@code SolarSystem.CUBETEST}): o raio da Terra, do lado oposto do sol (fase 180° à frente
+     * da Terra). Fica a 8.000.000 blocos da Terra, longe de qualquer outro corpo.
+     */
+    public static final Orbit CUBETEST_ORBIT = new Orbit(EARTH_ORBIT_RADIUS, EARTH_PHASE0 + Math.PI, 1);
+
     /** A órbita da Terra em H (raio e fase de {@link #EARTH_PHASE0}, giro prógrado). */
     public static final Orbit EARTH_ORBIT = new Orbit(EARTH_ORBIT_RADIUS, EARTH_PHASE0, 1);
 

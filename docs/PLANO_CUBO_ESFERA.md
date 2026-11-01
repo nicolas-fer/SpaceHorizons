@@ -575,3 +575,53 @@ sem emenda visível).
 **Limitações:** as regras de superfície (`SurfaceSystem`) e o sorteio das células dos aquíferos seguem indexados pelo plano e podem destoar na aresta
 (mesma limitação do `periodic_x`); a Terra real ainda é o cilindro (conversão na F4). O estado de `FaceBlendMath.setHalfBandOverride` existe só
 para o autoteste medir W numa corrida.
+
+---
+
+## 12. F3 do cubo: resultado (01/11/2026)
+
+Espaço e voo pela `PlanetGeometry`, ainda na dimensão de teste `spacehorizons:cubetest` (S = 4.096, R ≈ 2.608). O cilindro (legado) segue exatamente a conta de antes:
+os ramos do cubo só entram quando `PlanetGeometries.cubeOf(planeta) != null`.
+
+**O que mudou no código**
+
+| Arquivo | Mudança |
+|---|---|
+| `space/SpaceFrame` | `toBodyFixed`, `fromBodyFixed` e `localBasis` pelo cubo (projeção equiangular, quadro ortonormal `Q`); `fromBodyFixed` devolve sempre a posição canônica (face de maior componente, nunca a zona fantasma). `toSpace`, `groundVelocity` e o resto, por cima, não mudaram. |
+| `space/flight/FrameBridge` | `coordinateVelocity` no cubo: a velocidade métrica (leste, norte do `Q`) vira variação de (x, z) pelo Jacobiano (mínimos quadrados 2x2), sem o `1/cos φ`; finita nos polos. |
+| `space/travel/TravelMath` | `normalizeX` é a identidade no cubo (o x de `fromBodyFixed` já é canônico); `normalizePoint(corpo, x, z, out)` leva um ponto qualquer (zona fantasma) à face certa. `BodyTransfer`, `FlightGuide`, `FlightPlan` e `Autopilot` só usam `SpaceFrame`/`TravelMath`: não precisaram de mudança própria. |
+| `space/SunModel` | `effectiveClock` no cubo decide manhã/tarde pelo leste VERDADEIRO da esfera (`-(ŷ × cima)`), não pelo leste do `Q`, que gira até 30° na aresta e fazia o relógio efetivo da luz saltar até ~11.700 ticks ao cruzar. `localDirection` já saía da direção real (via `localBasis`). |
+| `rocket/ChunkGate` | `corridor(..., CubeGeometry, ...)`: cada ponto previsto vira os chunks do ponto (zona fantasma, onde a pegada ainda toca) e os do ponto levado à face certa (`CubeGeometry.normalize`). |
+| `rocket/RocketFlightController` | a "costura" do cubo é a troca de face da posição canônica (`faceOf(antes) != faceOf(depois)`); a velocidade do tick do salto vem de `coordinateVelocity` (o quadro novo); registra `FaceCrossing.recordRocket` e o log `[CUBO] CRUZAMENTO do foguete`. `LandingPreloadDriver` passa circunferência 0 no cubo (a previsão do `ImpactPredictor` já vem canônica de `FrameBridge.toDimension`). |
+| `worldgen/FaceCrossing` | veículos: o jogador montado leva a raiz da cadeia pela mesma travessia (velocidade e olhar girados); o foguete é pulado (cruza sozinho). |
+| `ship/deck/DeckPoseTimeline` | um salto de pose maior que 512 blocos entre dois ticks do servidor (aresta do cubo, costura em X) não é interpolado: posição e atitude trocam juntas no tick da segunda amostra. Sem isso o casco, a câmera e o céu do piloto varriam o vão de 2.048 blocos e giravam o quadro local num só tick (o sol na câmera saltava 339 px). |
+| `space/SolarSystem`, `Heliocentric` | corpo de TESTE `SolarSystem.CUBETEST` (planeta do sol na órbita da Terra, do lado oposto): só entra em `BODIES` e na árvore de esferas com `-Dspacehorizons.cubetest=true` (`cubefly` e `cubetransfer` no `build.gradle`); no jogo normal é só uma constante. |
+| `rocket/RocketFlight`, `client/devtest/FlightDevtest`, `worldgen/PlanetCommands` | ganchos de teste: estado de voo em qualquer corpo (`devtestSetBodyState`), base do foguete configurável, `goto cubetest` com a travessia contínua vinda do espaço. |
+
+**Resultados** (`./gradlew test build` verde: 1.261 testes, 0 falhas; `CubeSpaceTest` 13 e `CubeChunkGateTest` 3 são novos)
+
+| Critério da tabela (F3) | Medido |
+|---|---|
+| Elementos orbitais iguais aos do cilindro (±0,5%) | mesmo estado físico perto da aresta (5, 100 e 800 blocos; 3 posições ao longo dela) pela ponte do cubo e pela do cilindro gêmeo: diferença relativa de a, e, periastro e apoastro < 0,5% (`CubeSpaceTest.orbitalElementsMatchTheCylinderTwinNearAnEdge`). Em jogo não foi feita uma subida real até a órbita: o `cubetest` só tem 125 de altitude de saída (ver pendências). |
+| Descida cruzando uma aresta: sem salto de posição no espaço | a queda de 2.000 de altitude cruza a aresta e a posição da dimensão representa o ponto do estado de voo a < 1e-6 bloco em todo o percurso (`CubeSpaceTest.descentAcrossAnEdgeHasNoPositionJumpInSpace`). Em jogo (`cubefly`, cruzeiro a 6 b/t): maior passo no corpo-fixo 5,52 b/tick (limite 6,8), no tick do cruzamento 5,52. |
+| Céu a ≤ 6 px no tick do cruzamento | `cubefly`: o sol na câmera do piloto (pose da linha do tempo, observador do ponto) anda no máximo 1,44 px entre dois ticks (mediana 0,02 px, excesso 1,42 px; 90 passos). Antes da correção do `DeckPoseTimeline`: 339 px no tick do cruzamento. |
+| Travessia chão ↔ espaço nas 6 faces e 8 cantos: posição ±0,01 bloco, velocidade ±1e-6 | `cubetransfer`: 42 casos (14 pontos × 3 relógios), pior erro de posição 0,000 bloco, de velocidade 8,6e-13; o mesmo em JUnit com 475 casos. Três travessias reais `goto space` (centro da face 0, polo norte, perto de um canto): a chegada fica a 5,2, 6,4 e 0,6 blocos do ponto esperado no referencial do corpo, medida com a velocidade do espaço recuada (limite 16, o das travessias por comando de Vênus e Mercúrio; o tick exato da troca não é conhecido). |
+| Órbita polar (90° de inclinação) sem erro | um período inteiro sobre o polo a 400 de altitude: a ponte (estado → dimensão → estado) fecha a < 1e-6, a altitude da circular varia < 0,01% e a inclinação fica em 90° ± 0,5°, atravessando ≥ 4 faces (`CubeSpaceTest.polarOrbitHasNoErrorAtTheCube`). |
+| Luz do chão que saltava na aresta (pendência da F1) | 72 travessias das 12 arestas: salto da altura do sol 0,00000 e do relógio efetivo da luz 0 ticks (`cubetransfer`); antes da correção: 11.731 ticks. Em voo (`cubefly`): 7,15 ticks no cruzamento, o mesmo andar do resto do voo (7,2). |
+
+**`cubefly`** (13 verificações, 0 falhas, 1 min 24 s a tarefa do Gradle): o foguete B de verdade é montado a 120 blocos da aresta 0/1 (plataforma em (1.928, −1.638)), decola com o motor
+até y = 154 (altura do cruzeiro: ponto mais alto do caminho 126 + 25, abaixo da altitude de saída 125 + 63) e segue a 6 b/t por cima da aresta, com o piloto sentado e a atitude inercial segura.
+Cruzamento 0 → 1 em (2.045,6; −1.661,2) → (4.099,4; −1.659,1), altitude 91. Verificado: troca de face no voo, passo contínuo, orientação no corpo-fixo (giro máximo 0,029° por tick, no
+cruzamento 0,016°), sol e luz contínuos, passageiro junto (distância máxima ao foguete 0,26 bloco), chunk do destino carregado no tick do cruzamento, portão de chunks nunca segurou
+(0 ticks), cruzamento a 2,4 blocos da aresta, céu 1,44 px. Prints: `run-test/cubefly/screenshots/autotest_cubefly_1_antes.png`, `autotest_cubefly_2_cruzamento.png`, `autotest_cubefly_3_depois.png`.
+
+**`cubetransfer`** (11 verificações, 0 falhas, 1 min 42 s). Regressão curta no mesmo branch (um cliente por vez): `cubecross` 65/0 (3 min 55 s), `pilotsky` 16/0 (3 min 45 s), `skydiscs` 9/0
+(8 min 24 s), `shipsky` 57/0 na repetição (3 min 8 s; na primeira execução 56/1: disco da Terra a 5,18 px contra o limite de 3 px, em "SKY 1P órbita giro yaw +20", que passou ao repetir),
+`marsorbit` 9/0 (5 min 54 s), `mars` 10/0 (3 min 46 s). `./gradlew test build` verde depois do merge do `main` (F2 do cubo).
+
+**Desvios e limites**
+
+- O corpo `cubetest` tem altitude de saída de só 125 blocos (5.000 · R / R_Terra), então "subir até a órbita" e "descer de 2.000 de altitude" não cabem na dimensão: a subida real até o espaço e a descida
+  com o foguete no ar ficaram em conta pura (JUnit); em jogo o `cubefly` voa por cima da aresta dentro da dimensão, que é onde a troca de face acontece. A órbita real vira teste de verdade na F4, com Terra, Lua e Marte em cubo.
+- O cruzeiro do `cubefly` mantém velocidade e rumo (reposição do estado a cada tick, como o cruzeiro do `pilotsky`), sem empuxo; a decolagem junto da aresta usa o motor de verdade.
+- A pose do `DeckPoseTimeline` agora salta (sem interpolar) acima de 512 blocos por tick; no cilindro isso só vale na costura em X (antes interpolava o vão inteiro da circunferência).

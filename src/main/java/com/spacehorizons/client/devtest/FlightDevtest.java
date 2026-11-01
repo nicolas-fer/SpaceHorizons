@@ -64,6 +64,12 @@ final class FlightDevtest {
     private static final String TAG = "[AUTOTEST] FLIGHT ";
     /** Plataforma e foguete no ar, bem acima do terreno do spawn (como no cenário rocket). */
     static final BlockPos BASE = RocketDevtest.BASE;
+    /** Onde o próximo foguete é montado (o padrão é {@link #BASE}; o autoteste do cubo monta junto da aresta). */
+    private static BlockPos base = BASE;
+
+    static void setBase(BlockPos where) {
+        base = where;
+    }
 
     /** O cenário roda com o relógio andando (gamerule advance_time): a Terra gira em relação a I, taxa 1 tick de relógio por tick de jogo. */
     private static final double CLOCK_RATE = 1.0;
@@ -149,16 +155,16 @@ final class FlightDevtest {
             for (int x = -4; x <= 4; x++) {
                 for (int z = -4; z <= 4; z++) {
                     for (int y = -1; y <= 16; y++) {
-                        level.setBlock(BASE.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                        level.setBlock(base.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
                     }
                 }
             }
-            for (RocketEntity old : level.getEntitiesOfClass(RocketEntity.class, new AABB(BASE).inflate(200.0))) {
+            for (RocketEntity old : level.getEntitiesOfClass(RocketEntity.class, new AABB(base).inflate(200.0))) {
                 old.discard();
             }
             for (int x = -1; x <= 1; x++) {
                 for (int z = -1; z <= 1; z++) {
-                    level.setBlock(BASE.offset(x, 0, z), ModBlocks.LAUNCH_PAD.get().defaultBlockState(), 2);
+                    level.setBlock(base.offset(x, 0, z), ModBlocks.LAUNCH_PAD.get().defaultBlockState(), 2);
                 }
             }
             BlockPos cockpit;
@@ -167,7 +173,7 @@ final class FlightDevtest {
                 put(level, 0, 1, 0, ModBlocks.ROCKET_ENGINE.get().defaultBlockState());
                 put(level, 0, 2, 0, ModBlocks.ROCKET_FUEL_TANK.get().defaultBlockState());
                 put(level, 0, 3, 0, ModBlocks.ROCKET_COCKPIT.get().defaultBlockState());
-                cockpit = BASE.offset(0, 3, 0);
+                cockpit = base.offset(0, 3, 0);
             } else if (which == 'M') {
                 // o foguete da MISSÃO COMPLETA (cenário mission): 9 motores (3x3), 45 tanques (3x3x5), cockpit e 8 cascos no andar de cima, 1 paraquedas e 2 pernas
                 // (Δv ~292 b/t cheio: o foguete A, de 253, não fecha a ida e volta à Lua; ver docs/MISSAO_LUA.md)
@@ -186,7 +192,7 @@ final class FlightDevtest {
                 put(level, 0, 8, 0, ModBlocks.ROCKET_PARACHUTE.get().defaultBlockState());
                 put(level, -2, 1, 0, ModBlocks.ROCKET_LANDING_LEG.get().defaultBlockState());
                 put(level, 2, 1, 0, ModBlocks.ROCKET_LANDING_LEG.get().defaultBlockState());
-                cockpit = BASE.offset(0, 7, 0);
+                cockpit = base.offset(0, 7, 0);
             } else {
                 // 4 motores (2x2), 12 tanques (2x2x3), cockpit e 3 cascos, 1 paraquedas e 2 pernas
                 for (int x = 0; x <= 1; x++) {
@@ -204,13 +210,13 @@ final class FlightDevtest {
                 put(level, 0, 6, 0, ModBlocks.ROCKET_PARACHUTE.get().defaultBlockState());
                 put(level, -1, 1, 0, ModBlocks.ROCKET_LANDING_LEG.get().defaultBlockState());
                 put(level, -1, 1, 1, ModBlocks.ROCKET_LANDING_LEG.get().defaultBlockState());
-                cockpit = BASE.offset(0, 5, 0);
+                cockpit = base.offset(0, 5, 0);
             }
             // abastece todos os tanques ("por comando": direto no block entity)
             for (int x = -2; x <= 2; x++) {
                 for (int y = 1; y <= 8; y++) {
                     for (int z = -1; z <= 2; z++) {
-                        if (level.getBlockEntity(BASE.offset(x, y, z)) instanceof RocketFuelTankBlockEntity tank) {
+                        if (level.getBlockEntity(base.offset(x, y, z)) instanceof RocketFuelTankBlockEntity tank) {
                             tank.setFuel(4000);
                         }
                     }
@@ -234,7 +240,7 @@ final class FlightDevtest {
     }
 
     private static void put(ServerLevel level, int x, int y, int z, BlockState state) {
-        level.setBlock(BASE.offset(x, y, z), state, 2);
+        level.setBlock(base.offset(x, y, z), state, 2);
     }
 
     /** Libera o piloto de teste (o cliente já tirou o print da plataforma). */

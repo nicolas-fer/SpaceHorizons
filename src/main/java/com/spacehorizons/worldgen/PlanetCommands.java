@@ -172,6 +172,17 @@ final class PlanetCommands {
     private static int gotoSurface(CommandSourceStack source, PlanetDefinition planet, int x, int z) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         String name = planet.id().getPath();
+        // com o corpo de teste no sistema (-Dspacehorizons.cubetest=true), vindo do espaço dentro da zona dele é a travessia contínua
+        SolarSystem.Body body = SolarSystem.bodyOf(planet).orElse(null);
+        if (body != null && SpaceDimension.is(player.level()) && TravelTransfers.isReady(player)) {
+            double[] space = new double[3];
+            SpaceDimension.toSpace(player.getX(), player.getY(), player.getZ(), space);
+            double altitude = TravelMath.altitudeOver(body, SpaceClock.ticks(player.level()), space[0], space[1], space[2]);
+            if (altitude > 0.0 && altitude <= TravelMath.exitAltitude(body) && TravelTransfers.transferFromSpace(player, body)) {
+                source.sendSuccess(() -> Component.literal("De volta a " + name + " no mesmo ponto do espaço (altitude " + Math.round(altitude) + ")"), true);
+                return 1;
+            }
+        }
         ServerLevel level = TravelTransfers.findLevel(source.getServer(), planet);
         if (level == null) {
             source.sendFailure(Component.literal("Este mundo não tem a dimensão de " + name
