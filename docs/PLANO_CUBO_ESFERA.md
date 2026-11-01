@@ -717,3 +717,82 @@ Vista de longe do mundo em cubo-esfera: malha orbital, mapa global da Terra, esf
 - A subida real à órbita e a descida em jogo nos corpos reais (pendência da F3/F4) **não couberam barato**: o `cubemap` só teleporta (`goto space` para as duas vistas da Terra do espaço). Continua pendente.
 - A Lua em cubo (um print a 5.000 de altitude) usa o terreno paramétrico, sem mapa. Vênus e Mercúrio não têm print.
 - A malha só é reconstruída ao andar mais que o limiar; no tick do cruzamento de aresta o `stale` esconde a malha até a nova chegar (comportamento da F1, não medido aqui).
+
+
+---
+
+## 15. F6 do cubo: resultado (01/11/2026)
+
+Regressão completa nos dois presets, um cliente por vez (`runClientTest<Trecho>`, `-PshPreset=cube` para o cubo; a `./gradlew regression` em paralelo não foi usada), correções, docs e o preset cubo como padrão. `./gradlew test build` verde (1.288 testes).
+
+**Tabela trecho x preset** (verificações que passaram / total; tempo da tarefa inteira, com subida do jogo e criação do mundo)
+
+| Trecho | Legado (cilindro) | Cubo |
+|---|---|---|
+| `ship` | PASSOU 30/30 (1 min 48 s) | PASSOU 30/30 (1 min 47 s) |
+| `shipflight` | PASSOU 30/30 (1 min 53 s) | PASSOU 30/30 (1 min 50 s) |
+| `shipconvert` | PASSOU 151/151 (5 min 18 s) | PASSOU 151/151 (5 min 26 s) |
+| `shipground` | PASSOU 16/16 (1 min 13 s) | PASSOU 16/16 (1 min 11 s) |
+| `shipascent` | PASSOU 28/28 (2 min 55 s) | PASSOU 28/28 (2 min 40 s) |
+| `shipdescent` | PASSOU 58/58 (3 min 06 s) | PASSOU 58/58 (2 min 57 s) |
+| `shipdeckreal` | PASSOU 27/27 (1 min 24 s) | PASSOU 27/27 (1 min 20 s) |
+| `shipdeckuse` | PASSOU 30/30 (1 min 11 s) | PASSOU 30/30 (1 min 10 s) |
+| `multiblock` | PASSOU 169/169 (5 min 03 s) | PASSOU 169/169 (4 min 55 s) |
+| `blueprint` | PASSOU 34/34 (1 min 57 s) | PASSOU 34/34 (1 min 55 s) |
+| `tier2` | PASSOU 37/37 (1 min 49 s) | PASSOU 37/37 (1 min 43 s) |
+| `mars` | PASSOU 10/10 (3 min 42 s) | PASSOU 10/10 (3 min 41 s) |
+| `shipanchor` | PASSOU 38/38 (1 min 52 s) | PASSOU 38/38 (1 min 51 s) |
+| `shipanchor2` | PASSOU 24/24 (1 min 14 s) | PASSOU 24/24 (1 min 17 s) |
+| `shipsee` | FALHOU 23/24 (1 min 33 s) | FALHOU 23/24 (1 min 32 s) |
+| `shipeva` | PASSOU 23/23 (6 min 04 s) | PASSOU 23/23 (6 min 06 s) |
+| `shipsky` | PASSOU 57/57 (3 min 09 s) | PASSOU 57/57 (2 min 59 s) |
+| `moonbase` | PASSOU 24/24 (3 min 03 s) | PASSOU 24/24 (3 min 02 s) |
+| `story` | PASSOU 45/45 (2 min 00 s) | PASSOU 45/45 (1 min 54 s) |
+| `marsorbit` | PASSOU 9/9 (5 min 56 s) | PASSOU 9/9 (6 min 01 s) |
+| `venustrip` | PASSOU 9/9 (4 min 53 s) | PASSOU 9/9 (2 min 34 s) |
+| `mercurytrip` | PASSOU 9/9 (12 min 18 s) | PASSOU 9/9 (4 min 52 s) |
+| `overlap` | PASSOU 11/11 (2 min 59 s) | PASSOU 11/11 (2 min 59 s) |
+| `skydiscs` | PASSOU 9/9 (9 min 12 s) | PASSOU 9/9 (3 min 26 s) |
+| `venusmercury` | PASSOU 35/35 (5 min 23 s) | PASSOU 35/35 (5 min 24 s) |
+| `venusland` | PASSOU 14/14 (5 min 23 s) | PASSOU 14/14 (2 min 49 s) |
+| `suitheat` | PASSOU 10/10 (4 min 11 s) | PASSOU 10/10 (4 min 03 s) |
+| `pilotsky` | PASSOU 16/16 (3 min 40 s) | PASSOU 16/16 (3 min 40 s) |
+| `dhvazio` | PASSOU 3/3 (2 min 31 s) | PASSOU 3/3 (2 min 32 s) |
+| `shipseam` | PASSOU 46/46 (3 min 15 s) | PASSOU 46/46 (2 min 22 s) |
+| `mercuryland` | PASSOU 14/14 (5 min 07 s) | PASSOU 14/14 (5 min 03 s) |
+| `cubecross` | PASSOU 65/65 (4 min 02 s) | FALHOU 7/29 (18 min 29 s) |
+| `cubecorner` | PASSOU 18/18 (2 min 08 s) | FALHOU 9/18 (2 min 32 s) |
+| `cubeworld` | - | PASSOU 61/61 (3 min 44 s) |
+| `cubemap` | - | PASSOU 8/8 (7 min 04 s) |
+| `cubefly` | PASSOU 13/13 (1 min 18 s) | - |
+| `cubetransfer` | PASSOU 11/11 (1 min 43 s) | - |
+| `cubeseam` | PASSOU 19/19 (2 min 25 s) | - |
+
+Notas da tabela:
+
+- `shipflight` no legado: 29/30 na primeira rodada (o censo de eclusas) e 30/30 depois da correção (abaixo); no cubo já rodou corrigido.
+- `shipsky` no cubo: a primeira execução deu 56/57 ("SKY 1P órbita giro 0", disco da Terra a 5,00 px contra o limite de 3); a repetição deu 57/57 (a tabela mostra a repetição). No legado deu 57/57 de primeira.
+- `cubecross`, `cubecorner`, `cubefly`, `cubetransfer` e `cubeseam` rodam só no **legado**: as dimensões de teste `cubetest` e `cubetest_earth` estão no world preset `earth.json`, e no preset cubo o `goto cubetest` cai no overworld (`cubecross` 7/29 e `cubecorner` 9/18 no cubo, `cubefly` 0/5: falham por desenho, não por defeito). `cubeworld` e `cubemap` rodam só no cubo (corpos reais em cubo e vista de longe; no legado não fazem sentido).
+- Os tempos do legado de `venustrip`, `mercurytrip`, `venusland` e `skydiscs` são da primeira rodada (antes de `MARS_RATE` subir de 300 para 1.000); o do `skydiscs` inclui espera de trava.
+- Cubo: todos os trechos de jogo verdes, menos o `shipsee` (C1, falha antiga, igual no legado) e o `shipsky` na primeira execução (oscilação antiga).
+
+**O que foi corrigido**
+
+| Item | Causa e correção |
+|---|---|
+| `shipflight`, "a nave tem 1 ponte, 4 motores, 8 tanques, 3 assentos e 4 eclusas" (8 contra 4, desde a fase 2c) | Não era bug do jogo: a 2c acrescentou a eclusa externa 2x2 da EVA ao `ShipBuilder` e a expectativa do teste ficou em 4 (4 blocos do anteparo + 4 da saída = 8). `ShipBuilder.FLIGHT_AIRLOCKS` passou a 8 e o teste usa a constante. `shipflight` 30/30 nos dois presets. |
+| `mercuryland` e `mercurytrip` de 12 a 13 min | O servidor gasta ~0,3 ms por tick no cruzeiro, mas o cenário rodava a `/tick rate 300`: a máquina ficava parada. `MARS_RATE` 300 para 1.000: `mercurytrip` 12 min 18 s para 4 min 52 s, `mercuryland` 5 min 03 s, `venustrip` 4 min 53 s para 2 min 34 s, `venusland` 5 min 23 s para 2 min 49 s, `skydiscs` 3 min 26 s. Mesmas CHECKs (14/14, 9/9). Não foi preciso teleportar para a órbita: o relatório da viagem (injeção, captura, Δv contra o Planner) só existe se a viagem for feita. |
+| `cubemap` | Dois prints novos (a pendência da F5): Vênus e Mercúrio a 5.000 de altitude do centro da face 2 (`autotest_cubemap_venus_5000` e `autotest_cubemap_mercury_5000`). Esfera, horizonte e atmosfera contínuos, sem buraco; os dois saem escuros (lado da noite no relógio do teste). 8/8, 7 min 04 s. |
+
+**Falhas antigas (já existiam no `main` e no legado)**
+
+- `shipsee` C1 ("jogador livre olha a nave", caixa na tela 53 x 193 px contra 95 x 213): falha igual no legado e no cubo desta rodada; já registrada no `STATUS.md` desde a fase 2c ("falha sempre, já antes da 2e") e em `docs/PLANO_NAVES.md`. Não corrigida: a causa registrada é o desenho com distâncias velhas depois do `goto space`.
+- `shipsky` "disco da Terra" a 4 a 5 px na primeira execução de uma rodada: visto na F3 (5,18 px), na F5 (4,49 px) e agora (5,00 px, "giro 0" em 1ª pessoa, disco ~0,3° atrás do esperado); some na repetição (0,08 px). Causa não achada: o desvio aparece só na primeira medição da órbita, depois da subida; suspeita de atraso da pose da nave ou de efeito de primeira execução. Fica como oscilação conhecida.
+
+**Preset padrão.** `data/minecraft/tags/worldgen/world_preset/normal.json` passou a `["spacehorizons:cube", "spacehorizons:earth"]`: o cubo é o primeiro do seletor. O autoteste segue com `spacehorizons.autotest.preset` = `earth` por padrão (não depende da ordem da tag).
+
+**Pendências**
+
+- A subida real à órbita e a descida nos corpos reais em cubo seguem sem autoteste de voo próprio com travessia de aresta (o `cubefly` e o `cubetransfer` usam o corpo de teste); `marsorbit`, `venusland` e `mercuryland` voam e pousam no cubo.
+- As dimensões `cubetest*` só existem no preset legado: ao remover o legado, mover os trechos `cube*` para outro corpo.
+- Limitações das arestas (README, "Planetas em cubo").

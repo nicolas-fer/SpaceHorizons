@@ -18,6 +18,7 @@ interplanetária sem trocar de representação de repente (nada de skybox em PNG
 - Gerador de planetas por parâmetros e Marte (etapa 2 dos tiers)
 - Sistema solar centrado no sol e a viagem a Marte (etapa 3 dos tiers)
 - Referenciais: inercial (I) e preso à Terra (E)
+- Planetas em cubo
 - Escala: Terra 10x maior (limitações)
 - Como rodar
 - Como testar
@@ -420,6 +421,27 @@ no céu do sol mudou); em I ele fica fixo, em −X, e a Terra gira para o leste.
   passar da Lua. O teto caiu de 200 para **80 b/tick**: a mira por interceptação alcança a Lua com qualquer teto. Medido em jogo (autoteste `moontrip`, relógio correndo): ida em 9.784 ticks de cliente (troca para a dimensão da Lua no tick 7.985) e volta em 6.528, chegando nos alvos (face da Lua voltada para a Terra; zênite do spawn). Nos ~3 min de voo sobre o planeta o servidor ficou atrasado ("Can't keep up", até 14 s) com a thread cheia em `ServerChunkCache.getChunk` (geração de chunks da Terra sob a rota), e no espaço vazio o tick voltou a 14 a 30% de ocupação; o custo por tick em função do teto NÃO foi remedido aqui (as medições de 60 b/t = 1,5 ms e 200 b/t = 24 ms são as de antes).
 - **`/time set`**: move o sol e, agora, também a rotação E↔I. O estado de voo é guardado em I e não muda; só a posição E é re-derivada, então um
   foguete em voo cujo relógio salta horas vê o chão "pular" e pode bater ou aparecer longe. Não há tratamento especial (limitação aceita).
+
+## Planetas em cubo
+
+O preset de mundo **Space Horizons (cubo-esfera)** (`spacehorizons:cube`, o primeiro do seletor) gera Terra, Lua, Marte, Vênus e Mercúrio como cubo-esfera: seis faces
+quadradas de lado `S` (múltiplo de 16) com projeção equiangular, em vez do cilindro com costura e barreira polar do preset legado
+(`spacehorizons:earth`, ainda no seletor). Nos dois polos dá para andar (sol, céu e terreno normais, frios), não há costura em X e a
+travessia de uma aresta é contínua para o jogador, o foguete e os veículos (`FaceCrossing`: posição, yaw e velocidade levadas ao plano da face
+vizinha; o destino é pré-carregado). Cada face tem uma zona fantasma além da aresta, onde não se quebra, coloca nem nasce nada. A vista de longe
+(malha orbital, mapa da Terra em 6 faces, esfera vista de outro corpo, DH) usa a mesma geometria. Plano e medidas: `docs/PLANO_CUBO_ESFERA.md`.
+Só vale para mundos novos; mundos antigos seguem no cilindro.
+
+**Limitação das arestas** (aceita, decisão D9 do plano):
+
+- **Relevo distante**: o que fica além do alcance de chunks e do DH é desenhado pela carta fixa da esfera, e a carta de chunks é a do plano da
+  face. Junto das arestas e dos cantos as duas diferem: a escala da projeção cai a 0,707 na aresta e o quadro ortonormal diverge da grade até
+  15° no canto. O terreno distante pode, portanto, mudar de lugar até **25° no canto** (deslizamento medido de 32% a 43% do arco no horizonte
+  da aresta, contra 69% a 80% do cilindro a 70°). Os chunks e o LOD próximos não têm esse erro.
+- **Veios e aquíferos**: são indexados pelo plano da face (não pela direção), então um veio ou aquífero que cruza a aresta é cortado ou muda
+  de lugar do outro lado. O relevo, o bioma e as estruturas passam por mistura de 2 faces (3 nos cantos) e não têm degrau visível.
+- **DH**: o LOD é um mapa do plano; com o alcance padrão (2.048 blocos) nunca passa da zona fantasma. Alcance acima de 5.120 mostraria a
+  emenda errada junto da aresta da Lua (não limitado).
 
 ## Escala: Terra 10x maior (limitações)
 
