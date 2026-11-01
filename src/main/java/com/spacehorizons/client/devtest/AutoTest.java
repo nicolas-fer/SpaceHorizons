@@ -308,6 +308,8 @@ public final class AutoTest {
         }
         if ("cubetransfer".equals(ONLY)) {
             cubeTransferScenario();
+            return;
+        }
         if ("cubeseam".equals(ONLY)) {
             cubeSeamScenario();
             return;
@@ -7183,6 +7185,12 @@ public final class AutoTest {
         }
         step(20, mc -> {
             CubeFlyDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
      * Gerador vanilla da Terra no cubo-esfera (F2): dimensão {@code spacehorizons:cubetest_earth} (S = 8.192). Quase tudo é medido no
      * servidor, sem andar (altura entre colunas vizinhas através das arestas e dos cantos para W = 512, 256 e 1.024, biomas, clima por
      * latitude, zona fantasma, estruturas, tempo por chunk); o jogador só é teleportado para os prints ({@link CubeSeamDevtest}).
