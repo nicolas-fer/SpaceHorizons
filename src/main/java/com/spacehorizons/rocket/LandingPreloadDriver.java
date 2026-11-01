@@ -3,6 +3,7 @@ package com.spacehorizons.rocket;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.PlanetTerrains;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
 import com.spacehorizons.rocket.FlightMachine.Snapshot;
 import com.spacehorizons.rocket.ImpactPredictor.Prediction;
 import com.spacehorizons.space.flight.FlightState;
@@ -60,7 +61,8 @@ final class LandingPreloadDriver {
             }
         }
         boolean wasIdle = f.landing.state() == LandingPreloader.State.IDLE;
-        f.landing.update(prediction, planet.circumferenceBlocks(), sink(level));
+        // no cubo a previsão já vem em coordenadas canônicas (FrameBridge.toDimension devolve a face certa): não há costura em X para embrulhar
+        f.landing.update(prediction, PlanetGeometries.isCube(planet) ? 0.0 : planet.circumferenceBlocks(), sink(level));
         if (prediction != null && wasIdle) {
             SpaceHorizons.LOGGER.info("Foguete: impacto previsto em ({}, {}) em {} ticks; pré-carregando {} chunks", Mth.floor(prediction.x()),
                     Mth.floor(prediction.z()), prediction.ticks(), f.landing.requestedCount());

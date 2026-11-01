@@ -5,6 +5,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.jspecify.annotations.Nullable;
+
+import com.spacehorizons.planet.geometry.CubeGeometry;
+
 /**
  * Chunks à frente do foguete (lógica pura): quais pedir e quando segurar a simulação. A 20 a 90 blocos por tick o foguete cruza
  * vários chunks por tick e o vanilla só carrega o que o jogador "vê"; então o servidor pede, à frente, um CORREDOR contíguo de
@@ -55,11 +59,28 @@ public final class ChunkGate {
      * circumference} > 0 normaliza X na costura do planeta (o terreno é periódico); 0 não normaliza (espaço aberto).
      */
     public static List<Cell> corridor(double x, double z, double vx, double vz, double circumference, double halfExtent, int lookaheadTicks) {
+        return corridor(x, z, vx, vz, circumference, null, halfExtent, lookaheadTicks);
+    }
+
+    /**
+     * O corredor num planeta em CUBO-ESFERA: a trajetória prevista segue a reta no plano da face atual (a velocidade das coordenadas),
+     * mas o foguete nunca fica na zona fantasma: ao passar da aresta a posição dele é a do ponto correspondente na face vizinha
+     * (o estado de voo é inercial e a posição na dimensão sai do espaço a cada tick). Então cada ponto previsto vira dois conjuntos de
+     * chunks: os do próprio ponto (a pegada ainda toca a zona fantasma, que tem chunks de verdade) e os do ponto levado à face
+     * certa ({@link CubeGeometry#normalize}), que são os que o foguete vai precisar.
+     */
+    public static List<Cell> corridor(double x, double z, double vx, double vz, @Nullable CubeGeometry cube, double halfExtent,
+            int lookaheadTicks) {
+        return corridor(x, z, vx, vz, 0.0, cube, halfExtent, lookaheadTicks);
+    }
+
+    private static List<Cell> corridor(double x, double z, double vx, double vz, double circumference, @Nullable CubeGeometry cube,
+            double halfExtent, int lookaheadTicks) {
         Map<Long, Cell> cells = new LinkedHashMap<>();
         // 1) a pegada nos ticks que seguram o passo (e o do próprio foguete)
-        addFootprint(cells, x, z, 0.0, circumference, halfExtent, 0, true);
+        addFootprint(cells, x, z, 0.0, circumference, cube, halfExtent, 0, true);
         for (int g : GATING_STEPS) {
-            addFootprint(cells, x + vx * g, z + vz * g, g, circumference, halfExtent, g, true);
+            addFootprint(cells, x + vx * g, z + vz * g, g, circumference, cube, halfExtent, g, true);
         }
         // 2) o corredor contínuo até o fim da antecedência
         int last = Math.max(0, lookaheadTicks);
@@ -67,14 +88,31 @@ public final class ChunkGate {
         int samples = distance < 1.0 ? 0 : (int) Math.min(MAX_SAMPLES, Math.ceil(distance / SAMPLE_SPACING));
         for (int i = 1; i <= samples; i++) {
             double t = last * (double) i / samples;
-            addFootprint(cells, x + vx * t, z + vz * t, t, circumference, halfExtent, (int) Math.ceil(t), false);
+            addFootprint(cells, x + vx * t, z + vz * t, t, circumference, cube, halfExtent, (int) Math.ceil(t), false);
         }
         List<Cell> ordered = new ArrayList<>(cells.values());
         ordered.sort((a, b) -> Integer.compare(a.ticksAhead(), b.ticksAhead()));
         return ordered;
     }
 
-    private static void addFootprint(Map<Long, Cell> cells, double px, double pz, double t, double circumference, double halfExtent, int ticks,
+    private static void addFootprint(Map<Long, Cell> cells, double px, double pz, double t, double circumference, @Nullable CubeGeometry cube,
+            double halfExtent, int ticks, boolean gating) {
+        if (cube != null) {
+            // o ponto como está, enquanto cabe na zona fantasma (os chunks dela existem), e o ponto levado à face certa
+            if (cube.edgeDistance(px, pz) > -cube.ghostHalf() + halfExtent) {
+                addCells(cells, px, pz, 0.0, halfExtent, ticks, gating);
+            }
+            double[] canonical = new double[2];
+            cube.normalize(px, pz, canonical);
+            if (Math.abs(canonical[0] - px) > 0.5 || Math.abs(canonical[1] - pz) > 0.5) {
+                addCells(cells, canonical[0], canonical[1], 0.0, halfExtent, ticks, gating);
+            }
+            return;
+        }
+        addCells(cells, px, pz, circumference, halfExtent, ticks, gating);
+    }
+
+    private static void addCells(Map<Long, Cell> cells, double px, double pz, double circumference, double halfExtent, int ticks,
             boolean gating) {
         double nx = normalize(px, circumference);
         int cx0 = (int) Math.floor(nx - halfExtent) >> 4;

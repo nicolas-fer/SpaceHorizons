@@ -1,5 +1,7 @@
 package com.spacehorizons.space.flight;
 
+import com.spacehorizons.planet.geometry.CubeGeometry;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
 import com.spacehorizons.space.Heliocentric;
 import com.spacehorizons.space.InertialFrame;
 import com.spacehorizons.space.SolarSystem;
@@ -49,8 +51,41 @@ public final class FrameBridge {
         public V3 coordinateVelocity(SolarSystem.Body body) {
             double radius = body.planet().radius();
             double r = radius + (y - body.planet().seaLevel());
+            CubeGeometry cube = PlanetGeometries.cubeOf(body.planet());
+            if (cube != null) {
+                return cubeCoordinateVelocity(cube, body, r);
+            }
             double cosLat = Math.max(1.0e-6, Math.cos(z / radius));
             return new V3(vx * radius / (r * cosLat), vy, vz * radius / r);
+        }
+
+        /**
+         * No cubo-esfera não há {@code 1/cos φ}: a velocidade métrica horizontal (leste, norte do quadro {@code Q}) vira variação da
+         * direção na esfera ({@code v/r}) e o Jacobiano da face leva isso a variação de (x, z) (mínimos quadrados em 2x2: as colunas
+         * do Jacobiano não são ortonormais, só quase). Sem singularidade em lugar nenhum, polos incluídos.
+         */
+        private V3 cubeCoordinateVelocity(CubeGeometry cube, SolarSystem.Body body, double r) {
+            double[] j = new double[6];
+            double[] q = new double[9];
+            cube.jacobian(x, z, j);
+            cube.frame(x, z, q);
+            double scale = 1.0 / r;
+            // tangente da direção: (leste·vx + norte·vz)/r nos eixos do corpo-fixo
+            double tx = (q[0] * vx + q[6] * vz) * scale;
+            double ty = (q[1] * vx + q[7] * vz) * scale;
+            double tz = (q[2] * vx + q[8] * vz) * scale;
+            double radius = body.planet().radius();
+            // j está em arco por bloco em unidades do raio (1/R no centro): d(dir)/dx · dx + d(dir)/dz · dz = t
+            double a11 = j[0] * j[0] + j[1] * j[1] + j[2] * j[2];
+            double a22 = j[3] * j[3] + j[4] * j[4] + j[5] * j[5];
+            double a12 = j[0] * j[3] + j[1] * j[4] + j[2] * j[5];
+            double b1 = j[0] * tx + j[1] * ty + j[2] * tz;
+            double b2 = j[3] * tx + j[4] * ty + j[5] * tz;
+            double det = a11 * a22 - a12 * a12;
+            if (!(Math.abs(det) > 1.0e-30 * radius)) {
+                return new V3(0.0, vy, 0.0);
+            }
+            return new V3((b1 * a22 - b2 * a12) / det, vy, (a11 * b2 - a12 * b1) / det);
         }
     }
 

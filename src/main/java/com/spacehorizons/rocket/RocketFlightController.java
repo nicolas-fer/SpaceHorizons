@@ -11,8 +11,11 @@ import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.PlanetTerrains;
 import com.spacehorizons.planet.Planets;
+import com.spacehorizons.planet.geometry.CubeGeometry;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
 import com.spacehorizons.rocket.FlightMachine.Event;
 import com.spacehorizons.rocket.FlightMachine.Snapshot;
+import com.spacehorizons.worldgen.FaceCrossing;
 import com.spacehorizons.ship.ShipAscent;
 import com.spacehorizons.ship.ShipConversionException;
 import com.spacehorizons.ship.ShipConversions;
@@ -136,13 +139,12 @@ final class RocketFlightController {
             if (f.arrivalPending && f.arrivalTicks == 0) {
                 f.lastVelocity = rocket.getDeltaMovement();
             }
-            double circumference = zone != null ? zone.planet().circumferenceBlocks() : 0.0;
             boolean missing = false;
             if (zone == null) {
                 // espaço aberto: o foguete fica estacionado num ponto fixo; só o chunk dele precisa estar carregado, e nada anda
                 keepParkingLoaded(level, SpaceParking.pointFor(rocket.getUUID()));
             } else {
-                missing = requestChunksAhead(f.ahead, level, now, rocket.position(), f.lastVelocity, circumference, footprint(rocket));
+                missing = requestChunksAhead(f.ahead, level, now, rocket.position(), f.lastVelocity, zone.planet(), footprint(rocket));
             }
             if (zone == null && snap.state() != null) {
                 preloadBelow(server, f.below, now, snap.state(), clock, rate, footprint(rocket));
@@ -258,9 +260,15 @@ final class RocketFlightController {
         f.snapshot = r.next();
         Snapshot next = r.next();
 
-        boolean seam = zone != null && Math.abs(delta.x) > zone.planet().halfCircumference();
+        // a costura: no cilindro o x deu a volta em C; no cubo-esfera o foguete trocou de face (a posição vem do espaço e é sempre a
+        // canônica, então na aresta ela salta para a face vizinha e a velocidade das coordenadas é a do quadro novo)
+        CubeGeometry cube = zone == null ? null : PlanetGeometries.cubeOf(zone.planet());
+        boolean seam = zone != null && (cube != null
+                ? cube.faceOf(old.x, old.z) != cube.faceOf(center.x, center.z)
+                : Math.abs(delta.x) > zone.planet().halfCircumference());
         boolean moving = next.flying() || r.event() == Event.SOFT_LANDING;
-        Vec3 velocity = r.event() == Event.SOFT_LANDING ? Vec3.ZERO : seam ? f.lastVelocity : delta;
+        Vec3 seamVelocity = cube != null && seam ? toVec(loc.coordinateVelocity(zone)) : f.lastVelocity;
+        Vec3 velocity = r.event() == Event.SOFT_LANDING ? Vec3.ZERO : seam ? seamVelocity : delta;
         if (zone == null && next.flying()) {
             // espaço aberto: estacionado; a posição real vai só no estado de voo e no dado sincronizado do céu
             Vec3 realBefore = f.spacePos;
@@ -276,6 +284,11 @@ final class RocketFlightController {
             f.spacePos = null;
             rocket.clearVirtualSpacePosition();
             if (seam) {
+                if (cube != null) {
+                    SpaceHorizons.LOGGER.info("[CUBO] CRUZAMENTO do foguete: face {} → {}: ({}, {}) → ({}, {}), altitude {}", cube.faceOf(old.x, old.z),
+                            cube.faceOf(center.x, center.z), fmt(old.x), fmt(old.z), fmt(center.x), fmt(center.z), fmt(loc.y() - zone.planet().seaLevel()));
+                    FaceCrossing.recordRocket(level, rocket, cube.faceOf(old.x, old.z), cube.faceOf(center.x, center.z), old, center);
+                }
                 rocket.teleport(new TeleportTransition(level, center, velocity, rocket.getYRot(), rocket.getXRot(), TeleportTransition.DO_NOTHING));
             } else {
                 rocket.setPos(center);
@@ -439,7 +452,7 @@ final class RocketFlightController {
             return;
         }
         V3 cv = l.coordinateVelocity(body);
-        requestChunksAhead(requester, below, now, new Vec3(l.x(), l.y(), l.z()), new Vec3(cv.x(), 0.0, cv.z()), planet.circumferenceBlocks(), halfExtent);
+        requestChunksAhead(requester, below, now, new Vec3(l.x(), l.y(), l.z()), new Vec3(cv.x(), 0.0, cv.z()), planet, halfExtent);
     }
 
     /** O chunk do ponto de estacionamento do foguete no espaço fica carregado (ticket com o raio dos chunks mais próximos do corredor). */
@@ -453,9 +466,12 @@ final class RocketFlightController {
      * carregado.
      */
     private static boolean requestChunksAhead(ChunkGate.Requester requester, ServerLevel level, long now, Vec3 position, Vec3 velocity,
-            double circumference, double halfExtent) {
-        List<ChunkGate.Cell> corridor = ChunkGate.corridor(position.x, position.z, velocity.x, velocity.z, circumference, halfExtent,
-                requester.lookaheadTicks());
+            PlanetDefinition planet, double halfExtent) {
+        CubeGeometry cube = PlanetGeometries.cubeOf(planet);
+        List<ChunkGate.Cell> corridor = cube != null
+                ? ChunkGate.corridor(position.x, position.z, velocity.x, velocity.z, cube, halfExtent, requester.lookaheadTicks())
+                : ChunkGate.corridor(position.x, position.z, velocity.x, velocity.z, planet.circumferenceBlocks(), halfExtent,
+                        requester.lookaheadTicks());
         double scale = ChunkGate.Requester.budgetScale(level.getServer().getAverageTickTimeNanos() / 1.0e6);
         return requester.update(now, corridor, new ChunkGate.Sink() {
             @Override

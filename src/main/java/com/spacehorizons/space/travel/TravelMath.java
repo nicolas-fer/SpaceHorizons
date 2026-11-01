@@ -1,5 +1,6 @@
 package com.spacehorizons.space.travel;
 
+import com.spacehorizons.planet.geometry.PlanetGeometries;
 import com.spacehorizons.space.SolarSystem;
 import com.spacehorizons.space.SpaceFrame;
 
@@ -94,8 +95,15 @@ public final class TravelMath {
         return (float) Math.toDegrees(-Math.asin(Math.max(-1.0, Math.min(1.0, y))));
     }
 
-    /** Leva x para [-C/2, C/2): o intervalo que o wrap em X do planeta considera válido. */
+    /**
+     * Leva x para [-C/2, C/2): o intervalo que o wrap em X do planeta considera válido. No cubo-esfera não há costura em X: o x que
+     * vem de {@code SpaceFrame.fromBodyFixed} já é canônico (dentro da face), então passa sem mudar; um ponto qualquer do plano
+     * (que pode estar na zona fantasma) vai por {@link #normalizePoint}.
+     */
     public static double normalizeX(SolarSystem.Body body, double x) {
+        if (PlanetGeometries.isCube(body.planet())) {
+            return x;
+        }
         double c = body.planet().circumferenceBlocks();
         double half = c / 2.0;
         double r = (x + half) % c;
@@ -103,6 +111,14 @@ public final class TravelMath {
             r += c;
         }
         return r - half;
+    }
+
+    /**
+     * Leva um ponto qualquer do plano da dimensão ao canônico da mesma direção da esfera (a emenda: no cilindro, x embrulhado; no
+     * cubo, a face certa). out = {x, z}. Pode ser a mesma matriz da entrada não: passe uma separada.
+     */
+    public static void normalizePoint(SolarSystem.Body body, double x, double z, double[] out) {
+        PlanetGeometries.of(body.planet()).normalize(x, z, out);
     }
 
     /**

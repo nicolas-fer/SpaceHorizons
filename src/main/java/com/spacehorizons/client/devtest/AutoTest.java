@@ -302,6 +302,14 @@ public final class AutoTest {
             cubeCornerScenario();
             return;
         }
+        if ("cubefly".equals(ONLY)) {
+            cubeFlyScenario();
+            return;
+        }
+        if ("cubetransfer".equals(ONLY)) {
+            cubeTransferScenario();
+            return;
+        }
         if ("mercurytrip".equals(ONLY)) {
             mercuryTripScenario();
             return;
@@ -7110,6 +7118,69 @@ public final class AutoTest {
         step(5, CubeDevtest::finishLoop);
         step(20, mc -> {
             CubeDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * F3 do cubo-esfera, {@code cubefly}: o foguete de verdade decola junto da aresta entre as faces 0 e 1 da dimensão de teste e atravessa em
+     * cruzeiro, com o piloto sentado. Mede o passo no corpo-fixo, a orientação, o sol, o portão de chunks e o céu do piloto no cruzamento
+     * ({@link CubeFlyDevtest}); prints antes, no tick do cruzamento e 40 ticks depois. Roda com {@code -Dspacehorizons.cubetest=true}.
+     */
+    private void cubeFlyScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        cmd(5, "gamerule advance_time true");
+        cmd(10, "gamemode creative");
+        step(5, mc -> mc.options.renderDistance().set(8));
+        step(5, CubeFlyDevtest::systemCheck);
+        step(5, mc -> mc.player.connection.sendCommand(CubeFlyDevtest.teleportCommand()));
+        step(250, mc -> {
+            CubeFlyDevtest.resetSky();
+            CubeFlyDevtest.assemble(mc);
+        });
+        tickerStep(10, waitFor("built_b", 300));
+        firstPerson();
+        step(40, CubeFlyDevtest::go);
+        tickerStep(1, CubeFlyDevtest::skyTick);
+        step(10, mc -> {
+            CubeFlyDevtest.evaluate(mc);
+            CubeFlyDevtest.evaluateSky(mc);
+            CubeFlyDevtest.summary();
+        });
+        step(20, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * F3 do cubo-esfera, {@code cubetransfer}: a travessia chão ↔ espaço nas 6 faces e nos 8 cantos (conta pura), a luz do chão dos dois lados
+     * das arestas e três travessias reais ({@code goto space}): centro da face 0, polo norte e junto de um canto.
+     */
+    private void cubeTransferScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        cmd(5, "gamerule advance_time false");
+        cmd(10, "gamemode creative");
+        step(5, mc -> mc.options.renderDistance().set(8));
+        step(5, CubeFlyDevtest::systemCheck);
+        step(5, CubeFlyDevtest::sweep);
+        step(5, CubeFlyDevtest::light);
+        String[] names = {"face0", "polo", "canto"};
+        for (int i = 0; i < names.length; i++) {
+            final int n = i;
+            cmd(10, CubeFlyDevtest.gotoCommand(n));
+            step(250, CubeFlyDevtest::remember);
+            cmd(10, "time set 6000");
+            cmd(10, "spacehorizons goto space");
+            step(120, mc -> CubeFlyDevtest.checkSpaceArrival(mc, names[n]));
+        }
+        step(20, mc -> {
+            CubeFlyDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
