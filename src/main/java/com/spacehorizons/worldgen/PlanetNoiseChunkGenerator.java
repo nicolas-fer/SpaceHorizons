@@ -5,6 +5,8 @@ import java.util.List;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.spacehorizons.planet.PlanetDefinition;
+import com.spacehorizons.planet.geometry.CubeGeometry;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
 import com.spacehorizons.worldgen.density.SeamMath;
 
 import net.minecraft.core.BlockPos;
@@ -64,16 +66,34 @@ public final class PlanetNoiseChunkGenerator extends NoiseBasedChunkGenerator {
     @Override
     public void createStructures(RegistryAccess registryAccess, ChunkGeneratorStructureState state, StructureManager structureManager,
             ChunkAccess centerChunk, StructureTemplateManager structureTemplateManager, ResourceKey<Level> level) {
-        int chunkCenterX = centerChunk.getPos().getMiddleBlockX();
-        if (SeamMath.nearSeam(chunkCenterX, this.planet.circumferenceBlocks(), STRUCTURE_SEAM_MARGIN)) {
+        if (structuresBlocked(this.planet, centerChunk.getPos().getMiddleBlockX(), centerChunk.getPos().getMiddleBlockZ())) {
             return;
         }
         super.createStructures(registryAccess, state, structureManager, centerChunk, structureTemplateManager, level);
     }
 
+    /**
+     * Nenhuma estrutura começa aqui? No cilindro, a menos de {@link #STRUCTURE_SEAM_MARGIN} da costura em X; no cubo-esfera, a menos
+     * disso de QUALQUER aresta e em toda a zona fantasma (distância negativa), pelo mesmo motivo: o sorteio por região não conhece as
+     * faces, e uma caixa que cruzasse a aresta sairia cortada.
+     */
+    public static boolean structuresBlocked(PlanetDefinition planet, int chunkCenterX, int chunkCenterZ) {
+        CubeGeometry cube = PlanetGeometries.cubeOf(planet);
+        if (cube != null) {
+            return cube.edgeDistance(chunkCenterX, chunkCenterZ) < STRUCTURE_SEAM_MARGIN;
+        }
+        return SeamMath.nearSeam(chunkCenterX, planet.circumferenceBlocks(), STRUCTURE_SEAM_MARGIN);
+    }
+
     @Override
     public void addDebugScreenInfo(List<String> result, RandomState randomState, BlockPos feetPos, SamplerContext samplerContext) {
         super.addDebugScreenInfo(result, randomState, feetPos, samplerContext);
+        CubeGeometry cube = PlanetGeometries.cubeOf(this.planet);
+        if (cube != null) {
+            result.add("SpaceHorizons planeta: " + this.planet.id() + " (face " + cube.faceOf(feetPos.getX(), feetPos.getZ())
+                    + ", aresta a " + (int) cube.edgeDistance(feetPos.getX(), feetPos.getZ()) + " blocos)");
+            return;
+        }
         int distance = SeamMath.distanceToSeam(feetPos.getX(), this.planet.circumferenceBlocks());
         result.add("SpaceHorizons planeta: " + this.planet.id() + " (costura em X a " + distance + " blocos)");
     }

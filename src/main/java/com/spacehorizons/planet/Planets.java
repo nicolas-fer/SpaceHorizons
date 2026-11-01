@@ -55,6 +55,12 @@ public final class Planets {
      */
     public static final PlanetDefinition CUBETEST = register("cubetest");
 
+    /**
+     * Terra de TESTE do cubo-esfera (F2 de {@code docs/PLANO_CUBO_ESFERA.md}): o mundo do gerador vanilla numa face de 8.192
+     * blocos (R ≈ 5.215), dimensão {@code spacehorizons:cubetest_earth}. Fora de {@link #ALL}, como {@link #CUBETEST}.
+     */
+    public static final PlanetDefinition CUBETEST_EARTH = register("cubetest_earth");
+
     public static final List<PlanetDefinition> ALL = List.of(EARTH, MOON, MARS, VENUS, MERCURY);
 
     private Planets() {

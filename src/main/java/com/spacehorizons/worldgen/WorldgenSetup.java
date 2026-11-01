@@ -2,6 +2,7 @@ package com.spacehorizons.worldgen;
 
 import com.mojang.serialization.MapCodec;
 import com.spacehorizons.SpaceHorizons;
+import com.spacehorizons.worldgen.density.FaceBlendFunction;
 import com.spacehorizons.worldgen.density.LatitudeCoolingFunction;
 import com.spacehorizons.worldgen.density.PeriodicXFunction;
 
@@ -38,6 +39,8 @@ public final class WorldgenSetup {
         CHUNK_GENERATORS.register("vanilla_planet", () -> PlanetNoiseChunkGenerator.CODEC);
         BIOME_SOURCES.register("planet", () -> PlanetBiomeSource.CODEC);
         DENSITY_FUNCTION_TYPES.register("periodic_x", () -> PeriodicXFunction.CODEC);
+        // Cubo-esfera: o equivalente do periodic_x para as arestas e os cantos (F2 do plano do cubo)
+        DENSITY_FUNCTION_TYPES.register("face_blend", () -> FaceBlendFunction.CODEC);
         DENSITY_FUNCTION_TYPES.register("latitude_cooling", () -> LatitudeCoolingFunction.CODEC);
         CHUNK_GENERATORS.register(modEventBus);
         BIOME_SOURCES.register(modEventBus);
