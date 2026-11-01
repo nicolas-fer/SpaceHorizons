@@ -143,6 +143,7 @@ class CubeSpaceTest {
     void sunDirectionIsContinuousAcrossEveryEdge() {
         double worstUp = 0;
         double worstTangent = 0;
+        double worstEffective = 0;
         int crossings = 0;
         double[] a = new double[3];
         double[] b = new double[3];
@@ -166,6 +167,9 @@ class CubeSpaceTest {
                         SunModel.localDirection(CUBE_BODY, x, z, clock, a);
                         SunModel.localDirection(CUBE_BODY, c.x(), c.z(), clock, b);
                         worstUp = Math.max(worstUp, Math.abs(a[1] - b[1]));
+                        double e0 = SunModel.effectiveClock(CUBE_BODY, x, z, clock);
+                        double e1 = SunModel.effectiveClock(CUBE_BODY, c.x(), c.z(), clock);
+                        worstEffective = Math.max(worstEffective, Math.abs(e1 - e0));
                         double[] r = new double[2];
                         c.rotate(a[0], a[2], r);
                         worstTangent = Math.max(worstTangent, Math.hypot(r[0] - b[0], r[1] - b[2]));
@@ -177,6 +181,7 @@ class CubeSpaceTest {
         // o destino fica no máximo MIN_INSET dentro da aresta (0,5 bloco: 0,011° no corpo de teste): o sol local muda no máximo isso
         double tolerance = 2.0 * CubeGeometry.MIN_INSET / PLANET.radius() + 1e-9;
         assertTrue(worstUp < tolerance, "salto do componente cima = " + worstUp + " (limite " + tolerance + ")");
+        assertTrue(worstEffective < 10.0, "salto do relógio efetivo da luz = " + worstEffective + " ticks");
         assertTrue(worstTangent < tolerance, "salto dos componentes leste/norte após o giro = " + worstTangent);
     }
 
