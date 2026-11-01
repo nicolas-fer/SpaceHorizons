@@ -36,7 +36,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Comandos de teste e de viagem:
  * /spacehorizons goto earth|moon (teleporte direto para a superfície, na face voltada para o outro corpo; vindo do espaço
- * aberto, dentro da zona do corpo, é a travessia contínua no mesmo ponto), /spacehorizons goto mars|venus|mercury|io|europa|ganymede|callisto [x z] (comando de
+ * aberto, dentro da zona do corpo, é a travessia contínua no mesmo ponto), /spacehorizons goto mars|venus|mercury|io|europa|ganymede|callisto|ceres [x z] (comando de
  * dev: teleporte para a superfície, no ponto (0, 0) ou no (x, z) dado; vindo do espaço aberto e dentro da zona do corpo, a travessia
  * contínua no mesmo ponto, como nos outros),
  * /spacehorizons goto space [x y z] (para a
@@ -60,6 +60,7 @@ final class PlanetCommands {
                         .then(bodyNode("europa", SolarSystem.EUROPA, false))
                         .then(bodyNode("ganymede", SolarSystem.GANYMEDE, false))
                         .then(bodyNode("callisto", SolarSystem.CALLISTO, false))
+                        .then(bodyNode("ceres", SolarSystem.CERES, false))
                         .then(Commands.literal("cubetest")
                                 .executes(ctx -> gotoSurface(ctx.getSource(), Planets.CUBETEST, 0, 0))
                                 .then(Commands.argument("x", IntegerArgumentType.integer())

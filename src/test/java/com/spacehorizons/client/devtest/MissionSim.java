@@ -101,6 +101,34 @@ final class MissionSim {
         this.pilot.marsLaunch(orbitTicks);
     }
 
+    /**
+     * Começa em órbita circular de {@code altitude} sobre o pai da lua (Júpiter), com o combustível cheio, no ponto +X da órbita e movendo-se para
+     * +Z, e faz da missão o cruzeiro para a lua de {@code moonLeg} ({@link MissionPilot#toMoon}); a captura fecha a {@code moonAltitude}.
+     */
+    MissionSim toMoonFromJupiterOrbit(com.spacehorizons.space.flight.Planner moonLeg, double altitude, double moonAltitude, int orbitTicks, double clock0) {
+        SolarSystem.Body parent = moonLeg.destination().parent();
+        com.spacehorizons.space.flight.BodyPhysics bp = com.spacehorizons.space.flight.BodyPhysics.of(parent);
+        double r = bp.radius() + altitude;
+        double fuel = this.stats.fuelCapacityMb();
+        com.spacehorizons.space.flight.FlightState state = new com.spacehorizons.space.flight.FlightState(parent,
+                new com.spacehorizons.space.flight.V3(r, 0.0, 0.0), new com.spacehorizons.space.flight.V3(0.0, 0.0, bp.circularSpeed(r)), fuel, 0.0, 0.0);
+        this.clock = clock0;
+        this.snap = new Snapshot(FlightMode.FLIGHT, state, new Quaterniond(), com.spacehorizons.space.flight.V3.ZERO,
+                com.spacehorizons.space.flight.AttitudeMath.SasMode.OFF, 0.0, false, null, fuel);
+        this.pilot.toMoon(moonLeg, moonAltitude, orbitTicks);
+        return this;
+    }
+
+    /** Começa pousado em {@code body} (a plataforma no ponto (0, 0)) e voa como o piloto de {@link MissionPilot#moonLaunch}: sobe, orbita {@code orbitTicks}, freia e pousa. */
+    void startOnBody(SolarSystem.Body body, double fuelMb, double clock0, com.spacehorizons.space.flight.Planner landing, int orbitTicks) {
+        this.clock = clock0;
+        this.landedFuel = fuelMb;
+        this.snap = Snapshot.landed(body, fuelMb);
+        double top = surface(body, 0.0, 0.0);
+        this.landedLocal = new Local(0.0, top + this.box.hy(), 0.0, 0.0, 0.0, 0.0);
+        this.pilot.moonLaunch(landing, orbitTicks);
+    }
+
     /** Faz da missão a de Marte (ver {@link MissionPilot#toMars}). */
     MissionSim mars() {
         this.pilot.toMars();

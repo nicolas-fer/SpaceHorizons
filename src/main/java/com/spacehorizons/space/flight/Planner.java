@@ -113,6 +113,10 @@ public final class Planner {
     private final double horizon;
     /** Passo da varredura heliocêntrica (ticks): cresce com o tamanho da esfera do destino (a de Júpiter tem 8,26 milhões de blocos). */
     private final double scanStep;
+    /** Cruzeiro planeta → lua (F3, parte 2): a origem é o pai da lua, a nave já está na esfera dele e o destino é a lua; sem sol no meio. */
+    private final boolean moonLeg;
+    /** O corpo central da propagação entre as esferas: o sol nas viagens entre planetas, o pai da lua no cruzeiro planeta → lua. */
+    private final BodyPhysics central;
     private final Map<Long, Table> tables = new ConcurrentHashMap<>();
     private final Map<Long, Double> margins = new ConcurrentHashMap<>();
 
@@ -149,6 +153,8 @@ public final class Planner {
         this.hohmannInjection = hohmannInjection;
         this.horizon = horizon;
         this.scanStep = SCAN_STEP * Math.max(1.0, BodyPhysics.of(destination).soiRadius() / 1_000_000.0);
+        this.moonLeg = false;
+        this.central = SUN;
     }
 
     /**
@@ -171,6 +177,46 @@ public final class Planner {
         this.hohmannInjection = false;
         this.horizon = DEFAULT_HORIZON;
         this.scanStep = SCAN_STEP;
+        this.moonLeg = false;
+        this.central = SUN;
+    }
+
+    /**
+     * Cruzeiro de um planeta para uma lua dele (F3, parte 2; estilo Terra → Lua de {@link TransferPlanner} e {@link LunarPlanner}): a nave
+     * está numa órbita baixa e circular do pai da lua (Júpiter), queima prógrada (Hohmann até a órbita da lua, numa janela de fase), faz as
+     * correções de meio de curso, entra na esfera da lua e é capturada. A mesma interface do planejador entre planetas ({@link #plan},
+     * {@link #injectionDeltaV}, {@link #arrival}, {@link #correction}, {@link #estimate}), então o piloto de teste voa as duas viagens com as
+     * mesmas fases. A propagação é por Kepler em torno do pai (sem sol) e a posição da lua é a de {@link SoiTracker#position}.
+     */
+    public static Planner moonLeg(SolarSystem.Body moon) {
+        if (moon.parent() == null || moon.parent() == SolarSystem.SUN || moon.parent().parent() != SolarSystem.SUN) {
+            throw new IllegalArgumentException("a lua precisa orbitar um planeta do sol");
+        }
+        return new Planner(moon.parent(), moon, true);
+    }
+
+    private Planner(SolarSystem.Body parent, SolarSystem.Body moon, boolean moonLeg) {
+        this.origin = parent;
+        this.destination = moon;
+        this.from = BodyPhysics.of(parent);
+        this.to = BodyPhysics.of(moon);
+        this.fromOrbit = null;
+        this.toOrbit = null;
+        this.arcStartDeg = 0.0;
+        this.arcEndDeg = 360.0;
+        this.hohmannInjection = false;
+        double a = SoiTracker.position(moon, 0.0).length();
+        // o prazo da previsão: 1,6 vez o voo de Hohmann do raio de uma órbita baixa até a lua (a chegada tardia ainda é a mesma passagem)
+        this.horizon = 1.6 * Hohmann.flightTime(from.mu(), from.radius() + CAPTURE_ALTITUDE, a) + 20_000.0;
+        // passo da varredura: ~1/40 do raio da esfera da lua (a velocidade relativa de chegada é de 18 a 23 b/t), no máximo 100 ticks
+        this.scanStep = Math.max(10.0, Math.min(100.0, to.soiRadius() / 40.0));
+        this.moonLeg = moonLeg;
+        this.central = from;
+    }
+
+    /** Este par é o cruzeiro planeta → lua (a nave parte de uma órbita do pai da lua)? */
+    public boolean isMoonLeg() {
+        return moonLeg;
     }
 
     /** O prazo da previsão da chegada deste par (ticks). */
@@ -184,6 +230,9 @@ public final class Planner {
 
     /** O ponto de queima {@code psiDeg} (graus, em I) está dentro do arco de queima, a pelo menos {@code marginFraction} do comprimento do arco das duas pontas? */
     public boolean insideArc(double psiDeg, double marginFraction) {
+        if (moonLeg) {
+            return true; // o cruzeiro para a lua queima em qualquer ponto da órbita baixa: a janela é só de fase
+        }
         double span = arcEndDeg - arcStartDeg;
         double relative = Math.toDegrees(wrap2Pi(Math.toRadians(psiDeg - arcStartDeg)));
         return relative >= marginFraction * span && relative <= (1.0 - marginFraction) * span;
@@ -313,6 +362,10 @@ public final class Planner {
     }
 
     private @Nullable SunState toSun(FlightState s, double clock, double horizon, boolean checkChildren) {
+        if (moonLeg) {
+            // sem saída de esfera: a nave já está na esfera do pai da lua e o "estado de propagação" é o próprio
+            return s.body() == origin ? new SunState(s, 0.0) : null;
+        }
         if (s.body() == SolarSystem.SUN) {
             return new SunState(s, 0.0);
         }
@@ -390,17 +443,31 @@ public final class Planner {
 
     /** Posição do destino em H no relógio {@code clock}. */
     private void targetPosition(double clock, double[] out) {
+        if (moonLeg) {
+            V3 p = SoiTracker.position(destination, clock);
+            out[0] = p.x();
+            out[1] = p.y();
+            out[2] = p.z();
+            return;
+        }
         Heliocentric.position(toOrbit, clock, out);
     }
 
     /** Velocidade do destino em H (blocos por tick de relógio). */
     private void targetVelocity(double clock, double[] out) {
+        if (moonLeg) {
+            V3 v = SoiTracker.velocity(destination, clock, 1.0);
+            out[0] = v.x();
+            out[1] = v.y();
+            out[2] = v.z();
+            return;
+        }
         Heliocentric.velocity(toOrbit, clock, out);
     }
 
     /** Distância (blocos) da nave em {@code dt} ticks (Kepler em torno do sol) ao centro do destino, no relógio {@code clock + dt}. */
     private double distanceTo(FlightState sun, double clock, double dt) {
-        Kepler.State k = Kepler.propagate(SUN.mu(), sun.r(), sun.v(), dt);
+        Kepler.State k = Kepler.propagate(central.mu(), sun.r(), sun.v(), dt);
         double[] target = new double[3];
         targetPosition(clock + dt, target);
         double dx = k.r().x() - target[0];
@@ -410,7 +477,7 @@ public final class Planner {
     }
 
     private Entry entryAt(FlightState sun, double clock, double offset, double dt) {
-        Kepler.State k = Kepler.propagate(SUN.mu(), sun.r(), sun.v(), dt);
+        Kepler.State k = Kepler.propagate(central.mu(), sun.r(), sun.v(), dt);
         double[] p = new double[3];
         double[] pv = new double[3];
         targetPosition(clock + dt, p);
@@ -441,7 +508,7 @@ public final class Planner {
         double[] target = new double[3];
         double[] targetV = new double[3];
         for (double dt = 0.0; dt <= horizon - ss.offset(); dt += scanStep * 0.5) {
-            Kepler.State k = Kepler.propagate(SUN.mu(), ss.state().r(), ss.state().v(), dt);
+            Kepler.State k = Kepler.propagate(central.mu(), ss.state().r(), ss.state().v(), dt);
             double c = clock + ss.offset() + dt;
             targetPosition(c, target);
             V3 rel = k.r().minus(V3.of(target));
@@ -592,6 +659,9 @@ public final class Planner {
      * relógios 20.000 e 60.000) e a nave nunca chegava. Sem cruzamento da órbita do destino no prazo, sem limite.
      */
     private double maxCorrectionEntryTicks(FlightState s, double clock, double horizon) {
+        if (moonLeg) {
+            return Double.POSITIVE_INFINITY;
+        }
         SunState ss = toSun(s, clock, horizon, false);
         if (ss == null) {
             return Double.POSITIVE_INFINITY;
@@ -619,15 +689,21 @@ public final class Planner {
         double min = escapeSpeedGap(s);
         V3 along = s.v().unit();
         double maxEntry = maxEntryTicks(s);
-        double firstTarget = targetImpact(targetPeriapsisAltitude, 35.0, prograde);
+        double firstTarget = targetImpact(targetPeriapsisAltitude, moonLeg ? 20.0 : 35.0, prograde);
         // logo acima do mínimo o parâmetro de impacto muda mais de 100.000 blocos por 0,01 b/t (destino interno: a nave passa raspando na esfera,
         // com a injeção de poucos centésimos acima do mínimo): uma varredura fina na entrada, antes da grossa
         // o passo acompanha o tamanho da esfera do destino (a de Marte e a de Vênus têm ~520.000, a de Mercúrio ~100.000: com 0,2 b/t por passo
         // o erro de pontaria de Mercúrio pula a esfera inteira entre duas amostras)
         double scale = Math.min(1.0, to.soiRadius() / 500_000.0);
-        double first = solveAlong(s, clock, along, firstTarget, min, min + 0.15, 0.005 * scale, horizon);
-        if (Double.isNaN(first)) {
-            first = solveAlong(s, clock, along, firstTarget, Math.max(0.0, min - 0.05), min + 8.0, 0.2 * scale, horizon);
+        double first;
+        if (moonLeg) {
+            // o Δv da Hohmann até a lua é o centro; a janela de fase e a excentricidade da órbita baixa movem a raiz por poucos décimos de b/t
+            first = solveAlong(s, clock, along, firstTarget, Math.max(0.0, min - 1.0), min + 1.5, 0.01, horizon);
+        } else {
+            first = solveAlong(s, clock, along, firstTarget, min, min + 0.15, 0.005 * scale, horizon);
+            if (Double.isNaN(first)) {
+                first = solveAlong(s, clock, along, firstTarget, Math.max(0.0, min - 0.05), min + 8.0, 0.2 * scale, horizon);
+            }
         }
         if (Double.isNaN(first)) {
             return Double.NaN;
@@ -644,8 +720,11 @@ public final class Planner {
                 return dv;
             }
             double vInf = Math.sqrt(Math.max(1.0, a.relativeSpeed() * a.relativeSpeed() - 2.0 * to.mu() / to.soiEnterRadius()));
-            double next = solveAlong(s, clock, along, targetImpact(targetPeriapsisAltitude, vInf, prograde), Math.max(0.0, dv - 1.0 - pass), dv + 1.0 + pass,
-                    0.05 * scale, horizon);
+            double next = moonLeg
+                    ? solveAlong(s, clock, along, targetImpact(targetPeriapsisAltitude, vInf, prograde), Math.max(0.0, dv - 0.4 - 0.2 * pass), dv + 0.4 + 0.2 * pass,
+                            0.004, horizon)
+                    : solveAlong(s, clock, along, targetImpact(targetPeriapsisAltitude, vInf, prograde), Math.max(0.0, dv - 1.0 - pass), dv + 1.0 + pass,
+                            0.05 * scale, horizon);
             if (Double.isNaN(next)) {
                 return pass == 0 && aimed(a, targetPeriapsisAltitude, prograde, maxEntry) ? dv : Double.NaN;
             }
@@ -667,6 +746,9 @@ public final class Planner {
 
     /** O limite do tempo até a esfera do destino para a queima no ponto de {@code s}: {@value #MAX_FLIGHT_FACTOR} vezes o voo da tabela; sem tabela, sem limite. */
     private double maxEntryTicks(FlightState s) {
+        if (moonLeg) {
+            return Double.POSITIVE_INFINITY;
+        }
         double flight = table(s.r().length()).transferTicks(Math.atan2(s.r().z(), s.r().x()));
         return Double.isNaN(flight) ? Double.POSITIVE_INFINITY : MAX_FLIGHT_FACTOR * flight;
     }
@@ -676,6 +758,12 @@ public final class Planner {
      * o raio de saída. Menos que isso a nave fica presa à Terra.
      */
     public double escapeSpeedGap(FlightState s) {
+        if (moonLeg) {
+            // o mínimo para chegar à órbita da lua (Hohmann até o raio dela); menos que isso a nave não alcança a esfera
+            double a = SoiTracker.position(destination, 0.0).length();
+            double r1 = s.r().length();
+            return Math.max(0.0, Math.sqrt(from.mu() * (2.0 / r1 - 2.0 / (r1 + a))) - s.v().length());
+        }
         double r = s.r().length();
         double exit = from.soiExitRadius();
         double needed = Math.sqrt(from.mu() * (2.0 / r - 2.0 / (r + exit)));
@@ -734,6 +822,9 @@ public final class Planner {
     public Plan plan(FlightState s, double clock, double clockRate) {
         if (s.body() != origin) {
             return Plan.unavailable(Status.NOT_AROUND_EARTH, false);
+        }
+        if (moonLeg) {
+            return planMoon(s, clock, clockRate);
         }
         V3 r = s.r();
         V3 h = r.cross(s.v());
@@ -866,6 +957,9 @@ public final class Planner {
      * onde a chegada é lenta demais para uma hipérbole. Null se a trajetória não chega à órbita do destino nesse ponto.
      */
     public @Nullable Estimate estimate(double r, double psiDeg) {
+        if (moonLeg) {
+            return estimateMoon(r);
+        }
         double dv = injectionAt(r, injectionMargin(r));
         Crossing c = neededPhase(r, Math.toRadians(psiDeg), dv);
         if (c == null) {
@@ -945,6 +1039,108 @@ public final class Planner {
             previousR = rr;
         }
         return null;
+    }
+
+    // ------------------------------------------------------------------ cruzeiro planeta → lua
+
+    /** Raio da órbita circular da lua em torno do pai (blocos). */
+    private double moonRadius() {
+        return SoiTracker.position(destination, 0.0).length();
+    }
+
+    /** Ângulo da lua no plano da órbita da nave (base {@code e1}, {@code e2}). */
+    private double moonAngle(double clock, V3 e1, V3 e2) {
+        V3 m = SoiTracker.position(destination, clock);
+        return Math.atan2(m.dot(e2), m.dot(e1));
+    }
+
+    /** Erro de chegada em (−π, π]: onde a lua estará na chegada menos onde fica o apoastro, queimando em {@code t}. */
+    private double moonArrivalError(double clock, double clockRate, double t, double transfer, double n, V3 e1, V3 e2) {
+        return wrapPi(moonAngle(clock + clockRate * (t + transfer), e1, e2) - n * t - Math.PI);
+    }
+
+    /**
+     * O plano da queima de saída de uma órbita baixa do pai da lua, no mesmo molde de {@link TransferPlanner#moon}: a Hohmann até o raio da órbita
+     * da lua leva {@code t_f} ticks e termina no apoastro, do lado oposto à queima; a lua precisa estar à frente da nave por {@code π − Δθ} (Δθ é o
+     * quanto ela anda em {@code t_f}). {@code burnAngleDeg} fica NaN (o cruzeiro queima em qualquer ponto da órbita, só a fase conta).
+     */
+    private Plan planMoon(FlightState s, double clock, double clockRate) {
+        V3 r = s.r();
+        V3 v = s.v();
+        V3 h = r.cross(v);
+        double r1 = r.length();
+        Orbit orbit = Orbit.fromState(from.mu(), r, v, POLE);
+        double a = moonRadius();
+        boolean prograde = h.dot(POLE) > 0.0;
+        if (!orbit.bound() || orbit.e() > MAX_ECCENTRICITY || orbit.periapsis() <= from.radius() || r1 > 0.5 * a || h.length() < 1.0e-9 || clockRate <= 0.0) {
+            return Plan.unavailable(Status.NOT_IN_ORBIT, prograde);
+        }
+        if (!prograde) {
+            return Plan.unavailable(Status.WRONG_DIRECTION, false);
+        }
+        double transfer = Hohmann.flightTime(from.mu(), r1, a);
+        double transferSpeed = Math.sqrt(from.mu() * (2.0 / r1 - 2.0 / (r1 + a)));
+        double dv = Math.max(0.0, transferSpeed - v.length());
+        V3 e1 = r.unit();
+        V3 e2 = h.unit().cross(e1);
+        double n = h.length() / (r1 * r1);
+        double moonRate = wrapPi(moonAngle(clock + 50.0 * clockRate, e1, e2) - moonAngle(clock - 50.0 * clockRate, e1, e2)) / 100.0;
+        double relativeRate = n - moonRate;
+        if (relativeRate < 1.0e-6) {
+            return Plan.unavailable(Status.NOT_IN_ORBIT, true);
+        }
+        double window = Math.toRadians(WINDOW_HALF_ANGLE_DEG) / relativeRate;
+        double span = 2.0 * Math.PI / Math.max(n - Math.abs(moonRate), 1.0e-5);
+        double t0 = -window;
+        double dt = 0.05 / n;
+        int steps = (int) Math.ceil(span / dt) + 1;
+        double previousT = t0;
+        double previousF = moonArrivalError(clock, clockRate, t0, transfer, n, e1, e2);
+        double root = Double.NaN;
+        for (int i = 1; i <= steps && Double.isNaN(root); i++) {
+            double t = t0 + i * dt;
+            double f = moonArrivalError(clock, clockRate, t, transfer, n, e1, e2);
+            if (previousF > 0.0 && f <= 0.0 && Math.abs(previousF) < 2.5 && Math.abs(f) < 2.5) {
+                double lo = previousT;
+                double hi = t;
+                for (int k = 0; k < 50; k++) {
+                    double mid = 0.5 * (lo + hi);
+                    if (moonArrivalError(clock, clockRate, mid, transfer, n, e1, e2) > 0.0) {
+                        lo = mid;
+                    } else {
+                        hi = mid;
+                    }
+                }
+                root = 0.5 * (lo + hi);
+            }
+            previousT = t;
+            previousF = f;
+        }
+        if (Double.isNaN(root)) {
+            return Plan.unavailable(Status.NOT_IN_ORBIT, true);
+        }
+        double current = wrap2Pi(moonAngle(clock, e1, e2));
+        double sweep = wrapPi(moonAngle(clock + clockRate * transfer, e1, e2) - moonAngle(clock, e1, e2));
+        double ideal = wrap2Pi(Math.PI - sweep);
+        double error = wrapPi(current - ideal);
+        boolean burnNow = Math.abs(Math.toDegrees(error)) <= WINDOW_HALF_ANGLE_DEG;
+        return new Plan(Status.OK, true, Math.toDegrees(current), Math.toDegrees(ideal), Math.toDegrees(error), dv, transfer, root, burnNow,
+                Double.NaN);
+    }
+
+    /**
+     * A estimativa do cruzeiro para a lua pela Hohmann circular-circular: o Δv de saída, o v∞ de chegada (a diferença entre a velocidade da lua e a
+     * do apoastro da elipse) e o Δv de captura numa órbita de {@link #CAPTURE_ALTITUDE} de altitude sobre a lua.
+     */
+    private @Nullable Estimate estimateMoon(double r) {
+        double a = moonRadius();
+        double mu = from.mu();
+        double dv = Math.sqrt(mu * (2.0 / r - 2.0 / (r + a))) - Math.sqrt(mu / r);
+        double apoapsisSpeed = Math.sqrt(mu * (2.0 / a - 2.0 / (r + a)));
+        double vInf = Math.sqrt(mu / a) - apoapsisSpeed;
+        double rp = to.radius() + CAPTURE_ALTITUDE;
+        double capture = Math.sqrt(vInf * vInf + 2.0 * to.mu() / rp) - Math.sqrt(to.mu() / rp);
+        return new Estimate(Double.NaN, Double.NaN, Hohmann.flightTime(mu, r, a), dv, dv, vInf, capture);
     }
 
     static double wrapPi(double a) {

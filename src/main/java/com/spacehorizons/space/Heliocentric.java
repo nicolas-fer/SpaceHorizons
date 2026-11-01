@@ -90,6 +90,13 @@ public final class Heliocentric {
     public static final Orbit JUPITER_ORBIT = new Orbit(20_812_000.0, Math.toRadians(JUPITER_PHASE0_DEGREES), 1);
 
     /**
+     * Órbita de Ceres (F4 dos planetas distantes). Raio a 2,77 UA (11.080.000 blocos); período de Kepler de ~1.106.000 ticks (46 dias do jogo).
+     * Fase no relógio 0: a fase ideal do Hohmann é Ceres 79° à frente da Terra (plano, seção 2.4); 90,7° faz essa fase cair em t = 10.000.
+     * Giro próprio prógrado.
+     */
+    public static final Orbit CERES_ORBIT = new Orbit(11_080_000.0, Math.toRadians(90.7), 1);
+
+    /**
      * Órbita do corpo de TESTE do cubo-esfera ({@code SolarSystem.CUBETEST}): o raio da Terra, do lado oposto do sol (fase 180° à frente
      * da Terra). Fica a 8.000.000 blocos da Terra, longe de qualquer outro corpo.
      */

@@ -14,6 +14,7 @@ import com.spacehorizons.space.SolarSystem;
 import com.spacehorizons.space.SpaceClock;
 import com.spacehorizons.space.flight.BodyPhysics;
 import com.spacehorizons.space.flight.FlightState;
+import com.spacehorizons.space.flight.FrameBridge;
 import com.spacehorizons.space.flight.Planner;
 import com.spacehorizons.space.travel.TravelTransfers;
 
@@ -126,6 +127,81 @@ final class MissionDevtest {
     static void goPlanetLand(Minecraft mc, Planner planner, double orbitAltitude, int orbitTicks, double psiMinDeg, double psiMaxDeg) {
         tripLand = true;
         goPlanet(mc, planner, orbitAltitude, orbitTicks, psiMinDeg, psiMaxDeg);
+    }
+
+    /** Altitude (sobre o nível do mar da lua) da órbita de captura do cruzeiro Júpiter → lua: acima da zona de espaço de todas as luas. */
+    static final double MOON_CAPTURE_ALTITUDE = 3_400.0;
+    /** Altitude da órbita baixa de Júpiter de onde o cruzeiro parte (a mesma de captura da viagem do {@code jupitertrip}). */
+    static final double JUPITER_PARKING_ALTITUDE = 5_000.0;
+
+    /**
+     * O CRUZEIRO Júpiter → lua (F3, parte 2; cenário {@code jupitermoon}): põe o foguete (já com o jogador, abastecido) em órbita circular baixa do
+     * pai da lua, por teleporte, e o piloto espera a janela, injeta, corrige o meio do curso e captura na lua de {@code moonLeg}
+     * ({@link Planner#moonLeg}), com {@code orbitTicks} ticks na órbita final. As conferências saem ao fim (ver {@link #tripConferences}).
+     */
+    static void goMoonCruise(Minecraft mc, Planner moonLeg, int orbitTicks) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        if (server == null) {
+            SpaceHorizons.LOGGER.warn("{}sem servidor integrado", TAG);
+            return;
+        }
+        SolarSystem.Body parent = moonLeg.destination().parent();
+        server.execute(() -> {
+            try {
+                placeInCircularOrbit(server, parent, JUPITER_PARKING_ALTITUDE);
+            } catch (RuntimeException e) {
+                SpaceHorizons.LOGGER.error(TAG + "pôr em órbita falhou", e);
+                FlightDevtest.mark("failed");
+            }
+        });
+        tripPlanner = moonLeg;
+        tripAltitude = MOON_CAPTURE_ALTITUDE;
+        tripOrbitTicks = orbitTicks;
+        tripChecks = true;
+        goFrom(mc, MissionPilot.Phase.MARS_LEO_WAIT, true);
+    }
+
+    /**
+     * Teleporta o foguete do jogador para uma órbita circular prógrada de {@code altitude} em volta de {@code body}, no ponto +X de J (eixos de
+     * H) e com o tanque cheio, levando-o à dimensão de espaço na primeira vez (como o {@code overlap}).
+     */
+    private static void placeInCircularOrbit(MinecraftServer server, SolarSystem.Body body, double altitude) {
+        ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+        RocketEntity rocket = rocketOf(player);
+        if (rocket == null) {
+            SpaceHorizons.LOGGER.error("{}o jogador não está no foguete", TAG);
+            FlightDevtest.mark("failed");
+            return;
+        }
+        double clock = SpaceClock.ticks(player.level());
+        BodyPhysics bp = BodyPhysics.of(body);
+        double r = bp.radius() + altitude;
+        com.spacehorizons.space.flight.V3 pos = new com.spacehorizons.space.flight.V3(r, 0.0, 0.0);
+        com.spacehorizons.space.flight.V3 vel = new com.spacehorizons.space.flight.V3(0.0, 0.0, bp.circularSpeed(r));
+        FrameBridge.Local local = FrameBridge.toSpaceDimension(body, clock, 1.0, pos, vel);
+        boolean inSpace = com.spacehorizons.space.SpaceDimension.is(rocket.level());
+        ServerLevel space = TravelTransfers.findSpace(server);
+        if (space == null) {
+            SpaceHorizons.LOGGER.error("{}o mundo não tem a dimensão de espaço", TAG);
+            FlightDevtest.mark("failed");
+            return;
+        }
+        double fuel = rocket.stats().fuelCapacityMb();
+        rocket.setFuelMb(fuel);
+        rocket.flight().devtestSetSpaceStateIn(body, local, clock, 1.0, fuel);
+        rocket.setFlightMode(com.spacehorizons.rocket.FlightMode.FLIGHT);
+        net.minecraft.world.phys.Vec3 center = new net.minecraft.world.phys.Vec3(local.x(), local.y(), local.z());
+        net.minecraft.world.phys.Vec3 park = com.spacehorizons.rocket.SpaceParking.pointFor(rocket.getUUID());
+        rocket.setVirtualSpacePosition(center, clock);
+        if (!inSpace) {
+            net.minecraft.world.phys.Vec3 seat = rocket.passengerPositionAt(park, rocket.attitude(), player);
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                    new com.spacehorizons.space.travel.TravelTransferPayload(seat.x, seat.y, seat.z, player.getYRot(), player.getXRot()));
+            rocket.teleport(new net.minecraft.world.level.portal.TeleportTransition(space, park, net.minecraft.world.phys.Vec3.ZERO, rocket.getYRot(),
+                    rocket.getXRot(), net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
+        }
+        SpaceHorizons.LOGGER.info("{}FOGUETE EM ÓRBITA de {}: altitude {} (raio {}), v circular {} b/t, relógio {}, combustível {} mB", TAG, body.planet().id().getPath(),
+                fmt(altitude), fmt(r), fmt(bp.circularSpeed(r)), fmt(clock), fmt(fuel));
     }
 
     private static void goFrom(Minecraft mc, MissionPilot.@Nullable Phase from, boolean mars) {
@@ -333,7 +409,8 @@ final class MissionDevtest {
         MissionPilot.Report r = p.report();
         Planner planner = p.planner();
         SolarSystem.Body dest = planner.destination();
-        String name = dest.planet().id().getPath() + "trip: ";
+        boolean cruise = dest.parent() == SolarSystem.JUPITER;
+        String name = dest.planet().id().getPath() + (cruise ? "cruise: " : "trip: ");
         BodyPhysics bp = BodyPhysics.of(dest);
         boolean flew = p.phase() == MissionPilot.Phase.DONE;
         check(flew, name + "missão completa (sem falha)", "fase " + p.phase());
@@ -360,14 +437,23 @@ final class MissionDevtest {
         double flight = r.captureTick() - r.injectionTick();
         check(near(flight, r.plannedTransferTicks(), 0.25), name + "tempo da injeção à captura contra o Planner (±25%)",
                 String.format(Locale.ROOT, "real %.0f ticks, plano %.0f", flight, r.plannedTransferTicks()));
+        if (cruise) {
+            // critério da F3, parte 2 (plano, seção 2.2): Δv de saída da órbita baixa de Júpiter Io 32,2; Europa 37,6; Ganimedes 41,4; Calisto 44,4 b/t, ±3
+            double planDv = dest == SolarSystem.IO ? 32.2 : dest == SolarSystem.EUROPA ? 37.6 : dest == SolarSystem.GANYMEDE ? 41.4 : 44.4;
+            check(Math.abs(r.injectionSpentDv() - planDv) <= 3.0, name + "Δv de saída da órbita de Júpiter dentro de ±3 b/t do plano",
+                    String.format(Locale.ROOT, "gasto %.3f b/t, plano %.1f b/t (desvio %.3f)", r.injectionSpentDv(), planDv, r.injectionSpentDv() - planDv));
+            check(r.entryTick() > 0 && r.orbitBody() == dest && r.orbitBound(), name + "entrou na esfera da lua e foi capturada",
+                    String.format(Locale.ROOT, "entrada no tick %d, v relativa %.2f b/t, órbita Ap %.0f Pe %.0f de altitude", r.entryTick(), r.entryRelativeSpeed(),
+                            r.orbitApoapsis(), r.orbitPeriapsis()));
+        }
         if (dest == SolarSystem.JUPITER) {
-            // critério da F3: o plano (seção 2.2) estimou 49,6 b/t de captura com a transferência de Hohmann (v∞ de chegada ~14 b/t). A física do jogo
+            // critério da F3 (fechado pelo usuário em 01/11/2026, D18): o plano (seção 2.2) estimou 49,6 b/t de captura com a transferência de Hohmann (v∞ de chegada ~14 b/t). A física do jogo
             // (ω×r do referencial I, F1 rodada 3) dá v∞ de saída de 40,9 e de chegada ~47 b/t, então a captura sai perto de 55 b/t: o que se confere é
             // ±3 b/t da estimativa do Planner (a medida e o número do plano ficam no log, a decisão é do usuário)
             check(!Double.isNaN(r.captureSpentDv()) && Math.abs(r.captureSpentDv() - r.plannedCaptureDv()) <= 3.0,
                     name + "Δv de captura em Júpiter dentro de ±3 b/t da estimativa do Planner",
                     String.format(Locale.ROOT, "gasto %.3f b/t, estimativa %.3f b/t", r.captureSpentDv(), r.plannedCaptureDv()));
-            SpaceHorizons.LOGGER.info("{}Δv de captura em Júpiter: medido {} b/t contra os 49,6 do plano (desvio {} b/t, critério original ±3 NÃO cumprido)", TAG,
+            SpaceHorizons.LOGGER.info("{}Δv de captura em Júpiter: medido {} b/t contra os 49,6 do plano de Hohmann (desvio {} b/t; o critério fechado pelo usuário, D18, é ±3 b/t da estimativa do Planner)", TAG,
                     fmt(r.captureSpentDv()), fmt(r.captureSpentDv() - 49.6));
             double soiJ = BodyPhysics.of(SolarSystem.JUPITER).soiRadius();
             boolean contained = true;

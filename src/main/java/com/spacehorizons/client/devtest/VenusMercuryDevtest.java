@@ -66,7 +66,7 @@ final class VenusMercuryDevtest {
         String name = planet.id().getPath();
         check(name + "_dimensao", on(mc, body), "dim=" + mc.level.dimension().identifier());
         double gravity = mc.player.getAttributeValue(Attributes.GRAVITY);
-        double expected = 0.08 * planet.surfaceGravity();
+        double expected = 0.08 * Math.max(planet.surfaceGravity(), 0.05); // piso de 0,05 g do jogador a pé (PlanetGravity.MIN_WALK_GRAVITY)
         check(name + "_gravidade", Math.abs(gravity - expected) < 1e-6,
                 String.format(Locale.ROOT, "atributo=%.5f esperado=%.5f", gravity, expected));
         PlanetTerrain terrain = PlanetTerrains.analytic(planet);

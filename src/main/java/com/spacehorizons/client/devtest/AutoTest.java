@@ -375,6 +375,14 @@ public final class AutoTest {
             moonsLandScenario();
             return;
         }
+        if ("ceres".equals(ONLY)) {
+            ceresScenario();
+            return;
+        }
+        if ("jupitermoon".equals(ONLY)) {
+            jupiterMoonScenario();
+            return;
+        }
         if ("suitheat".equals(ONLY)) {
             suitHeatScenario();
             return;
@@ -6924,6 +6932,211 @@ public final class AutoTest {
             step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
             shot(20, p + "_07_landed_first_person");
         }
+        step(40, mc -> {
+            MissionDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * CERES (F4 dos planetas distantes; {@code -PshOnly=ceres}): a pé, a dimensão, a gravidade real (0,029), o chão da paleta (argila, calcita, sal, gelo), o
+     * SALTO com teto (D14: no máximo 7 blocos, em vez dos ~38 que a gravidade real daria) e a QUEDA de 100 blocos (devagar, dano pequeno); depois o
+     * foguete M decola de Ceres, circula, freia e pousa só no motor (toque abaixo de 1,0 b/t).
+     */
+    private void ceresScenario() {
+        cmd(20, "gamerule advance_time false");
+        cmd(20, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(20, "time set 6000");
+        cmd(20, "spacehorizons goto ceres");
+        cmd(300, "time set 6000");
+        step(100, mc -> {
+            VenusMercuryDevtest.checkArrival(mc, SolarSystem.CERES);
+            double jump = mc.player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.JUMP_STRENGTH);
+            VenusMercuryDevtest.check("ceres_forca_de_salto_com_teto", jump < 0.42 && jump > 0.1, "JUMP_STRENGTH=" + f(jump) + " (vanilla 0,42)");
+        });
+        thirdPerson();
+        shot(40, "cr_01_surface_third_person");
+        step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        shot(20, "cr_02_surface_first_person");
+        cmd(5, "gamemode survival");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        ceresJump();
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        ceresFall();
+        cmd(5, "gamemode creative");
+        cmd(5, "gamerule advance_time true");
+        // o foguete decola de Ceres, circula, freia e pousa
+        step(0, mc -> {
+            for (String marker : new String[] {"built_m", "end", "failed", "phase_ASCENT", "phase_MARS_ORBIT", "phase_MARS_BRAKE", "phase_MARS_DESCENT", "phase_DONE"}) {
+                FlightDevtest.forget(marker);
+            }
+        });
+        cmd(20, "spacehorizons goto ceres");
+        cmd(200, "time set 6000");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma em Ceres"));
+        shot(40, "cr_03_pad");
+        step(0, mc -> MissionDevtest.goMoonLaunch(mc, com.spacehorizons.space.flight.Planner.landingOnly(SolarSystem.CERES), MOON_ORBIT_WAIT));
+        marsShot("phase_ASCENT", "cr_04_liftoff", 400);
+        marsShot("phase_MARS_ORBIT", "cr_05_orbit", 4_000);
+        marsShot("phase_MARS_BRAKE", "cr_06_brake", 2_000);
+        marsShot("phase_MARS_DESCENT", "cr_07_descent", 2_000);
+        marsShot("phase_DONE", "cr_08_landed", 6_000);
+        tickerStep(0, waitFor("end", 6_000));
+        step(20, mc -> FlightDevtest.clientCheck(mc, "M pousado em Ceres"));
+        cmd(2, "tick rate 20");
+        step(40, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        shot(20, "cr_09_landed_first_person");
+        step(40, mc -> {
+            VenusMercuryDevtest.summary();
+            MissionDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** O salto em Ceres: a altura máxima fica no teto (D14), com a gravidade real. */
+    private void ceresJump() {
+        tickerStep(0, new Ticker() {
+            int phase;
+            int n;
+            double y0;
+            double maxY;
+
+            @Override
+            public boolean tick(Minecraft mc) {
+                LocalPlayer p = mc.player;
+                n++;
+                if (phase == 0) {
+                    if (n == 1) {
+                        p.getAbilities().flying = false;
+                        p.onUpdateAbilities();
+                    }
+                    if (n % 100 == 0) {
+                        SpaceHorizons.LOGGER.info(TAG + "CERES espera o chão: y={} noChao={} voando={} v={} modo={}", f(p.getY()), p.onGround(), p.getAbilities().flying,
+                                f(p.getDeltaMovement().y), mc.gameMode.getPlayerMode());
+                    }
+                    if (p.onGround() && n > 40) {
+                        y0 = p.getY();
+                        maxY = y0;
+                        p.jumpFromGround();
+                        phase = 1;
+                        n = 0;
+                    } else if (n > 600) {
+                        VenusMercuryDevtest.check("ceres_salto", false, "nunca ficou no chão");
+                        return true;
+                    }
+                    return false;
+                }
+                maxY = Math.max(maxY, p.getY());
+                if (n > 5 && p.onGround()) {
+                    double height = maxY - y0;
+                    VenusMercuryDevtest.check("ceres_salto_com_teto", height <= 7.5 && height >= 2.0 && n <= 260,
+                            "altura máxima " + f(height) + " blocos (teto 7; sem o teto: ~38), " + n + " ticks no ar (sem o teto: ~360; Terra: 1,25 blocos, 12 ticks)");
+                    return true;
+                }
+                if (n > 800) {
+                    VenusMercuryDevtest.check("ceres_salto_com_teto", false, "nunca voltou ao chão");
+                    return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    /** A queda de 100 blocos em Ceres: devagar (toque abaixo de 1 b/t) e com dano pequeno (a gravidade e o multiplicador de queda são 0,029). */
+    private void ceresFall() {
+        tickerStep(0, new Ticker() {
+            int n;
+            float health0;
+            double maxDown;
+            boolean launched;
+
+            @Override
+            public boolean tick(Minecraft mc) {
+                LocalPlayer p = mc.player;
+                n++;
+                if (!launched) {
+                    if (p.onGround() && n > 20) {
+                        health0 = p.getHealth();
+                        mc.player.connection.sendCommand("tp @s " + p.getX() + " " + (p.getY() + 100.0) + " " + p.getZ());
+                        launched = true;
+                        n = 0;
+                    } else if (n > 800) {
+                        VenusMercuryDevtest.check("ceres_queda_de_100_blocos", false, "nunca ficou no chão antes da queda");
+                        return true;
+                    }
+                    return false;
+                }
+                maxDown = Math.max(maxDown, -p.getDeltaMovement().y);
+                if (n > 10 && p.onGround()) {
+                    float damage = health0 - p.getHealth();
+                    VenusMercuryDevtest.check("ceres_queda_de_100_blocos", p.isAlive() && damage <= 4.0f && maxDown < 1.0,
+                            "dano " + f(damage) + " (teto 4,0; na Terra: 20 = morte), velocidade máxima de queda " + f(maxDown) + " b/t, " + n + " ticks");
+                    return true;
+                }
+                if (n > 1_500) {
+                    VenusMercuryDevtest.check("ceres_queda_de_100_blocos", false, "nunca pousou");
+                    return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    /** Ticks que o foguete fica na órbita final da lua depois da captura (curtos: o assunto é o cruzeiro). */
+    private static final int MOON_CRUISE_ORBIT_WAIT = 400;
+
+    /**
+     * O CRUZEIRO Júpiter → LUA (F3, parte 2; {@code -PshOnly=jupitermoon}): o foguete M monta na plataforma, é posto por teleporte em órbita baixa de
+     * Júpiter e o piloto de teste espera a janela do {@link com.spacehorizons.space.flight.Planner#moonLeg}, injeta, corrige o meio do curso, entra na
+     * esfera da lua e a captura. Io, Europa e Ganimedes; cada uma com o tanque cheio. O Δv de saída tem de ficar a ±3 b/t do plano (Io 32,2; Europa 37,6;
+     * Ganimedes 41,4). A 1.000 ticks/s no cruzeiro; o ritmo normal volta a cada marco, para o print.
+     */
+    private void jupiterMoonScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "time set 6000");
+        cmd(5, "gamerule advance_time true");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma"));
+        String[] names = {"io", "europa", "ganymede"};
+        SolarSystem.Body[] bodies = {SolarSystem.IO, SolarSystem.EUROPA, SolarSystem.GANYMEDE};
+        for (int i = 0; i < names.length; i++) {
+            final String p = "jm_" + names[i];
+            final SolarSystem.Body body = bodies[i];
+            step(0, mc -> {
+                for (String marker : new String[] {"end", "failed", "phase_MARS_TMI", "phase_MARS_COAST", "phase_MARS_CAPTURE_COAST", "phase_MARS_CAPTURE",
+                        "phase_MARS_ORBIT", "phase_DONE"}) {
+                    FlightDevtest.forget(marker);
+                }
+            });
+            step(0, mc -> MissionDevtest.goMoonCruise(mc, com.spacehorizons.space.flight.Planner.moonLeg(body), MOON_CRUISE_ORBIT_WAIT));
+            step(80, mc -> {
+                FlightDevtest.clientCheck(mc, p + " em órbita de Júpiter");
+                skyBodiesLog(mc, p + "_jupiter_orbit");
+            });
+            shot(5, p + "_01_jupiter_orbit");
+            cmd(1, "tick rate " + MARS_RATE);
+            marsShot("phase_MARS_TMI", p + "_02_injection_burn", 60_000);
+            marsShot("phase_MARS_COAST", p + "_03_coast_start", 1_000);
+            marsShot("phase_MARS_CAPTURE_COAST", p + "_04_moon_soi", 120_000);
+            marsShot("phase_MARS_CAPTURE", p + "_05_capture_burn", 30_000);
+            marsShot("phase_MARS_ORBIT", p + "_06_moon_orbit", 2_000);
+            marsShot("phase_DONE", p + "_07_moon_orbit_end", 6_000);
+            tickerStep(0, waitFor("end", 6_000));
+            step(20, mc -> FlightDevtest.clientCheck(mc, p + " capturado"));
+        }
+        cmd(2, "tick rate 20");
         step(40, mc -> {
             MissionDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");

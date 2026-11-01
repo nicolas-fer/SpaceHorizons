@@ -65,6 +65,12 @@ public final class Planets {
     public static final PlanetDefinition CALLISTO = register("callisto");
 
     /**
+     * Ceres (F4 dos planetas distantes; R ≈ 7.690, circunferência 48.320 ajustada a múltiplo de 64 para o cubo): gravidade 0,029 (a real), sem ar,
+     * regolito claro de argila e calcita, sais brancos nos fundos de cratera e gelo nos polos; dia de 24.000 ticks. Planeta do sol, a 2,77 UA.
+     */
+    public static final PlanetDefinition CERES = register("ceres");
+
+    /**
      * Planeta de TESTE do cubo-esfera (spike F1 de {@code docs/PLANO_CUBO_ESFERA.md}): face de 4.096 blocos, R ≈ 2.608, relevo da Lua,
      * dimensão {@code spacehorizons:cubetest}. Fica FORA de {@link #ALL}: não é um corpo do jogo, só existe no catálogo para o
      * gerador de planetas e as consultas por tipo de dimensão acharem os parâmetros.
@@ -77,7 +83,7 @@ public final class Planets {
      */
     public static final PlanetDefinition CUBETEST_EARTH = register("cubetest_earth");
 
-    public static final List<PlanetDefinition> ALL = List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO);
+    public static final List<PlanetDefinition> ALL = List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CERES);
 
     private Planets() {
     }

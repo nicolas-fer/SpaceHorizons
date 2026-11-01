@@ -76,6 +76,18 @@ public final class RocketFlight {
         this.devtestSetSpaceState(local, clock, rate, SasMode.OFF);
     }
 
+    /**
+     * Só dev (autoteste {@code jupitermoon}): põe o foguete em voo no espaço aberto com o estado relativo a {@code body} (o corpo dominante, por
+     * exemplo Júpiter) dado em coordenadas da dimensão de espaço, com {@code fuelMb} de combustível; a atitude do voo anterior fica.
+     */
+    public void devtestSetSpaceStateIn(SolarSystem.Body body, FrameBridge.Local local, double clock, double rate, double fuelMb) {
+        Snapshot old = this.snapshot;
+        Quaterniond attitude = old == null ? new Quaterniond() : old.attitude();
+        FlightState state = FrameBridge.fromSpaceDimension(body, clock, rate, local, fuelMb);
+        this.snapshot = new Snapshot(FlightMode.FLIGHT, state, attitude, V3.ZERO, SasMode.OFF, 0.0, false, null, fuelMb);
+        this.spacePos = new Vec3(local.x(), local.y(), local.z());
+    }
+
     /** O mesmo, com o modo do SAS dado (o piloto sentado em voo com o SAS ligado, autoteste {@code pilotsky}). */
     public void devtestSetSpaceState(FrameBridge.Local local, double clock, double rate, SasMode sas) {
         Snapshot old = this.snapshot;
@@ -305,7 +317,8 @@ public final class RocketFlight {
 
     /** O corpo pelo nome do caminho do id do planeta ({@code earth}, {@code moon}, {@code mars}, {@code sun}); null se desconhecido. */
     static SolarSystem.@Nullable Body bodyByName(String name) {
-        for (SolarSystem.Body body : SolarSystem.BODIES) {
+        // SKY_BODIES: inclui Júpiter (órbita dele sem dimensão); com BODIES o voo salvo em órbita de Júpiter voltava pousado ao trocar de dimensão
+        for (SolarSystem.Body body : SolarSystem.SKY_BODIES) {
             if (body.planet().id().getPath().equals(name)) {
                 return body;
             }

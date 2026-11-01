@@ -30,7 +30,19 @@ import net.minecraft.world.level.Level;
 final class PlanetGravity {
     private static final Identifier GRAVITY_ID = Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "planet_gravity");
     private static final Identifier FALL_ID = Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "planet_fall_damage");
+    private static final Identifier JUMP_ID = Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "planet_jump");
     private static final double EPSILON = 1.0E-9;
+    /** Altura máxima do salto de um jogador (blocos): o TETO da D14 dos planetas distantes (Ceres, 0,029 g, daria ~38 blocos e 18 s no ar). A da Lua (~6,7) fica abaixo e não muda. */
+    static final double JUMP_CAP_BLOCKS = 7.0;
+    /** Força de salto do vanilla (blocos/tick) e gravidade base (blocos/tick²), para estimar a altura do salto. */
+    private static final double BASE_JUMP = 0.42;
+    private static final double BASE_GRAVITY = 0.08;
+    /**
+     * Gravidade mínima que o jogador a pé sente (fração da base 0,08): o vanilla zera toda componente de velocidade abaixo de 0,003 b/t a cada tick, então
+     * com a gravidade real de Ceres (0,029 g = 0,0023 b/t²) o jogador paira no ar e nunca cai. Abaixo de ~0,04 g o chão deixa de existir; o piso de 0,05 g
+     * (0,004 b/t²) é o menor valor que cai de verdade. A física do foguete segue a gravidade real do corpo.
+     */
+    static final double MIN_WALK_GRAVITY = 0.05;
 
     private PlanetGravity() {
     }
@@ -58,8 +70,27 @@ final class PlanetGravity {
     }
 
     static void apply(LivingEntity entity, double factor) {
-        set(entity.getAttribute(Attributes.GRAVITY), GRAVITY_ID, factor);
+        double walking = walkingGravity(factor);
+        set(entity.getAttribute(Attributes.GRAVITY), GRAVITY_ID, walking);
         set(entity.getAttribute(Attributes.FALL_DAMAGE_MULTIPLIER), FALL_ID, factor);
+        set(entity.getAttribute(Attributes.JUMP_STRENGTH), JUMP_ID, jumpFactor(walking));
+    }
+
+    /** A gravidade que o jogador sente: a do corpo, com o piso de {@link #MIN_WALK_GRAVITY} (zero no espaço aberto continua zero). */
+    static double walkingGravity(double factor) {
+        return factor <= EPSILON ? factor : Math.max(factor, MIN_WALK_GRAVITY);
+    }
+
+    /**
+     * Fator da força de salto para o teto de {@link #JUMP_CAP_BLOCKS}: a altura do salto é ~{@code v² / (2g)}; com a gravidade do planeta
+     * acima do teto a força cai pela raiz da razão (1 = sem mudança). Gravidade nula (espaço aberto): sem mudança.
+     */
+    static double jumpFactor(double gravityFactor) {
+        if (gravityFactor <= EPSILON || gravityFactor >= 1.0) {
+            return 1.0;
+        }
+        double height = BASE_JUMP * BASE_JUMP / (2.0 * BASE_GRAVITY * gravityFactor);
+        return height <= JUMP_CAP_BLOCKS ? 1.0 : Math.sqrt(JUMP_CAP_BLOCKS / height);
     }
 
     private static void set(AttributeInstance attribute, Identifier id, double factor) {
