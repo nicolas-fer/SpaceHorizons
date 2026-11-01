@@ -293,6 +293,14 @@ public final class AutoTest {
             dhVoidScenario();
             return;
         }
+        if ("cubecross".equals(ONLY)) {
+            cubeCrossScenario();
+            return;
+        }
+        if ("cubecorner".equals(ONLY)) {
+            cubeCornerScenario();
+            return;
+        }
         if ("mercurytrip".equals(ONLY)) {
             mercuryTripScenario();
             return;
@@ -6690,6 +6698,64 @@ public final class AutoTest {
         step(400, mc -> DhVoidDevtest.expectDrawing(mc, "Lua"));
         step(20, mc -> {
             ShipDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    // ===================================================================================================================
+    // CUBO-ESFERA (spike F1): -PshOnly=cubecross e -PshOnly=cubecorner. Bloco separado; medidas e conferências em CubeDevtest.
+    // ===================================================================================================================
+
+    /**
+     * Travessia de aresta do cubo-esfera na dimensão de teste {@code spacehorizons:cubetest} (S = 4.096): o jogador anda de verdade
+     * (teclado simulado) a 250 blocos da aresta até cruzá-la, em três posições da aresta do cinturão (meio, 50% e 95% da meia-aresta),
+     * numa aresta com giro de 90° (cinturão para o polo norte) e no canto; confere posição, yaw, olhar, chunks, queda e zona fantasma
+     * e depois as regras da zona fantasma (quebrar, colocar e nascer recusados). Prints antes, no tick e 40 ticks depois do cruzamento.
+     */
+    private void cubeCrossScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(5, mc -> mc.options.renderDistance().set(8));
+        cmd(10, "spacehorizons goto cubetest");
+        step(300, CubeDevtest::arrival);
+        // pré-carga a 800 blocos sem andar 800: teleporte a 790 da aresta e confere que o destino foi pedido
+        step(5, CubeDevtest::preloadBefore);
+        step(5, mc -> mc.player.connection.sendCommand(CubeDevtest.preloadFarCommand()));
+        step(120, CubeDevtest::preloadAfter);
+        for (CubeDevtest.Case c : CubeDevtest.crossCases()) {
+            step(5, mc -> mc.player.connection.sendCommand(CubeDevtest.teleportCommand(c)));
+            step(100, mc -> CubeDevtest.begin(mc, c));
+            tickerStep(1, CubeDevtest::tick);
+            step(5, CubeDevtest::finish);
+        }
+        step(5, CubeDevtest::ghostRules);
+        step(20, mc -> {
+            CubeDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * Percurso fechado em volta do canto (1, 1, 1) do cubo (faces 0, 4 e 1) a 60 blocos dele: A → B → C → A com as três arestas
+     * cruzadas pelo jogador andando de verdade, o olhar conduzido pelo círculo. Volta ao início (±1 bloco, ±0,3°).
+     */
+    private void cubeCornerScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(5, mc -> mc.options.renderDistance().set(8));
+        cmd(10, "spacehorizons goto cubetest");
+        step(300, CubeDevtest::arrival);
+        step(5, CubeDevtest::ghostRules);
+        step(5, mc -> mc.player.connection.sendCommand(CubeDevtest.loopTeleportCommand()));
+        step(250, CubeDevtest::beginLoop);
+        tickerStep(1, CubeDevtest::loopTick);
+        step(5, CubeDevtest::finishLoop);
+        step(20, mc -> {
+            CubeDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });

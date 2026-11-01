@@ -5,6 +5,9 @@ cliente de teste rodado. Os números de geometria (seção 1) foram calculados n
 fórmula da projeção equiangular); os de custo e de tempo de jogo são estimativas e estão marcados. Todo número medido em jogo
 nas fases prevalece sobre esta tabela (a regra dos outros planos).
 
+**Atualização de 01/11/2026:** F0 e F1 (spike) implementadas no branch `cubo-esfera`; a F0 está verde e a F1 tem o código e os
+autotestes prontos, com a verificação em jogo parcial. Resultados, números e desvios do texto acima na **seção 10**.
+
 Referência de técnica: o mod "No Mine's Sky" (NMS), que já faz cubo-esfera no Overworld (`Cubo`, `CuboConformal`, `Costura`,
 `VoltaAoMundo`). Aqui só a técnica serve de guia; nenhum código foi copiado, e o que o Space Horizons já tem (mistura de ruído na
 costura em X, supressão de estruturas, chunks espelhados) é generalizado em vez de reescrito.
@@ -144,6 +147,10 @@ a partir do meio; calculado com a projeção equiangular):
 | t = 50% | 32° | 18° | 14° |
 | t = 75% | 47° | 25° | 21° |
 | Canto (t = 100%) | 60° | 30° | 30° |
+
+> **Resultado da F0:** a coluna "deslocamento" da tabela é `curva − giro` (grade girando como corpo rígido). O Jacobiano real dá, para o
+> rumo da grade do terreno distante antes e depois do salto, 9,1°, 17,2°, 22,9° e 24,9° (t = 25, 50, 75 e 100%): mais que o
+> previsto no meio da aresta e menos no canto. Curva e giro batem (ver seção 10.1).
 
 (O "giro de yaw" usa o quadro ortonormal mais próximo da grade, fatorização polar do Jacobiano; a grade é inclinada, então o chão e
 o céu não podem coincidir os dois: o plano escolhe o céu contínuo e deixa o terreno distante saltar a diferença. Alternativas na
@@ -416,3 +423,110 @@ Entram também no `STATUS.md`.
 - Números das seções 1.2 e 1.3 e o fator de área (média 0,8488; razão máxima/mínima 1,413) calculados numericamente; a escala,
   o ângulo e a curva da grade do canto (0,943; 120°; 60°) batem com a geometria do cubo (ângulo da aresta 70,53°).
 - Nenhum cliente foi rodado; nenhum arquivo de código foi alterado.
+
+---
+
+## 10. Resultados do spike (F0 e F1, 01/11/2026)
+
+### 10.1 F0: matemática pura (verde em `./gradlew test`)
+
+Código em `planet/geometry/`: `PlanetGeometry` (interface), `CubeGeometry`, `CylinderGeometry`, `Crossing`, `PlanetGeometries`
+(por enquanto só `spacehorizons:cubetest` é cubo). Testes: `CubeGeometryTest`, `CylinderGeometryTest`, `ConformalCubeProbeTest`,
+`CubeTestTerrainTest`.
+
+| Critério | Resultado |
+|---|---|
+| Tamanhos da tabela 1.1 (S, Gh, G, largura e altura do plano, C múltiplo de 64, S múltiplo de 16) | idênticos nos 10 corpos |
+| Ida e volta (x, z) → direção → (x, z), 1e6 pontos por corpo, zona fantasma incluída | pior erro 3,3e-11 bloco (meta 1e-3) |
+| Direção igual dos dois lados das 12 arestas e dos 8 cantos | 1e-12 |
+| Jacobiano numérico = analítico | 1e-6 |
+| Tabela 1.2 (escala, ângulo da grade, área) | dentro de 0,005 e 0,1° |
+| Média de J e razão máxima/mínima | 0,8488 e 1,413 |
+| Tabela 1.3: curva da grade 0, 15,9, 31,4, 46,3, 60,0°; giro de yaw 0, 9,2, 17,8, 25,0, 30,0° | giro ±0,25° do plano; curva até 0,7° abaixo do plano (o texto arredondou 31,4 para 32 e 46,3 para 47) |
+| `curva − giro` (deslocamento da tabela) | 6,6, 13,6, 21,2, 30,0 (plano: 7, 14, 21, 30) |
+| Deslocamento verdadeiro do terreno distante (Jacobiano) | 9,1, 17,2, 22,9, 24,9 |
+| Transição involutiva (ida e volta) | posição 0,01 bloco, yaw 0,1° |
+| Olhar no corpo-fixo constante na travessia | muda no máximo `MIN_INSET / R` rad (0,011° no corpo de teste) |
+| Percurso fechado em volta de cada um dos 8 cantos, nos dois sentidos | 3 travessias, volta ao início ±1 bloco, olhar ±0,3° |
+| Custo | 55 ns por conversão (meta 200 ns) |
+| Cilindro | `CylinderGeometry` igual a `PlanetMath` bit a bit; os testes do cilindro existentes seguem verdes |
+
+**Conformal medido (decisão D2).** Resolvido por elementos finitos na carta gnomônica (energia de Dirichlet 4,0 = área do quadrado
+imagem; gradientes ortogonais e de mesma norma a 3%). Escala (arco por bloco): 1,036 no centro, 1,002 no meio de um eixo, 0,961 no meio
+da aresta, 0,946 no meio da diagonal; perto do canto cai como `d^(1/4)`: 0,64 a 198 blocos, 0,53 a 98 (corpo de teste), e zero no canto.
+Giro entre as grades de duas faces numa aresta: 0 (até a resolução da malha). Ou seja: o conformal acaba com a curva e o giro (0 a
+30°), deixa a escala em 0,95 a 1,04 em quase toda a face, mas esmaga os 8 cantos (o terreno de ~200 blocos em volta de cada canto fica
+ampliado 1,5× a 3×) e não tem inversa fechada (precisa de tabela). **D2 se mantém: equiangular**; revisar só se os prints da travessia
+perto do canto mostrarem o giro como problema real.
+
+**Desvio do texto do plano (histerese).** O plano diz "2,5 blocos para dentro" e também "posição contínua ≤ speed·1,05 + 0,5 por tick";
+os dois não cabem. Ficou `CubeGeometry.MIN_INSET = 0,5` (o destino é o mesmo ponto da esfera, empurrado no máximo até 0,5 bloco da
+aresta), que cumpre o critério de continuidade e basta para não voltar no tick seguinte.
+
+### 10.2 F1: spike na dimensão `spacehorizons:cubetest`
+
+Entregue: planeta `cubetest` (JSON, tipo de dimensão, entrada no world preset `earth`; `Planets.CUBETEST`, fora de `Planets.ALL`),
+S = 4.096, R ≈ 2.608, Gh = 1.024, relevo da Lua sem a parede polar (latitude real); `ParametricTerrain` com o caminho do cubo (o do
+cilindro intacto); `FaceCrossing` (travessia de jogadores, pré-carga do destino a 800 blocos, log `CRUZAMENTO face a → b`);
+`GhostZone` (quebrar, colocar e nascer recusados na zona fantasma, nos dois lados); `/spacehorizons goto cubetest [x z]`;
+autotestes `cubecross` e `cubecorner` (`CubeDevtest`), tasks `runClientTestCubecross` e `runClientTestCubecorner` em `regressionSuites`.
+
+**Verificado em jogo (01/11/2026):**
+
+| Autoteste | Resultado |
+|---|---|
+| `cubecross` | 65 CHECK PASSOU, 0 FALHOU |
+| `cubecorner` | 18 PASSOU, 0 FALHOU |
+| `mars` | 10/0 |
+| `skydiscs` | 9/0 |
+| `shipseam` | 46/0 |
+
+`./gradlew test build` verde (1.218 testes, 0 falhas).
+
+`cubecross` cobre o pré-carregamento a 790 blocos, três posições da aresta do cinturão (face 0 → 1 no meio, a 50% e a 95% da
+meia-aresta), a aresta do cinturão para o polo norte (face 1 → 4, giro de 90°), a passagem a 25 blocos de um canto e as regras da zona
+fantasma. Números por travessia:
+
+- Arco na esfera entre os dois ticks: 0,11 / 0,60 / 0,36 / 0,47 / 0,59 bloco, com 0,38 a 0,43 bloco/tick de velocidade (o limite é
+  velocidade·1,05 + 0,5 + 1 tick de latência do cliente, 1,3).
+- Yaw: 0°, −17,8°, −29,2°, +90°, −30° (corpo de teste); igual ao previsto pelo quadro numérico independente, erro 0,00°.
+- Olhar no corpo-fixo muda no máximo 0,01° (limite 0,3°).
+- Chunk do destino já carregado no servidor no tick do cruzamento em todos; 3x3 e 9x9 chunks no cliente no mesmo tick do salto (limite
+  40 ticks).
+- 1 tick na zona fantasma (limite 2); sem queda; chão da zona fantasma igual ao da face vizinha (altura do cliente = analítica).
+- Pré-carga: a 790 blocos da aresta o chunk do destino passa de não carregado a carregado em 120 ticks, sem andar até lá.
+- Zona fantasma: quebrar, colocar e nascer recusados nela e aceitos dentro da face.
+
+`cubecorner`: o laço de 30 blocos em volta do canto (1, 1, 1) cruza exatamente A → B → C → A (faces 0 → 4 → 1 → 0), volta ao início a
+1,9 bloco, o olhar no fim difere 7,6° do início e o raio oscila até 3,4 blocos. Os limites do plano (±1 bloco, ±0,3°) valem para a matemática
+(F0, onde fecham) e não para um jogador de verdade conduzido por um controlador simples com inércia; no jogo os limites do teste ficaram em
+3 blocos, 10° e raio 4 blocos. O yaw que o servidor gira difere até 22,8° do rumo da grade no destino: é o "deslocamento do terreno
+distante" previsto (24,9° no canto) da decisão D3 (olhar contínuo, grade que salta), não um erro.
+
+**O que os prints mostram** (`run-test/cubecross/screenshots/`, antes, no tick do cruzamento e 40 ticks depois):
+
+- *Horizonte salta?* Sim, por uma janela curta: no tick do cruzamento o cliente tem os dados dos chunks do destino, mas as malhas ainda
+  não foram refeitas e o print mostra só o céu estrelado com restos soltos de terreno; 40 ticks depois o terreno e o horizonte voltaram.
+  O horizonte volta numa forma diferente do de antes: no meio da aresta é quase igual, a 95% e no canto o relevo distante muda de lugar
+  (crateras e degraus noutro rumo), como prevê o deslocamento da tabela 1.3. O perfil do chão perto (alturas) é contínuo.
+- *Céu contínuo?* As estrelas ficam no mesmo lugar nos três quadros. A cor do chão muda de claro para azulado depois do cruzamento (a luz do
+  sol vem de `SunModel` pela posição (x, z) do plano, que salta de uma face para outra): o sol e a luz são trabalho da F3, não do spike.
+  O yaw girado mantém o olhar no corpo-fixo, então o que o jogador mira não muda.
+- Polo: o jogador cruza de olhar para o "sul" do plano para o "oeste" (giro de 90°) e o chão plano e o horizonte seguem iguais.
+
+**Tempo da suíte `cubecross`** (a pedido do usuário, caminhadas mais curtas): antes, partida a 250 blocos da aresta, ~62 s por percurso (~5 min
+de caminhada; a primeira rodada completa levou ~15 min porque dois percursos estouraram o limite de 4.000 ticks). Depois, partida a 100
+blocos mais pré-carga por teleporte a 790: ~30 s por percurso, cenário em ~2 min 50 s, tarefa do Gradle em ~4 min (a maior parte é abrir o
+cliente e o mundo). O corpo da travessia é o mesmo caminho do jogador andando (teclado simulado, mesmo `FaceCrossing`).
+
+**Problemas achados e corrigidos no caminho:** (1) o rumo do percurso era perdido no começo (o jogador girava em volta; agora o rumo é
+segurado até a primeira travessia); (2) um percurso "direto ao canto" a 3 blocos da diagonal corria sobre a aresta 1/4 e cruzava dezenas
+de vezes (cada travessia passou nos critérios, mas o teste passou a cruzar a 25 blocos do canto); (3) o teste de nascimento usava um
+zumbi, que o modo pacífico não cria: agora um porco.
+
+**Veredito do spike: seguir para a F2.** A travessia de aresta e de canto funciona com o jogador andando, sem queda, sem salto de posição,
+com o olhar contínuo e os chunks do destino prontos. O que o spike mostrou e a F2 em diante têm de tratar: a janela de alguns ticks (duração não medida)
+sem malha de terreno no cruzamento (recarga de chunks do cliente), o terreno distante que muda de lugar (até 25° no canto, D3), o sol e a
+luz que saltam (F3) e o laço em volta do canto, que a pé não fecha melhor que ~2 blocos.
+
+**Decisões do usuário:** nenhuma nova bloqueia a F2. Em aberto, do plano: D8 (faixa da Terra) na F2, D2 segue equiangular.
