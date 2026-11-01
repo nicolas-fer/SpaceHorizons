@@ -10,6 +10,7 @@ import com.spacehorizons.planet.PlanetMath;
 import com.spacehorizons.planet.PlanetTerrain;
 import com.spacehorizons.planet.SurfaceColors;
 import com.spacehorizons.planet.SurfaceType;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
 import com.spacehorizons.planet.map.PlanetMapTerrain;
 
 /**
@@ -287,11 +288,12 @@ public final class PlanetMeshGeometry {
         if (outPos.length < layout.vertexCount() * 3 || outColor.length < layout.vertexCount()) {
             throw new IllegalArgumentException("buffers pequenos para " + layout.vertexCount() + " vértices");
         }
+        PlanetMeshProjection.Chart chart = PlanetMeshProjection.Chart.of(terrain.planet(), camX, camZ);
         Runnable all = () -> IntStream.range(0, layout.rings()).parallel()
-                .forEach(i -> fillRing(terrain, palette, layout, i, camX, camY, camZ, nearRadius, outPos, outColor));
+                .forEach(i -> fillRing(terrain, palette, layout, chart, i, camY, nearRadius, outPos, outColor));
         if (pool == null) {
             for (int i = 0; i < layout.rings(); i++) {
-                fillRing(terrain, palette, layout, i, camX, camY, camZ, nearRadius, outPos, outColor);
+                fillRing(terrain, palette, layout, chart, i, camY, nearRadius, outPos, outColor);
             }
             return;
         }
@@ -305,8 +307,8 @@ public final class PlanetMeshGeometry {
         }
     }
 
-    private static void fillRing(PlanetTerrain terrain, Palette palette, Layout layout, int ring,
-            double camX, double camY, double camZ, double nearRadius, float[] outPos, int[] outColor) {
+    private static void fillRing(PlanetTerrain terrain, Palette palette, Layout layout, PlanetMeshProjection.Chart chart, int ring,
+            double camY, double nearRadius, float[] outPos, int[] outColor) {
         PlanetDefinition planet = terrain.planet();
         double radius = planet.radius();
         double camAlt = camY - planet.seaLevel();
@@ -327,7 +329,7 @@ public final class PlanetMeshGeometry {
 
         for (int j = 0; j < segments; j++) {
             double phi = 2.0 * Math.PI * j / segments;
-            PlanetMeshProjection.terrainPoint(planet, camX, camZ, theta, phi, weight, xz);
+            chart.terrainPoint(theta, phi, weight, xz);
             int extras = 0;
             if (supersample) {
                 extras = SUPERSAMPLE_COS.length;
@@ -336,7 +338,7 @@ public final class PlanetMeshGeometry {
                     double offTangent = SUPERSAMPLE_RADIUS * cell * SUPERSAMPLE_SIN[s];
                     double t = Math.max(0.0, Math.min(Math.PI, theta + offRadial / radius));
                     double p = phi + offTangent / (radius * sinTheta);
-                    PlanetMeshProjection.terrainPoint(planet, camX, camZ, t, p, weight, extraPoint);
+                    chart.terrainPoint(t, p, weight, extraPoint);
                     extra[s * 2] = extraPoint[0];
                     extra[s * 2 + 1] = extraPoint[1];
                 }
@@ -367,7 +369,9 @@ public final class PlanetMeshGeometry {
             double[] extraXZ, int extras, double[] outHeight) {
         PlanetDefinition planet = terrain.planet();
         int sea = planet.seaLevel();
-        Column center = column(terrain, (int) PlanetMath.wrapX(planet, Math.round(x)), Math.round(z));
+        // no cubo o (x, z) é do plano da dimensão: não há volta em X nem calota por latitude do plano
+        boolean cube = PlanetGeometries.isCube(planet);
+        Column center = column(terrain, cube ? (int) Math.round(x) : (int) PlanetMath.wrapX(planet, Math.round(x)), Math.round(z), cube);
         // oceano é plano no nível do mar
         outHeight[0] = planet.hasOcean() ? Math.max(center.height, sea) : center.height;
 
@@ -378,7 +382,8 @@ public final class PlanetMeshGeometry {
         int blue = shared & 0xFF;
         int water = center.water ? 1 : 0;
         for (int s = 0; s < extras; s++) {
-            Column extra = columnTypeOnly(terrain, (int) PlanetMath.wrapX(planet, Math.round(extraXZ[s * 2])), Math.round(extraXZ[s * 2 + 1]));
+            Column extra = columnTypeOnly(terrain, cube ? (int) Math.round(extraXZ[s * 2]) : (int) PlanetMath.wrapX(planet, Math.round(extraXZ[s * 2])),
+                    Math.round(extraXZ[s * 2 + 1]), cube);
             int rgb = columnColor(palette, extra, extra.water ? centerDepth : 0);
             red += rgb >> 16 & 0xFF;
             green += rgb >> 8 & 0xFF;
@@ -405,12 +410,13 @@ public final class PlanetMeshGeometry {
         return terrain instanceof PlanetMapTerrain mapTerrain && mapTerrain.hasMap();
     }
 
-    private static Column column(PlanetTerrain terrain, int worldX, long worldZ) {
+    private static Column column(PlanetTerrain terrain, int worldX, long worldZ, boolean cube) {
         PlanetDefinition planet = terrain.planet();
         int maxLat = planet.maxLatitudeBlocks();
-        // além do limite de latitude o mundo é a calota polar: repete a última coluna e pinta de gelo
-        boolean cap = worldZ > maxLat || worldZ < -maxLat;
-        int sampleZ = (int) Math.max(-maxLat, Math.min(maxLat, worldZ));
+        // além do limite de latitude o mundo é a calota polar: repete a última coluna e pinta de gelo (no cubo não há calota do plano:
+        // o terreno já traz a calota pela latitude real)
+        boolean cap = !cube && (worldZ > maxLat || worldZ < -maxLat);
+        int sampleZ = cube ? (int) worldZ : (int) Math.max(-maxLat, Math.min(maxLat, worldZ));
         int raw = terrain.surfaceHeight(worldX, sampleZ);
         SurfaceType type = capType(terrain, cap, worldX, sampleZ);
         if (hasWorldColors(terrain)) {
@@ -423,11 +429,11 @@ public final class PlanetMeshGeometry {
     }
 
     /** Amostra extra do supersampling: só o tipo/cor (a altura vem da amostra central), a metade do custo. */
-    private static Column columnTypeOnly(PlanetTerrain terrain, int worldX, long worldZ) {
+    private static Column columnTypeOnly(PlanetTerrain terrain, int worldX, long worldZ, boolean cube) {
         PlanetDefinition planet = terrain.planet();
         int maxLat = planet.maxLatitudeBlocks();
-        boolean cap = worldZ > maxLat || worldZ < -maxLat;
-        int sampleZ = (int) Math.max(-maxLat, Math.min(maxLat, worldZ));
+        boolean cap = !cube && (worldZ > maxLat || worldZ < -maxLat);
+        int sampleZ = cube ? (int) worldZ : (int) Math.max(-maxLat, Math.min(maxLat, worldZ));
         if (hasWorldColors(terrain)) {
             boolean water = !cap && terrain.isWater(worldX, sampleZ);
             int rgb = cap ? capColor(terrain, worldX, sampleZ, worldZ, maxLat) : terrain.surfaceColor(worldX, sampleZ);

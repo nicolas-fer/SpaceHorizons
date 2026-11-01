@@ -9,7 +9,9 @@ layout(std140) uniform PlanetMeshInfo {
     vec4 MeshOffset;      // xyz: câmera de construção - câmera atual (a malha é rígida entre reconstruções)
     vec4 SunDirection;    // xyz: direção do sol, w: luz ambiente do lado noturno
     vec4 PlanetCenter;    // xyz: centro do planeta relativo à câmera atual, w: raio
-    vec4 MeshFrame;       // sen(lat), cos(lat), sen(lon), cos(lon) do ponto sob a câmera de construção (a malha é uma grade em torno dele)
+    vec4 FrameA;          // xyz: quadro do nadir da câmera de construção (a malha é uma grade em torno dele), coluna do leste do plano
+    vec4 FrameB;          // xyz: coluna "cima"
+    vec4 FrameC;          // xyz: coluna do norte do plano
 };
 
 layout(location = 0) in vec3 Position;
@@ -37,15 +39,8 @@ void main() {
     viewDirection = -pos;
 
     // posição FIXA no corpo (em blocos) para o detalhe procedural: a direção do vértice no referencial da câmera de construção
-    // (x leste, y cima, z = +Z do mundo) girada para o referencial do mundo, como PlanetMeshProjection.terrainPoint, e depois pela
-    // longitude do ponto de construção. A ordem (z, y, x) do corpo vira (sen lon·cos lat, sen lat, cos lon·cos lat).
+    // (x leste do plano, y cima, z = +z do plano) levada ao referencial fixo do corpo pelo quadro do nadir (PlanetMeshProjection.Chart.shaderFrame:
+    // no cilindro é a rotação de lat/lon de sempre, no cubo o quadro ortonormal Q da face). As colunas já vêm na ordem (z, y, x) do corpo.
     vec3 dir = normalize(surfaceNormal);
-    float sinLat0 = MeshFrame.x;
-    float cosLat0 = MeshFrame.y;
-    float ux = dir.x;
-    float uy = dir.y * sinLat0 + dir.z * cosLat0;
-    float uz = dir.y * cosLat0 - dir.z * sinLat0;
-    float sinLon0 = MeshFrame.z;
-    float cosLon0 = MeshFrame.w;
-    fixedPosition = PlanetCenter.w * vec3(ux * cosLon0 + uz * sinLon0, uy, uz * cosLon0 - ux * sinLon0);
+    fixedPosition = PlanetCenter.w * (dir.x * FrameA.xyz + dir.y * FrameB.xyz + dir.z * FrameC.xyz);
 }

@@ -114,6 +114,79 @@ final class ShipSeeDevtest {
         return count == 0 ? null : new Box(minX, minY, maxX, maxY, count, sumX / count, sumY / count);
     }
 
+    /**
+     * Como {@link #diff}, mas só do MAIOR componente conexo (vizinhança de 8) dos pixels que mudaram: um pixel solto longe do objeto (ruído do
+     * quadro, uma nuvem, uma estrela que tremeu) não alarga a caixa nem desloca o centro. Os limites de quem mede ficam como eram.
+     */
+    static @Nullable Box diffLargest(Frame base, Frame with, int threshold, @Nullable Box region) {
+        int x0 = region == null ? 0 : (int) Math.max(0, Math.floor(region.minX()));
+        int x1 = region == null ? with.w() - 1 : (int) Math.min(with.w() - 1, Math.ceil(region.maxX()));
+        int y0 = region == null ? 0 : (int) Math.max(0, Math.floor(region.minY()));
+        int y1 = region == null ? with.h() - 1 : (int) Math.min(with.h() - 1, Math.ceil(region.maxY()));
+        int rw = x1 - x0 + 1;
+        int rh = y1 - y0 + 1;
+        if (rw <= 0 || rh <= 0) {
+            return null;
+        }
+        boolean[] changed = new boolean[rw * rh];
+        for (int y = y0; y <= y1; y++) {
+            for (int x = x0; x <= x1; x++) {
+                int a = base.px()[y * base.w() + x];
+                int b = with.px()[y * with.w() + x];
+                int d = Math.abs((a & 0xFF) - (b & 0xFF)) + Math.abs(((a >> 8) & 0xFF) - ((b >> 8) & 0xFF)) + Math.abs(((a >> 16) & 0xFF) - ((b >> 16) & 0xFF));
+                changed[(y - y0) * rw + (x - x0)] = d > threshold;
+            }
+        }
+        boolean[] seen = new boolean[changed.length];
+        int[] stack = new int[changed.length];
+        Box best = null;
+        for (int start = 0; start < changed.length; start++) {
+            if (!changed[start] || seen[start]) {
+                continue;
+            }
+            int top = 0;
+            stack[top++] = start;
+            seen[start] = true;
+            double minX = Double.MAX_VALUE;
+            double minY = Double.MAX_VALUE;
+            double maxX = -1;
+            double maxY = -1;
+            double sumX = 0;
+            double sumY = 0;
+            int count = 0;
+            while (top > 0) {
+                int i = stack[--top];
+                int cx = i % rw;
+                int cy = i / rw;
+                count++;
+                minX = Math.min(minX, x0 + cx);
+                maxX = Math.max(maxX, x0 + cx);
+                minY = Math.min(minY, y0 + cy);
+                maxY = Math.max(maxY, y0 + cy);
+                sumX += x0 + cx;
+                sumY += y0 + cy;
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int nx = cx + dx;
+                        int ny = cy + dy;
+                        if (nx < 0 || ny < 0 || nx >= rw || ny >= rh) {
+                            continue;
+                        }
+                        int j = ny * rw + nx;
+                        if (changed[j] && !seen[j]) {
+                            seen[j] = true;
+                            stack[top++] = j;
+                        }
+                    }
+                }
+            }
+            if (best == null || count > best.count()) {
+                best = new Box(minX, minY, maxX, maxY, count, sumX / count, sumY / count);
+            }
+        }
+        return best;
+    }
+
     // ---------------------------------------------------------------- o que se espera
 
     /** Observador e alvo de uma visada, em dados puros (posições em E, atitudes do servidor e o casco do alvo). */

@@ -105,14 +105,20 @@ final class BodyMeshCache {
 
     private Built build(Key key, PlanetTerrain terrain, PlanetMeshGeometry.Palette colors) {
         int segments = key.segments();
-        int vertexCount = BodyMeshGeometry.vertexCount(segments);
-        int indexCount = BodyMeshGeometry.indexCount(segments);
+        // cubo-esfera: seis grades de face em vez da grade lat/lon (F5 do plano do cubo)
+        boolean cube = BodyMeshGeometry.isCube(key.planet());
+        int vertexCount = BodyMeshGeometry.vertexCount(segments, cube);
+        int indexCount = BodyMeshGeometry.indexCount(segments, cube);
         float[] positions = new float[vertexCount * 3];
         int[] argb = new int[vertexCount];
         long start = System.nanoTime();
         BodyMeshGeometry.fill(terrain, colors, segments, positions, argb, pool);
         int[] indices = new int[indexCount];
-        BodyMeshGeometry.fillIndices(segments, indices);
+        if (cube) {
+            BodyMeshGeometry.fillCubeIndices(segments, indices);
+        } else {
+            BodyMeshGeometry.fillIndices(segments, indices);
+        }
 
         ByteBuffer vertexBytes = ByteBuffer.allocateDirect(vertexCount * VERTEX_BYTES).order(ByteOrder.nativeOrder());
         for (int v = 0; v < vertexCount; v++) {

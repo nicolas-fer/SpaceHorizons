@@ -24,6 +24,7 @@ import com.spacehorizons.planet.PlanetTerrain;
 import com.spacehorizons.planet.PlanetTerrains;
 import com.spacehorizons.planet.SurfacePalette;
 import com.spacehorizons.planet.SurfaceType;
+import com.spacehorizons.planet.geometry.WorldShape;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -66,7 +67,10 @@ final class PlanetLodGenerator implements IDhApiWorldGenerator {
         this.levelWrapper = levelWrapper;
         this.level = level;
         this.planet = planet;
-        this.terrain = PlanetTerrains.analytic(planet);
+        // a forma do mundo vem do tipo de dimensão do próprio nível (o cliente pode registrar o gerador antes de receber a forma da sessão):
+        // no cubo o terreno é função da direção do ponto do plano (x, z), inclusive na zona fantasma e na lacuna entre faces
+        this.terrain = PlanetTerrains.analytic(planet, level.dimensionTypeRegistration().unwrapKey()
+                .map(key -> WorldShape.ofDimensionType(key.identifier())).orElse(WorldShape.current()));
         this.palette = SurfacePalette.of(planet);
     }
 

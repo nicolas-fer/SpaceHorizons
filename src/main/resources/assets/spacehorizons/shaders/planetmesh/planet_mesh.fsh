@@ -8,7 +8,9 @@ layout(std140) uniform PlanetMeshInfo {
     vec4 MeshOffset;
     vec4 SunDirection;
     vec4 PlanetCenter;
-    vec4 MeshFrame;
+    vec4 FrameA;
+    vec4 FrameB;
+    vec4 FrameC;
 };
 
 layout(location = 0) in float sphericalVertexDistance;
