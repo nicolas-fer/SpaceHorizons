@@ -289,6 +289,10 @@ public final class AutoTest {
             skyDiscsScenario();
             return;
         }
+        if ("dhvazio".equals(ONLY)) {
+            dhVoidScenario();
+            return;
+        }
         if ("mercurytrip".equals(ONLY)) {
             mercuryTripScenario();
             return;
@@ -6660,6 +6664,32 @@ public final class AutoTest {
         shot(2, "ov_02_volta_depois_da_troca");
         step(2, mc -> OverlapDevtest.evaluate(mc, "volta", false));
         step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * O DH NÃO GERA NEM DESENHA NO ESPAÇO: na Terra ele desenha (quadros do DH contados), no espaço aberto os quadros são cancelados e o gerador
+     * vazio é o dono do level, e na Lua ele volta a desenhar ({@link DhVoidDevtest}).
+     */
+    private void dhVoidScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        fly(10);
+        step(400, mc -> DhVoidDevtest.mark(mc, "Terra"));
+        step(200, mc -> DhVoidDevtest.expectDrawing(mc, "Terra"));
+        cmd(10, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + 30_000.0 + SpaceDimension.Y_BIAS));
+        step(100, mc -> DhVoidDevtest.mark(mc, "espaço"));
+        step(300, mc -> DhVoidDevtest.expectHidden(mc, "espaço"));
+        step(1, mc -> DhVoidDevtest.mark(mc, "espaço assentado"));
+        step(300, mc -> DhVoidDevtest.expectQuiet("espaço"));
+        cmd(10, "spacehorizons goto moon");
+        step(100, mc -> DhVoidDevtest.mark(mc, "Lua"));
+        step(400, mc -> DhVoidDevtest.expectDrawing(mc, "Lua"));
+        step(20, mc -> {
+            ShipDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
