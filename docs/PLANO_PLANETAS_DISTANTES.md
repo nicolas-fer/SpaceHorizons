@@ -895,3 +895,39 @@ disco de Vênus no entardecer falhou por ruído, com o centro a −0,6 px; a rep
 corpo em E; o relógio do servidor está 1 tick adiante do lido pelo cliente (use o relógio da troca ao medir, não o do tick seguinte); o teste `venusmercury` deixou de
 esperar 120 ticks fixos pela dimensão de espaço fora da zona (o servidor chegou a 275 ticks de atraso) e espera até 1.200; a rodada viu uma vez
 `mercury_pe_no_chao` falhar com y=215 (queda lenta com o servidor atrasado) sem repetir.
+
+## F2, rodada 2: resultado
+
+Escopo: pouso em Vênus e em Mercúrio com o foguete de verdade, traje térmico e o limite de 1,6 vez no `Planner.correction`. Rodada de 01/11/2026, no branch `planetas-f2`
+depois de mesclar o `main` (céu do piloto, DH vazio e cubo-esfera), com um cliente de jogo por vez (mais de 9 GB livres antes de cada um). Dois reparos do merge: a lista
+`regressionSuites` do `build.gradle` juntou as duas listas, e o `PlanetCommands` ganhou uma sobrecarga de `gotoSurface` para `PlanetDefinition` (o `goto cubetest` do `main`
+convive com o `goto venus` e o `goto mercury` desta branch, que usam `SolarSystem.Body`).
+
+**Resultado dos autotestes (0 falhas em todos).**
+
+| Trecho | Verificações | Tempo | O que mediu |
+|---|---|---|---|
+| `venusland` | 14/0 | 5 min | viagem do `venustrip` (injeção 29,711 b/t, captura 43,69 b/t), frenagem na órbita 87,15 b/t, queda pela atmosfera densa, paraquedas aberto, toque a **0,204 b/t**, 11.073 mB de combustível sobrando, calor máximo 0,01 |
+| `mercuryland` | 14/0 | 12,5 min | viagem do `mercurytrip` (injeção 29,658 b/t, captura 36,16 b/t), frenagem 24,99 b/t e descida 16,93 b/t só com o motor (sem paraquedas), toque a **0,855 b/t** (vertical 0,852, horizontal 0,080), 27.103 mB sobrando |
+| `suitheat` | 10/0 | 4 min | Mercúrio de dia 430 °C e de noite −180 °C, Vênus 464 °C; com o traje espacial comum 2 golpes de calor (3,70 de vida) em 23 ticks em Mercúrio e 2 golpes (4,04) em 26 ticks em Vênus, dano `spacehorizons:heat`; com o traje térmico completo nenhum dano em 24.029 ticks de dia em Mercúrio e em 1.200 ticks em Vênus |
+
+**Regressão** (um cliente por vez): `venusmercury` 35/0, `venustrip` 9/0, `mercurytrip` 9/0, `mars` 10/0, `overlap` 11/0 (troca única Terra↔Vênus nos dois sentidos, salto de céu
+de no máximo 0,019° por tick), `skydiscs` 9/0. `./gradlew test build --console=plain`: 1.237 testes, 0 falhas, build verde. `MercurySimTest` cobre as partidas em 0 e em 20.000.
+
+**`skydiscs` instável em a2.** Nas duas primeiras execuções do branch a verificação de posição do disco de Mercúrio ao entardecer (a2) falhou, com o centro certo (erro de 0,5 px)
+mas a caixa do que mudou entre o quadro sem discos e o quadro com discos alargada por pixels soltos (caixas de y 667..692 e de y 676..699 contra o alcance de 14,1 px). A terceira execução
+passou 9/0 (caixa de 16 x 16 px) e o `main` na mesma máquina também passou 9/0. Nas capturas o céu do entardecer tem quadrados escuros soltos; eles não vêm do código da F2.
+O `SkyDiscDevtest` passou a registrar, quando a caixa passa do alcance, os pixels que mudaram fora dele (`fora do alcance: (x, y) diferença ...`), para a próxima ocorrência mostrar a origem.
+
+**Limite de 1,6 vez no `Planner.correction`.** A partida em 20.000 (que falhava na F1) chega à órbita de Mercúrio (`MercurySimTest.departureClock20000ReachesMercury`). A partida em
+**60.000 continua falhando**, medida de novo nesta rodada: a queima finita da correção 1 erra o encontro e a correção 2 já não acha a esfera; segue como pendência. O autoteste de Mercúrio parte
+do relógio 50.000 e essa escolha continua valendo.
+
+**Tempo dos testes.** `mercuryland` refaz a viagem inteira (subida, janela de ψ, 107.592 ticks de voo a 300 ticks/s) e por isso leva ~12,5 min; as verificações de pouso são só o fim. Se o tempo incomodar,
+dá para começar em órbita de Mercúrio por teleporte e manter as 5 verificações de pouso (as 9 da viagem ficam no `mercurytrip`). O `suitheat` gasta 24.000 ticks a 300 ticks/s (~80 s).
+
+**Traje térmico (decisão do usuário pendente).** A receita atual, sem forma: 1 peça do traje espacial correspondente + 2 placas de titânio por peça (`recipe/thermal_*.json`). Com ele a temperatura do ambiente
+deixa de ferir (Mercúrio 430 °C de dia, Vênus 464 °C), e o frio da noite (−180 °C) continua sendo do traje, como no vácuo. As texturas das quatro peças são provisórias; a arte final fica para a skill `minecraft-entity`.
+
+**Pendências da F2**: partida para Mercúrio em 60.000; arte do traje térmico; resíduo de 8 a 12 blocos na volta por comando espaço → chão (limite de 16 blocos, não investigado); ida e volta de Mercúrio só no Tier 2
+(regra de tiers da seção 12).

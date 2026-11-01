@@ -87,6 +87,10 @@ final class SkyDiscDevtest {
             ShipDevtest.check("SKYDISC " + name + ": o disco aparece no quadro", false, head + String.format(Locale.ROOT, "; esperado o centro em (%.0f, %.0f) e nada mudou", center[0], center[1]));
             return;
         }
+        if (measured.minX() < center[0] - radiusPx * 1.1 - 6.0 || measured.maxX() > center[0] + radiusPx * 1.1 + 6.0 || measured.minY() < center[1] - radiusPx * 1.1 - 6.0
+                || measured.maxY() > center[1] + radiusPx * 1.1 + 6.0) {
+            logStrays(name, base, with, region, center, radiusPx * 1.1 + 6.0);
+        }
         double dx = measured.centerX() - center[0];
         double dy = measured.centerY() - center[1];
         SpaceHorizons.LOGGER.info("{}{} | esperado: centro ({}, {}) | medido: centro ({}, {}) caixa {}x{} px, {} pixels | erro do centro ({}, {}) px", TAG, head,
@@ -102,6 +106,25 @@ final class SkyDiscDevtest {
                         && measured.maxY() <= center[1] + reach,
                 String.format(Locale.ROOT, "erro do centro (%.1f, %.1f) px; caixa x %.0f..%.0f y %.0f..%.0f contra o centro (%.0f, %.0f) e alcance %.1f px", dx, dy, measured.minX(),
                         measured.maxX(), measured.minY(), measured.maxY(), center[0], center[1], reach));
+    }
+
+    /** Diagnóstico: os pixels que mudaram fora do alcance do disco (quem alarga a caixa), com a diferença de cor e o que havia nos dois quadros. */
+    private static void logStrays(String name, ShipSeeDevtest.Frame base, ShipSeeDevtest.Frame with, ShipSeeDevtest.Box region, double[] center, double reach) {
+        int n = 0;
+        for (int y = (int) Math.max(0, Math.floor(region.minY())); y <= Math.min(with.h() - 1, Math.ceil(region.maxY())) && n < 40; y++) {
+            for (int x = (int) Math.max(0, Math.floor(region.minX())); x <= Math.min(with.w() - 1, Math.ceil(region.maxX())) && n < 40; x++) {
+                if (Math.abs(x - center[0]) <= reach && Math.abs(y - center[1]) <= reach) {
+                    continue;
+                }
+                int a = base.px()[y * base.w() + x];
+                int b = with.px()[y * with.w() + x];
+                int d = Math.abs((a & 0xFF) - (b & 0xFF)) + Math.abs(((a >> 8) & 0xFF) - ((b >> 8) & 0xFF)) + Math.abs(((a >> 16) & 0xFF) - ((b >> 16) & 0xFF));
+                if (d > 40) {
+                    n++;
+                    SpaceHorizons.LOGGER.info("{}{} fora do alcance: ({}, {}) diferença {} sem discos {} com discos {}", TAG, name, x, y, d, Integer.toHexString(a), Integer.toHexString(b));
+                }
+            }
+        }
     }
 
     /** O planeta onde o jogador está (Terra no mundo do teste) para a altura do chão do observador. */
