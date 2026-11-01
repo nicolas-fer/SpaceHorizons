@@ -92,7 +92,8 @@ public final class SpaceSun {
         if (!instance.isPaused()) {
             fraction += Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false) * instance.rate();
         }
-        return instance.totalTicks() + fraction;
+        // o piloto sentado vê o céu no relógio do tick do servidor da atitude que está vendo (ver PilotSky)
+        return PilotSky.clock(instance.totalTicks() + fraction);
     }
 
     /**

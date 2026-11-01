@@ -82,6 +82,7 @@ final class RocketFlightController {
             rate = 1.0; // /time set e afins: não é a taxa do relógio
         }
         f.lastClock = clock;
+        f.poseClock = clock + rate;
         ServerPlayer pilot = rocket.getControllingPassenger() instanceof ServerPlayer p ? p : null;
         f.trackPilot(pilot != null);
         RocketControlPayload control = f.control(now);

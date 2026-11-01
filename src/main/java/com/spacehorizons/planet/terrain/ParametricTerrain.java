@@ -8,6 +8,8 @@ import com.spacehorizons.planet.PlanetTerrain;
 import com.spacehorizons.planet.Planets;
 import com.spacehorizons.planet.SurfaceColors;
 import com.spacehorizons.planet.SurfaceType;
+import com.spacehorizons.planet.geometry.CubeGeometry;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
 import com.spacehorizons.planet.spec.SurfaceSpec;
 import com.spacehorizons.planet.spec.TerrainParameters;
 import com.spacehorizons.planet.spec.TerrainParameters.CraterScale;
@@ -56,6 +58,8 @@ public final class ParametricTerrain implements PlanetTerrain {
     private final int maxLatBlocks;
     private final double amplitude;
     private final CraterScale[] craterScales;
+    /** Cubo-esfera do planeta, ou null no cilindro (o caminho de sempre, intacto). */
+    private final CubeGeometry cube;
 
     /** Terreno do planeta do catálogo (os parâmetros saem do JSON do planeta de mesmo id). */
     public ParametricTerrain(PlanetDefinition planet) {
@@ -80,6 +84,7 @@ public final class ParametricTerrain implements PlanetTerrain {
         this.amplitude = planet.terrainAmplitude();
         List<CraterScale> scales = relief.craters().scales();
         this.craterScales = scales.toArray(new CraterScale[0]);
+        this.cube = PlanetGeometries.cubeOf(planet);
     }
 
     @Override
@@ -122,6 +127,12 @@ public final class ParametricTerrain implements PlanetTerrain {
     }
 
     private double[] unit(int blockX, int blockZ) {
+        if (cube != null) {
+            // cubo-esfera: o ponto da esfera vem da face (inclusive da zona fantasma), sem costura nem wrap em X
+            double[] p = new double[3];
+            cube.toDirection(blockX, blockZ, p);
+            return p;
+        }
         // wrap antes de tudo: x e x + C caem no mesmo ponto exato, sem erro de ponto flutuante
         long wx = PlanetMath.wrapX(planet, blockX);
         double[] p = new double[3];
@@ -171,10 +182,16 @@ public final class ParametricTerrain implements PlanetTerrain {
             height += volcano[0];
         }
 
-        // Parede polar: platô alto que fecha a calota antes do limite de |Z|
+        // Parede polar: platô alto que fecha a calota antes do limite de |Z|. No cubo não há parede nem calota
+        // intransponível: a latitude é a real (fração de 90°) e só a calota de gelo/terra alta usa cap_start.
         TerrainParameters.Polar polar = relief.polar();
-        double lat = Math.min(1.0, Math.abs((double) blockZ) / maxLatBlocks);
-        height += smoothstep(polar.wallStart(), 1.0, lat) * amplitude * polar.wallHeight();
+        double lat;
+        if (cube != null) {
+            lat = Math.min(1.0, Math.abs(Math.asin(Math.max(-1.0, Math.min(1.0, py)))) / (Math.PI / 2.0));
+        } else {
+            lat = Math.min(1.0, Math.abs((double) blockZ) / maxLatBlocks);
+            height += smoothstep(polar.wallStart(), 1.0, lat) * amplitude * polar.wallHeight();
+        }
 
         height = Math.max(planet.seaLevel() + relief.minAboveSea(), Math.min(relief.maxHeight(), height));
 

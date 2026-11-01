@@ -99,6 +99,11 @@ final class FlightDevtest {
         return MILESTONES.contains(milestone);
     }
 
+    /** Esquece um marco já atingido (um cenário que repete a etapa espera por ele de novo). */
+    static void forget(String milestone) {
+        MILESTONES.remove(milestone);
+    }
+
     static void mark(String milestone) {
         if (MILESTONES.add(milestone)) {
             SpaceHorizons.LOGGER.info("{}MARCO '{}' no tick {} do voo {}", TAG, milestone, totalTicks, variant);
@@ -320,6 +325,13 @@ final class FlightDevtest {
 
     /** O cruzeiro é na dimensão da Terra (cenário jumpe) e não no espaço. */
     private static volatile boolean cruiseOnEarth;
+    /** Modo do SAS do foguete em cruzeiro no espaço (autoteste {@code pilotsky}: Stabilize, como no voo do usuário). */
+    private static volatile SasMode cruiseSas = SasMode.OFF;
+
+    /** Liga o SAS do cruzeiro no espaço nesse modo. */
+    static void setCruiseSas(SasMode mode) {
+        cruiseSas = mode;
+    }
     /** Altitude (sobre o nível do mar) do cruzeiro na Terra: acima do contato com o chão (400) e abaixo da saída antecipada (1.000). */
     private static final double EARTH_CRUISE_ALTITUDE = 700.0;
 
@@ -387,7 +399,7 @@ final class FlightDevtest {
                     SpaceClock.ticks(rocket.level()), CLOCK_RATE);
         } else {
             rocket.flight().devtestSetSpaceState(new Local(at.x, at.y, at.z, cruiseCommand, 0.0, 0.0),
-                    SpaceClock.ticks(rocket.level()), CLOCK_RATE);
+                    SpaceClock.ticks(rocket.level()), CLOCK_RATE, cruiseSas);
         }
         if (++cruiseTicks % 100 == 0) {
             SpaceHorizons.LOGGER.info("{}CRUZEIRO tick {}: foguete em ({}, {}, {}) segurado={} comando={} b/tick (alvo de deslocamento {})", TAG, cruiseTicks,

@@ -3,6 +3,7 @@ package com.spacehorizons.client.rocket;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.rocket.RocketEntity;
 import com.spacehorizons.rocket.RocketPortrait;
+import com.spacehorizons.ship.deck.DeckFrame;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -61,13 +62,35 @@ public final class RocketCamera {
         if (portrait.isEmpty()) {
             return null;
         }
+        // a pose do casco do quadro (a linha do tempo do foguete ou o vanilla): o olho, o desenho e o céu leem a mesma
+        DeckFrame frame = rocket.deckFrameAt(partialTick);
         Direction front = portrait.get(portrait.cockpit()).getValueOrElse(com.spacehorizons.rocket.RocketCockpitBlock.FACING, Direction.NORTH);
         Vector3f local = new Vector3f(portrait.cockpit().getX() + 0.5F, portrait.cockpit().getY() + 0.5F, portrait.cockpit().getZ() + 0.5F)
                 .sub(rocket.pivotLocal()).add(CockpitCamera.windowEye(front.getStepX(), front.getStepZ()));
-        Quaternionf attitude = new Quaternionf();
-        rocket.orientation(partialTick, attitude);
-        attitude.transform(local);
-        return rocket.getPosition(partialTick).add(local.x(), local.y(), local.z());
+        new Quaternionf(frame.attitude()).transform(local);
+        return new Vec3(frame.cx() + local.x(), frame.cy() + local.y(), frame.cz() + local.z());
+    }
+
+    /**
+     * Terceira pessoa: quanto a câmera tem de se deslocar para o pivô dela, o assento do piloto, ser o da pose do casco do quadro e não o do jogador
+     * que o vanilla interpola entre ticks. Com a linha do tempo do foguete valendo, o casco é desenhado ~2 ticks do servidor atrás (a 85 blocos por
+     * tick, 170 blocos): sem esta correção a câmera ficaria onde o casco estava, e o foguete andaria na tela. Null sem o que corrigir (não está
+     * sentado, primeira pessoa, ou a pose é a do vanilla).
+     */
+    public static Vec3 thirdPersonShift(float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        RocketEntity rocket = cameraRocket(mc);
+        if (rocket == null || mc.options.getCameraType().isFirstPerson() || rocket.portrait().isEmpty()) {
+            return null;
+        }
+        double clientTick = rocket.clientTickAt(partialTick);
+        DeckFrame frame = rocket.smoothFrame(clientTick);
+        if (frame == null) {
+            return null;
+        }
+        LocalPlayer player = (LocalPlayer) mc.getCameraEntity();
+        Vec3 seat = rocket.passengerPositionAt(new Vec3(frame.cx(), frame.cy(), frame.cz()), frame.attitude(), player);
+        return seat.subtract(player.getPosition(partialTick));
     }
 
     /** Sem mão nem item do jogador na primeira pessoa: ele pilota, e a mão apareceria flutuando dentro do cockpit. */

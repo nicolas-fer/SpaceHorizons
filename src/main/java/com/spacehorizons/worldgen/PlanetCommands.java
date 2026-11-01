@@ -7,6 +7,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.Planets;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
 import com.spacehorizons.planet.map.PlanetMapService;
 import com.spacehorizons.space.SolarSystem;
 import com.spacehorizons.space.SpaceClock;
@@ -68,6 +69,12 @@ final class PlanetCommands {
                                 .then(Commands.argument("x", IntegerArgumentType.integer())
                                         .then(Commands.argument("z", IntegerArgumentType.integer())
                                                 .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.MERCURY,
+                                                        IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "z"))))))
+                        .then(Commands.literal("cubetest")
+                                .executes(ctx -> gotoSurface(ctx.getSource(), Planets.CUBETEST, 0, 0))
+                                .then(Commands.argument("x", IntegerArgumentType.integer())
+                                        .then(Commands.argument("z", IntegerArgumentType.integer())
+                                                .executes(ctx -> gotoSurface(ctx.getSource(), Planets.CUBETEST,
                                                         IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "z"))))))
                         .then(Commands.literal("space")
                                 .executes(ctx -> gotoSpace(ctx.getSource(), null))
@@ -141,7 +148,8 @@ final class PlanetCommands {
                     + ": crie um mundo novo com o tipo \"Space Horizons\""));
             return 0;
         }
-        int limit = planet.maxLatitudeBlocks() - 2;
+        // a barreira polar é do cilindro; o cubo-esfera não tem calota (as faces cobrem toda a esfera)
+        int limit = PlanetGeometries.isCube(planet) ? Integer.MAX_VALUE : planet.maxLatitudeBlocks() - 2;
         int cz = Math.max(-limit, Math.min(limit, z));
         int y = PlanetMapService.landingY(level, x, cz);
         player.teleportTo(level, x + 0.5, y, cz + 0.5, Set.<Relative>of(), player.getYRot(), player.getXRot(), false);

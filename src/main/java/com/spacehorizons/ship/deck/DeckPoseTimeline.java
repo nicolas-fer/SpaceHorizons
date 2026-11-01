@@ -37,10 +37,19 @@ public final class DeckPoseTimeline {
     /** Se o pacote chega com o deslocamento mais de tantos ticks (o atraso do desenho) acima do atual, o tempo mostrado passou da pose mais nova: vai direto ao novo. */
     static final double SNAP_UP_TICKS = DELAY_TICKS;
     private static final int CAPACITY = 32;
-    /** Sem pacote por tantos ticks, a linha do tempo está velha e o desenho volta ao do vanilla. */
-    private static final double STALE_TICKS = 10.0;
+    /**
+     * Sem pacote por tantos ticks, a linha do tempo está velha e o desenho volta ao do vanilla. Um servidor que engasga (geração de terreno, Distant
+     * Horizons) fica meio segundo ou mais sem mandar nada e depois recupera os ticks de uma vez: com 10 ticks a linha do tempo desligava a cada
+     * engasgo e o céu e o casco trocavam de fonte (e misturavam) a cada vez, o tremor de volta; segurando a última pose até 2 s o piloto vê o foguete
+     * e o céu parados juntos e retomando juntos.
+     */
+    private static final double STALE_TICKS = 40.0;
 
-    private record Sample(int stamp, double x, double y, double z, double qx, double qy, double qz, double qw) {
+    /**
+     * Uma pose do servidor. {@code vx..vz} é a posição real no espaço (em I, NaN fora do espaço) e {@code clock} o relógio do céu desse tick (NaN
+     * se o servidor não mandou): o céu do piloto lê os dois na mesma linha do tempo da atitude ({@link #sampleSky}).
+     */
+    private record Sample(int stamp, double x, double y, double z, double qx, double qy, double qz, double qw, double vx, double vy, double vz, double clock) {
     }
 
     private final ArrayDeque<Sample> samples = new ArrayDeque<>();
@@ -49,6 +58,14 @@ public final class DeckPoseTimeline {
 
     /** Uma pose chegou: o tick do servidor em que valeu, a posição, a atitude e o tempo do cliente (ticks, com fração) da chegada. */
     public void record(int stamp, double x, double y, double z, Quaternionfc attitude, double arrivalTick) {
+        this.record(stamp, x, y, z, attitude, arrivalTick, Double.NaN, Double.NaN, Double.NaN, Double.NaN);
+    }
+
+    /**
+     * Uma pose chegou com a posição real no espaço (em I) e o relógio do céu do tick do servidor (NaN no que não se aplica): o céu do piloto os lê no
+     * mesmo instante da atitude, e a atitude, a posição e o relógio nunca andam em tempos diferentes.
+     */
+    public void record(int stamp, double x, double y, double z, Quaternionfc attitude, double arrivalTick, double vx, double vy, double vz, double clock) {
         Sample last = this.samples.peekLast();
         if (last != null && stamp <= last.stamp) {
             return;
@@ -69,7 +86,7 @@ public final class DeckPoseTimeline {
         }
         this.lastArrival = arrivalTick;
         Quaterniond q = new Quaterniond(attitude.x(), attitude.y(), attitude.z(), attitude.w()).normalize();
-        this.samples.addLast(new Sample(stamp, x, y, z, q.x, q.y, q.z, q.w));
+        this.samples.addLast(new Sample(stamp, x, y, z, q.x, q.y, q.z, q.w, vx, vy, vz, clock));
         while (this.samples.size() > CAPACITY) {
             this.samples.removeFirst();
         }
@@ -133,6 +150,23 @@ public final class DeckPoseTimeline {
         Sample b = pair[1];
         double t = a == b ? 0.0 : Math.max(0.0, Math.min(1.0, (this.serverTimeAt(clientTick) - a.stamp) / (b.stamp - a.stamp)));
         return new Quaterniond(a.qx, a.qy, a.qz, a.qw).slerp(new Quaterniond(b.qx, b.qy, b.qz, b.qw), t, new Quaterniond());
+    }
+
+    /**
+     * O que o céu do piloto precisa no tempo do cliente {@code clientTick}: {x, y, z, relógio}, a posição real no espaço (em I; NaN se o foguete não está
+     * estacionado) e o relógio do céu, interpolados linearmente entre os dois ticks do servidor em volta de {@link #serverTimeAt}. Null se não há
+     * amostras ou o servidor não mandou o relógio.
+     */
+    public double @Nullable [] sampleSky(double clientTick) {
+        double serverTime = this.serverTimeAt(clientTick);
+        Sample[] pair = this.pair(serverTime);
+        if (pair == null || Double.isNaN(pair[0].clock) || Double.isNaN(pair[1].clock)) {
+            return null;
+        }
+        Sample a = pair[0];
+        Sample b = pair[1];
+        double t = a == b ? 0.0 : Math.max(0.0, Math.min(1.0, (serverTime - a.stamp) / (b.stamp - a.stamp)));
+        return new double[] {a.vx + (b.vx - a.vx) * t, a.vy + (b.vy - a.vy) * t, a.vz + (b.vz - a.vz) * t, a.clock + (b.clock - a.clock) * t};
     }
 
     /** As duas amostras em volta do tempo do servidor {@code serverTime} (a mesma duas vezes nas pontas); null se vazia. */
