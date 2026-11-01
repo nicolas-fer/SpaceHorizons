@@ -29,6 +29,23 @@
         }
       }
     },
+    "spacehorizons:cubetest": {
+      "type": "spacehorizons:cubetest",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:cubetest",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:cubetest",
+          "biomes": {
+            "regolith": "spacehorizons:lunar",
+            "mare": "spacehorizons:lunar",
+            "highland": "spacehorizons:lunar",
+            "crater_floor": "spacehorizons:lunar"
+          }
+        }
+      }
+    },
     "spacehorizons:mars": {
       "type": "spacehorizons:mars",
       "generator": {

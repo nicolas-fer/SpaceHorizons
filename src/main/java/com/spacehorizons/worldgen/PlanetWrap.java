@@ -4,6 +4,8 @@ import java.util.Set;
 
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.Planets;
+import com.spacehorizons.planet.geometry.CubeGeometry;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,6 +36,12 @@ final class PlanetWrap {
     static void onLevelTick(ServerLevel level) {
         PlanetDefinition planet = Planets.forLevel(level).orElse(null);
         if (planet == null) {
+            return;
+        }
+        CubeGeometry cube = PlanetGeometries.cubeOf(planet);
+        if (cube != null) {
+            // cubo-esfera: as arestas teletransportam (FaceCrossing); não há costura em X nem calota polar
+            FaceCrossing.onLevelTick(level, cube);
             return;
         }
         boolean mirror = level.getGameTime() % MIRROR_INTERVAL == 0;

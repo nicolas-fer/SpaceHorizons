@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 31/10/2026.
+Última atualização: 01/11/2026.
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -11,7 +11,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
-| 🟡 | **Planetas em cubo-esfera, F0 e F1 (spike)**: trocar o cilindro (x dá a volta, calota nos polos) por 6 faces com polos de verdade, face de lado C/4 (raio e física orbital idênticos), projeção equiangular, 12 arestas por teletransporte com zona fantasma, mistura de ruído na aresta e nos cantos (Terra), cubo só em mundos novos (preset), cilindro como legado. Fases F0 a F6 com autotestes `cubecross`, `cubecorner`, `cubeseam`, `cubefly`, `cubetransfer`, `cubeworld`, `cubemap`. Decisões do usuário (31/10/2026): D1 sim, começando por F0 e F1 como spike; D3 céu contínuo; D5 só mundos novos; D7 polos jogáveis e frios; as demais seguem a recomendação do plano de forma provisória (ver "Decisões em aberto"). | `docs/PLANO_CUBO_ESFERA.md` |
+| 🟡 | **Planetas em cubo-esfera, F0 e F1 (spike)** (01/11/2026): F0 ✅ (matemática pura, `./gradlew test`: ida e volta 3e-11 bloco, tabelas 1.2 e 1.3 reproduzidas, conformal medido, 55 ns por conversão; D2 equiangular se mantém). F1 🧪: dimensão `cubetest` (S = 4.096), `FaceCrossing`, zona fantasma, `goto cubetest`, autotestes `cubecross` e `cubecorner` prontos; em jogo só rodou `cubecross` nos 3 percursos do cinturão (0 falhas em 38 verificações); faltam o polo, o canto, as regras da zona fantasma, `cubecorner`, os prints e a regressão curta (`mars`, `skydiscs`, `shipseam`), suspensos a pedido do usuário. Decisões do usuário (31/10/2026): D1 sim, D3 céu contínuo, D5 só mundos novos, D7 polos jogáveis e frios; as demais seguem o plano de forma provisória. | `docs/PLANO_CUBO_ESFERA.md` (seção 10) |
 | ✅ | **Céu tremendo ao pilotar no espaço** (31/10/2026, mesclado no `main`): o céu (relógio do mundo) e a câmera (atitude por pacote) andavam em tempos diferentes quando o servidor integrado engasga; a pose do foguete com piloto sentado passou para a linha do tempo do servidor (`POSE_STAMP` com relógio do céu e posição virtual), o céu do piloto lê dela (`PilotSky`), e o olho (1ª pessoa), o pivô (3ª) e o casco leem a mesma pose. Autoteste `pilotsky` 16/0 (antes da correção: 1ª pessoa com engasgos 3,7 px, 3ª 1,4 px; depois 0,000 e 0,008 px); regressão: shipdeckreal 27/0, shipdeckuse 30/0, shipseam 46/0, shipsky 57/0, shipeva 23/0, shipanchor 38/0, shipdescent 58/0, skydiscs 9/0 (na repetição); shipflight 29/1 (o censo de eclusas, 8 contra 4, falha igual no `main`). Pendências: piso de ~0,45 px na 3ª pessoa quando o yaw da câmera passa por 0 (precisão do float do vanilla), 2 ticks de atraso do desenho, dois clientes não testado. | `docs/PLANO_NAVES.md` ("Céu do piloto") |
 | 🟡 | **Planetas distantes, F2: pouso em Vênus e Mercúrio**: dimensões `venus` e `mercury` pelo gerador de planetas, zonas de espaço, atmosfera densa de Vênus (densidade 4) na física de voo com paraquedas e calor, pouso a motor em Mercúrio, traje de temperatura; autotestes `venusland` e `mercuryland`. Em duas rodadas (dimensões e atmosfera; pousos e traje). | `docs/PLANO_PLANETAS_DISTANTES.md` |
 | 🧪 | **DH sem LOD no espaço e no estaleiro** (31/10/2026): gerador de LOD vazio (colunas de ar) registrado nos levels `spacehorizons:space` e `spacehorizons:shipyard` e quadros do DH cancelados ali (`DhLodPolicy`, `EmptyLodGenerator`, `DhIntegration`); planetas intactos. Autoteste `dhvazio` 3/0 (Terra desenha 1.143 quadros, espaço cancela 1.736 e desenha 0, Lua desenha 2.332). Pendente: o DH ainda faz ~140 pedidos por 15 s ao gerador vazio no espaço (cada um vira coluna de ar na hora); zerar exigiria desligar a geração de longe, opção global do jogador. Rodar `dhvazio` não faz parte da regressão padrão. | `src/main/java/com/spacehorizons/dh/` |
@@ -40,7 +40,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 ## Próximos passos (em ordem)
 
 1. Planetas distantes, F2 (`docs/PLANO_PLANETAS_DISTANTES.md`): pouso em Vênus (atmosfera densa, paraquedas e calor) e em Mercúrio (sem ar, pouso no motor), com os JSON e as dimensões dos dois corpos.
-2. Cubo-esfera (`docs/PLANO_CUBO_ESFERA.md`): F0 (matemática pura, `./gradlew test`) e F1 (spike na dimensão de teste `cubetest`, autotestes `cubecross` e `cubecorner`). A conversão dos corpos reais (F4) espera o merge da F2 dos planetas distantes e vem antes de Júpiter, luas e Ceres.
+2. Cubo-esfera (`docs/PLANO_CUBO_ESFERA.md`): terminar a verificação em jogo da F1 (`runClientTestCubecross`, `runClientTestCubecorner`, regressão curta) e, se passar, F2. A conversão dos corpos reais (F4) espera o merge da F2 dos planetas distantes e vem antes de Júpiter, luas e Ceres.
 
 ## Mapa geral
 

@@ -36,6 +36,13 @@ public final class Planets {
      */
     public static final PlanetDefinition MARS = register("mars");
 
+    /**
+     * Planeta de TESTE do cubo-esfera (spike F1 de {@code docs/PLANO_CUBO_ESFERA.md}): face de 4.096 blocos, R ≈ 2.608, relevo da Lua,
+     * dimensão {@code spacehorizons:cubetest}. Fica FORA de {@link #ALL}: não é um corpo do jogo, só existe no catálogo para o
+     * gerador de planetas e as consultas por tipo de dimensão acharem os parâmetros.
+     */
+    public static final PlanetDefinition CUBETEST = register("cubetest");
+
     public static final List<PlanetDefinition> ALL = List.of(EARTH, MOON, MARS);
 
     private Planets() {

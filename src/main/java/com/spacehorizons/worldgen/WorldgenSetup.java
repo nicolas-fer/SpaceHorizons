@@ -50,6 +50,7 @@ public final class WorldgenSetup {
                 PlanetGravity.onLevelTick(level);
             }
         });
+        GhostZone.register();
         NeoForge.EVENT_BUS.addListener(EntityJoinLevelEvent.class,
                 event -> PlanetGravity.onEntityJoin(event.getLevel(), event.getEntity()));
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class,
