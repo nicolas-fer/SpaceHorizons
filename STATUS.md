@@ -168,9 +168,6 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | D7 | Batida de nave grande: o que acontece com os blocos (caixas de destroços)? | `docs/PLANO_NAVES.md` |
 | D8 | Luz do sol nas janelas e luz do céu dentro da nave | `docs/PLANO_NAVES.md` |
 | A2 a A4 | Nave andável no planeta: interações em movimento, custo da âncora, limite de velocidade do convés | `docs/PLANO_NAVE_ATMOSFERA.md` |
-| Ceres: dia | Provisório, segue a recomendação até o usuário dizer outra coisa: dia de **24.000 ticks** em vez dos 9.070 do plano (com 9.070 o equador anda a 5,3 b/t, mais que a órbita rasante de 4,2 e perto do escape de 6,0). Alternativa: manter 9.070 e operar em latitude alta | `docs/PLANO_PLANETAS_DISTANTES.md` ("F4: resultado") |
-| Ceres: gravidade a pé | Provisório: piso de **0,05 g** para o jogador a pé (com a real, 0,029 g, o vanilla zera a velocidade abaixo de 0,003 b/t e o jogador paira); o foguete usa a real. Alternativa: mixin na regra dos 0,003 | idem |
-| Ceres: teto de salto | Provisório: **7 blocos** (como na Lua); vale também para Europa, Ganimedes e Calisto, que passavam disso | idem |
 | Cubo D2 | Provisório, segue a recomendação até o usuário dizer outra coisa: Projeção (recomendo equiangular; conformal só medido na F0) | `docs/PLANO_CUBO_ESFERA.md` |
 | Cubo D4 | Provisório, segue a recomendação até o usuário dizer outra coisa: Disposição das faces (recomendo lacuna uniforme, 12 arestas por teletransporte, em vez da faixa contígua do NMS) | `docs/PLANO_CUBO_ESFERA.md` |
 | Cubo D6 | Provisório, segue a recomendação até o usuário dizer outra coisa: Lado da face S = C/4 múltiplo de 16 e ajustar Io, Europa, Ganimedes e Ceres para C múltiplo de 64 (recomendo sim) | `docs/PLANO_CUBO_ESFERA.md` |

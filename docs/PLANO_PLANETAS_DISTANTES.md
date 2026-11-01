@@ -45,6 +45,9 @@ de transferência real sai do planejador em jogo e prevalece sobre esta tabela.
 | D18 | O Δv de captura em Júpiter vale **±3 b/t da estimativa do `Planner`**, e não 49,6 | `jupitertrip` confere contra a estimativa (o 49,6 fica como valor do plano de Hohmann) |
 | D19 | As luas de Júpiter existem **nos dois presets** (cubo e cilindro legado) | o JSON é um só; `PlanetResourcesTest` exige todo corpo de `Planets.ALL` nos dois |
 | D20 | **Júpiter não tem trava de Tier 2**: só o Δv limita | a regra de tiers é orçamento de Δv, sem trava no jogo |
+| D21 | Dia de Ceres de **24.000 ticks** (não 9.070) | o equador não passa da órbita rasante; decolar e pousar valem em qualquer latitude |
+| D22 | Ceres: **piso de 0,05 g para o jogador a pé**; o foguete usa a gravidade real (0,029 g) | evita o jogador pairando pela regra do vanilla que zera velocidades abaixo de 0,003 b/t |
+| D23 | **Teto de salto de 7 blocos** em todo corpo de gravidade baixa (Lua, Ceres, Europa, Ganimedes, Calisto) | substitui a parte "salto com teto" da D14 |
 
 Regra de tiers (resumo): Mercúrio e Vênus, só ida com o foguete grande do Tier 1; ida e volta com o nuclear (Tier 2). Ceres,
 Tier 2 (D5). Júpiter, Tier 2. Luas: ida com o nuclear, ida e volta só com fusão (D16).
