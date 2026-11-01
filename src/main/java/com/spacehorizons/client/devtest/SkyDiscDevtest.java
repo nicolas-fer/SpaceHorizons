@@ -82,7 +82,8 @@ final class SkyDiscDevtest {
         }
         double half = Math.max(radiusPx * 1.15, 4.0) + 8.0;
         ShipSeeDevtest.Box region = new ShipSeeDevtest.Box(center[0] - half, center[1] - half, center[0] + half, center[1] + half, 0, center[0], center[1]);
-        ShipSeeDevtest.Box measured = ShipSeeDevtest.diff(base, with, 40, region);
+        // o maior componente conexo: um pixel solto fora do disco (visto em a1_venus_terra_entardecer: o disco certo e a caixa alargada por um pixel) não conta
+        ShipSeeDevtest.Box measured = ShipSeeDevtest.diffLargest(base, with, 40, region);
         if (measured == null) {
             ShipDevtest.check("SKYDISC " + name + ": o disco aparece no quadro", false, head + String.format(Locale.ROOT, "; esperado o centro em (%.0f, %.0f) e nada mudou", center[0], center[1]));
             return;

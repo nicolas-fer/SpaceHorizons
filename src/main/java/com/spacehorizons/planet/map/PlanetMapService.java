@@ -56,8 +56,15 @@ public final class PlanetMapService {
     /** Cancelamento do bake em andamento; cada start() cria o seu, para um bake antigo não ser religado por um mundo novo. */
     private static volatile AtomicBoolean cancel = new AtomicBoolean();
     private static volatile @Nullable MinecraftServer server;
+    /** Segundos do último bake (do zero, sem cache) deste processo; -1 se ainda não houve (diagnóstico do autoteste). */
+    private static volatile double lastBakeSeconds = -1.0;
 
     private PlanetMapService() {
+    }
+
+    /** Segundos do último bake do mapa neste processo, ou -1 (carregado do cache ou ainda não calculado). */
+    public static double lastBakeSeconds() {
+        return lastBakeSeconds;
     }
 
     @SubscribeEvent
@@ -67,11 +74,6 @@ public final class PlanetMapService {
         }
         PlanetDefinition planet = Planets.forLevel(level).orElse(null);
         if (planet == null || planet.style() != TerrainStyle.EARTH || STARTED.putIfAbsent(planet, Boolean.TRUE) != null) {
-            return;
-        }
-        if (PlanetGeometries.isCube(planet) && PlanetGeometries.isRealBody(planet)) {
-            // F4 do cubo: o mapa global é equirretangular (cilindro); o mapa por face vem na F5. Até lá a vista de longe usa o terreno de reserva.
-            SpaceHorizons.LOGGER.info("Mapa de {}: mundo em cubo-esfera, sem mapa global (mapa por face na F5 do plano do cubo)", planet.id());
             return;
         }
         start(level, planet);
@@ -113,31 +115,38 @@ public final class PlanetMapService {
         AtomicBoolean myCancel = new AtomicBoolean();
         cancel = myCancel;
         long seed = level.getSeed();
+        // F5 do cubo: no cubo o mapa são seis grades de face (a impressão digital inclui a geometria, então um cache de outra forma não vale)
+        boolean cube = PlanetGeometries.isCube(planet) && PlanetGeometries.isRealBody(planet);
         String fingerprint = generator.getClass().getName() + "#v" + GENERATOR_VERSION + "#"
                 + Integer.toHexString(java.util.Objects.hash(planet.maxLatitudeBlocks(), planet.seaLevel(),
-                        planet.circumferenceBlocks(), SeamMath.DEFAULT_HALF_BAND));
+                        planet.circumferenceBlocks(), SeamMath.DEFAULT_HALF_BAND)) + (cube ? "#cube" + PlanetMap.DEFAULT_CUBE_CELLS : "");
         Path file = current.getWorldPath(LevelResource.DATA).resolve(CACHE_DIR).resolve("planetmap_" + planet.id().getPath() + ".bin");
         PlanetMapBaker baker = new PlanetMapBaker(planet, generator, level.getChunkSource().randomState(),
                 level.getMinY(), level.getHeight());
 
-        Thread thread = new Thread(() -> run(current, planet, baker, seed, fingerprint, file, myCancel), "SpaceHorizons-PlanetMap");
+        Thread thread = new Thread(() -> run(current, planet, baker, seed, fingerprint, file, myCancel, cube), "SpaceHorizons-PlanetMap");
         thread.setDaemon(true);
         thread.setPriority(Thread.MIN_PRIORITY + 1);
         thread.start();
     }
 
     private static void run(MinecraftServer owner, PlanetDefinition planet, PlanetMapBaker baker, long seed,
-            String fingerprint, Path file, AtomicBoolean myCancel) {
+            String fingerprint, Path file, AtomicBoolean myCancel, boolean cube) {
         try {
-            PlanetMap map = loadCache(planet, seed, fingerprint, file);
+            PlanetMap map = loadCache(planet, seed, fingerprint, file, cube);
             byte[] bytes = null;
             if (map == null) {
-                int width = PlanetMap.DEFAULT_WIDTH;
-                SpaceHorizons.LOGGER.info("Mapa de {}: calculando {}x{} a partir do gerador do mundo (em background)",
-                        planet.id(), width, PlanetMap.rowsFor(planet, width));
+                int width = cube ? PlanetMap.DEFAULT_CUBE_CELLS : PlanetMap.DEFAULT_WIDTH;
+                if (cube) {
+                    SpaceHorizons.LOGGER.info("Mapa de {}: calculando 6 faces de {}x{} células a partir do gerador do mundo (em background)",
+                            planet.id(), width, width);
+                } else {
+                    SpaceHorizons.LOGGER.info("Mapa de {}: calculando {}x{} a partir do gerador do mundo (em background)",
+                            planet.id(), width, PlanetMap.rowsFor(planet, width));
+                }
                 long start = System.nanoTime();
                 int[] lastPercent = {-1};
-                map = baker.bake(seed, width, fingerprint, fraction -> {
+                java.util.function.DoubleConsumer progress = fraction -> {
                     int percent = (int) (fraction * 100.0);
                     synchronized (lastPercent) {
                         if (percent / 10 != lastPercent[0] / 10) {
@@ -145,14 +154,17 @@ public final class PlanetMapService {
                             SpaceHorizons.LOGGER.info("Mapa de {}: {}%", planet.id(), percent);
                         }
                     }
-                }, myCancel);
+                };
+                map = cube ? baker.bakeCube(seed, width, fingerprint, progress, myCancel)
+                        : baker.bake(seed, width, fingerprint, progress, myCancel);
                 if (map == null) {
                     SpaceHorizons.LOGGER.info("Mapa de {}: cálculo cancelado", planet.id());
                     return;
                 }
                 bytes = map.serialize();
+                lastBakeSeconds = (System.nanoTime() - start) / 1.0e9;
                 SpaceHorizons.LOGGER.info("Mapa de {}: pronto em {} s ({} KiB comprimido)", planet.id(),
-                        String.format("%.1f", (System.nanoTime() - start) / 1.0e9), bytes.length / 1024);
+                        String.format("%.1f", lastBakeSeconds), bytes.length / 1024);
                 saveCache(file, bytes);
             }
             if (bytes == null) {
@@ -178,14 +190,16 @@ public final class PlanetMapService {
         });
     }
 
-    private static @Nullable PlanetMap loadCache(PlanetDefinition planet, long seed, String fingerprint, Path file) {
+    private static @Nullable PlanetMap loadCache(PlanetDefinition planet, long seed, String fingerprint, Path file, boolean cube) {
         if (!Files.isRegularFile(file)) {
             return null;
         }
         try {
             byte[] bytes = Files.readAllBytes(file);
             PlanetMap.Header header = PlanetMap.readHeader(bytes);
-            if (header == null || !header.matches(planet, seed, PlanetMap.DEFAULT_WIDTH, fingerprint)) {
+            boolean valid = header != null && (cube ? header.matchesCube(seed, PlanetMap.DEFAULT_CUBE_CELLS, fingerprint)
+                    : header.matches(planet, seed, PlanetMap.DEFAULT_WIDTH, fingerprint));
+            if (!valid) {
                 SpaceHorizons.LOGGER.info("Mapa de {}: cache em disco não vale mais (semente, tamanho ou gerador mudou), recalculando", planet.id());
                 return null;
             }

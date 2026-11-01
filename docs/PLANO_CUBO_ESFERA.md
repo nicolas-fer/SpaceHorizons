@@ -5,6 +5,8 @@ cliente de teste rodado. Os números de geometria (seção 1) foram calculados n
 fórmula da projeção equiangular); os de custo e de tempo de jogo são estimativas e estão marcados. Todo número medido em jogo
 nas fases prevalece sobre esta tabela (a regra dos outros planos).
 
+**Atualização de 01/11/2026 (F5):** a vista de longe do cubo (malha orbital, mapa por face, esfera vista de outro corpo, DH) está na **seção 14**.
+
 **Atualização de 01/11/2026:** F0 e F1 (spike) implementadas no branch `cubo-esfera`; a F0 está verde e a F1 tem o código e os
 autotestes prontos, com a verificação em jogo parcial. Resultados, números e desvios do texto acima na **seção 10**.
 
@@ -671,3 +673,47 @@ Corpos reais no cubo-esfera: Terra, Lua, Marte, Vênus e Mercúrio, em mundos no
 - Veios de minério são função do plano (x, y, z): não casam pelas arestas, debaixo da terra (a mesma limitação da costura em X).
 - `skydiscs` 8/1 nas duas execuções no legado: em `a1_venus_terra_entardecer` o disco está certo (2.009 pixels, centro a 0,5 px), mas um pixel solto em (1315, 664) muda entre o quadro com e sem discos e alarga a caixa 3,5 px além do alcance; no `main` o mesmo trecho deu 9/0. Não foi achada relação com a F4 (o legado não mudou); é a medição por caixa de pixels que precisa ignorar pixel isolado.
 - A subida real até a órbita e a descida de 2.000 de altitude em jogo (pendência da F3) agora são possíveis nos corpos reais; não foram feitas nesta rodada (só conta pura e o `cubefly`).
+
+---
+
+## 14. F5 do cubo: resultado (01/11/2026)
+
+Vista de longe do mundo em cubo-esfera: malha orbital, mapa global da Terra, esfera vista de outro corpo e DH. O cilindro (legado) segue a mesma conta de antes (`PlanetMeshProjection.Chart` repete a fórmula antiga linha por linha; o shader recebe o mesmo quadro).
+
+**O que mudou no código**
+
+| Peça | Mudança |
+|---|---|
+| `client/planetmesh/PlanetMeshProjection` | novo `Chart` (uma por malha construída): a carta fixa do cubo é a própria esfera. A direção do vértice no referencial da câmera é levada ao corpo-fixo pelo quadro `Q` do nadir (`CubeGeometry.frameOnFace`) e vira (face, x, z) por `fromDirection`. Na faixa de transição a mistura é em DIREÇÃO, entre a carta da face da câmera estendida (a de chunks e do DH, dentro da zona fantasma) e a fixa. Com peso 0 o ponto é o do plano, exatamente o que chunks e DH mostram. `slip(θ, φ)` mede o deslizamento entre as duas cartas; `shaderFrame` entrega o quadro do nadir. |
+| `client/planetmesh/PlanetMeshGeometry`, `PlanetMeshRenderer`, `planet_mesh.vsh/.fsh` | `fill` constrói o `Chart` uma vez; `shadeVertex` não dá a volta em X nem aplica a calota do plano no cubo (a calota vem do terreno, por latitude real). O UBO troca `MeshFrame` (sen/cos de lat e lon) por três vetores (`FrameA/B/C`, colunas do quadro do nadir na ordem (z, y, x) do corpo-fixo); no cilindro os três vetores são a mesma rotação de lat/lon de antes (teste de igualdade com a fórmula antiga). |
+| `planet/map/PlanetMap`, `PlanetMapBaker`, `PlanetMapService`, `PlanetMapTerrain`, `PlanetTerrains` | mapa por face: 6 grades de 513 x 513 nós (512 células de 320 blocos, `PlanetMap.forCube`), nós no plano da dimensão; consulta leva o ponto do plano (zona fantasma incluída) à face canônica e interpola; formato serializado 2 (o do cilindro continua o 1, byte a byte; cabeçalho diz a forma); a impressão digital do cache inclui `#cube512`. O mapa global da Terra no cubo, desligado na F4, está religado. `PlanetTerrains.setMap` escolhe o terreno pela forma do mapa. |
+| `client/space/BodyMeshGeometry`, `BodyMeshCache` | no cubo a esfera vista de outro corpo são 6 grades de N x N células (`N = segments / 4`, a mesma resolução no equador), na projeção equiangular do cubo; o vértice (face, a, b) é o ponto do plano e o terreno é amostrado nele (mesma `shadeVertex`). |
+| `dh/PlanetLodGenerator` | a forma do terreno vem do tipo de dimensão do próprio nível (o gerador pode ser registrado antes de a forma da sessão chegar ao cliente); o terreno do cubo já é função da direção do ponto do plano, inclusive na zona fantasma e na lacuna. |
+| Autoteste | `cubemap` (`CubeMapDevtest`), em `regressionSuites`; `-PshPreset=cube` fixo para ele. `PlanetMapService.lastBakeSeconds()` serve de gancho de medição. `ShipSeeDevtest.diffLargest`: a medição do `skydiscs` agora usa o maior componente conexo (vizinhança de 8) dos pixels que mudaram, sem tocar nos limites de centro e tamanho. Testes unitários novos: `CubeMeshProjectionTest` (9), `PlanetMapCubeTest` (6), `CubeBodyMeshGeometryTest` (4). |
+
+**Resultados** (um cliente por vez, 01/11/2026; `./gradlew test build` verde)
+
+| Critério | Medido |
+|---|---|
+| `cubemap` no cubo | 8 passaram, 0 falharam (6 min 49 s a tarefa): forma do mundo, 6 faces de 513 x 513 nós de 320 blocos, 48 nós (6 faces: cantos, centro e sorteados) iguais à altura do gerador do mundo, consulta no centro da face igual ao nó, altura contínua dos dois lados de uma aresta (70,98 contra 70,95), bake no tempo |
+| Bake dos 6 mapas | **151,4 s** (3.863 KiB comprimido) contra o limite de 166,8 s (1,2 x os ~139 s do cilindro): 1,09 x. O cubo tem 1,58 milhão de nós contra 1,63 milhão do cilindro; o extra vem da faixa de mistura nas arestas (2 a 3 avaliações do ruído) |
+| Prints a 1.000, 5.000 e 15.000 de altitude sobre o centro da face 0, o meio de uma aresta, um canto e o polo norte | 12 prints, mais a Lua a 5.000 e a Terra do espaço (polo e equador): continentes do mapa no lugar certo, sem emenda visível nas arestas e nos cantos, horizonte contínuo, sem buraco entre a malha e o chão |
+| Vão entre a malha e chunks/LOD (≤ 2 blocos) | 0 bloco: dentro do alcance de chunks/DH o peso é 0 e a malha amostra exatamente o ponto do plano que o chunk mostra (`gapBetweenMeshAndChunksIsZeroInsideTheNearRadius`, nos 4 pontos e nas 3 altitudes). A malha continua afundada `SINK` = 3 blocos sob o terreno (coberta pelos chunks, como no cilindro) |
+| Deslizamento entre a carta de chunks/DH e a esfera, como fração do arco até o vértice (pior ponto entre 2.048 blocos e o horizonte) | centro da face e polo: 0,7% (1.000), 2,2% (5.000), 4,8% (15.000). Aresta: 29,3% perto da câmera (é o 0,707 de escala da tabela 1.2, exatamente o "29%" do plano), 32% (1.000), 36% (5.000), 42% (15.000) no horizonte. Canto: 33,6% perto, 36 a 43% no horizonte. **Cilindro a 70° (mesmo método): 69% (1.000), 73% (5.000), 80% (15.000)** (o plano dizia 66%). O critério "≤ 29%" vale para o centro, o polo e o alcance próximo das arestas; no horizonte de aresta e canto fica entre 32% e 43%, pouco mais da metade do cilindro |
+| `skydiscs` | 9/0 no cilindro (9 min 15 s, com a espera da trava) e 9/0 no cubo (3 min 26 s); a_venus_terra_entardecer passou com a medição do maior componente conexo |
+| `overlap` | 11/0 no cilindro (2 min 59 s) e 11/0 no cubo (2 min 58 s) |
+| `cubeworld` (sempre no cubo) | 61/0 (3 min 42 s) |
+| `cubefly` | 13/0 (1 min 19 s) |
+| `dhvazio` | 3/0 (2 min 34 s) |
+| `shipsky` | 57/0 na repetição (3 min 13 s); na primeira execução 56/1: "SKY 1P órbita giro yaw +20", disco da Terra a 4,49 px contra o limite de 3 px, a mesma oscilação já vista na F3 (5,18 px na primeira execução e passou ao repetir); o trecho roda no cilindro, que a F5 não mudou |
+
+**Medição do DH perto das arestas (R4, decisão D9).** O LOD do DH é um mapa do PLANO: o conteúdo de um ponto do plano a mais de `Gh` da aresta é o da face vizinha no lugar errado (o terreno volta para trás até chegar à face real). O menor `Gh` dos corpos reais é o da Lua (5.120 blocos) e o alcance padrão do DH é 2.048 blocos (128 chunks), então com a configuração padrão o LOD nunca passa da zona fantasma e não foi preciso limitar nada. Só um alcance configurado acima de 5.120 (até 8.192 no DH) mostraria a emenda errada junto da aresta da Lua. Decisão D9 fica: aceitar; se o usuário subir o alcance do DH, limitar o raio do LOD a `edgeDistance + Gh` perto das arestas (ainda não implementado).
+
+**Desvios e limites**
+
+- O deslizamento no horizonte de aresta e canto fica entre 32% e 43% (critério do plano: 29%). Vem da escala 0,707 da projeção equiangular junto da aresta mais a deformação da carta estendida da face; não é corrigível girando o quadro do nadir (é escala, não giro). O cilindro chega a 80% no mesmo método.
+- A carta fixa usa o quadro ortonormal `Q`, que no canto diverge da grade até 15° (R11): o terreno distante vê esse giro, não os chunks.
+- Fora do alcance de chunks e DH a carta azimutal da mistura é a da face da câmera estendida, não a do vizinho mais próximo do plano (que voltaria para trás depois da zona fantasma).
+- A subida real à órbita e a descida em jogo nos corpos reais (pendência da F3/F4) **não couberam barato**: o `cubemap` só teleporta (`goto space` para as duas vistas da Terra do espaço). Continua pendente.
+- A Lua em cubo (um print a 5.000 de altitude) usa o terreno paramétrico, sem mapa. Vênus e Mercúrio não têm print.
+- A malha só é reconstruída ao andar mais que o limiar; no tick do cruzamento de aresta o `stale` esconde a malha até a nova chegar (comportamento da F1, não medido aqui).

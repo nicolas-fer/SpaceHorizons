@@ -66,8 +66,21 @@ public final class PlanetMapBaker {
      * @param cancel se virar true o cálculo para cedo e devolve null
      */
     public PlanetMap bake(long seed, int width, String fingerprint, DoubleConsumer progress, AtomicBoolean cancel) {
-        PlanetMap map = new PlanetMap(planet, seed, width, fingerprint);
-        int rows = map.height();
+        return bake(new PlanetMap(planet, seed, width, fingerprint), progress, cancel);
+    }
+
+    /**
+     * Como {@link #bake(long, int, String, DoubleConsumer, AtomicBoolean)} para o cubo-esfera: seis mapas de face de
+     * {@code cells} x {@code cells} células ({@link PlanetMap#forCube}); cada nó é o ponto (x, z) do PLANO da dimensão, o mesmo
+     * que o gerador do mundo recebe ao gerar chunks.
+     */
+    public PlanetMap bakeCube(long seed, int cells, String fingerprint, DoubleConsumer progress, AtomicBoolean cancel) {
+        return bake(PlanetMap.forCube(planet, seed, cells, fingerprint), progress, cancel);
+    }
+
+    private PlanetMap bake(PlanetMap map, DoubleConsumer progress, AtomicBoolean cancel) {
+        // cilindro: uma linha por tarefa; cubo: uma linha de cada face (face * linhas + linha)
+        int rows = map.faces() * map.height();
         AtomicInteger done = new AtomicInteger();
         int threads = Math.max(1, Runtime.getRuntime().availableProcessors() / 2);
         ForkJoinPool pool = new ForkJoinPool(threads, pool0 -> {
@@ -81,7 +94,11 @@ public final class PlanetMapBaker {
                 if (cancel.get()) {
                     return;
                 }
-                bakeRow(map, row);
+                if (map.isCube()) {
+                    bakeCubeRow(map, row / map.height(), row % map.height());
+                } else {
+                    bakeRow(map, row);
+                }
                 progress.accept(done.incrementAndGet() / (double) rows);
             })).get();
         } catch (InterruptedException e) {
@@ -96,11 +113,25 @@ public final class PlanetMapBaker {
     }
 
     private void bakeRow(PlanetMap map, int row) {
-        BiomeResolver resolver = resolvers.get();
         int z = (int) Math.round(map.nodeZ(row));
-        int spread = Math.max(4, (int) (map.cellSize() / COLOR_SPREAD_FRACTION));
         for (int column = 0; column < map.width(); column++) {
             int x = (int) Math.round(map.nodeX(column));
+            bakeNode(map, 0, column, row, x, z);
+        }
+    }
+
+    private void bakeCubeRow(PlanetMap map, int face, int row) {
+        int z = (int) Math.round(map.nodePlaneZ(face, row));
+        for (int column = 0; column < map.width(); column++) {
+            int x = (int) Math.round(map.nodePlaneX(face, column));
+            bakeNode(map, face, column, row, x, z);
+        }
+    }
+
+    private void bakeNode(PlanetMap map, int face, int column, int row, int x, int z) {
+        BiomeResolver resolver = resolvers.get();
+        int spread = Math.max(4, (int) (map.cellSize() / COLOR_SPREAD_FRACTION));
+        {
             int floor = generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, heightAccessor, randomState);
             int surface = generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, heightAccessor, randomState);
             boolean water = surface > floor;
@@ -108,12 +139,12 @@ public final class PlanetMapBaker {
 
             Holder<Biome> biome = biomeAt(resolver, x, surface, z);
             if (water) {
-                map.set(column, row, topSolid, BiomeColors.waterColor(biome), true, SurfaceType.OCEAN);
-                continue;
+                map.set(face, column, row, topSolid, BiomeColors.waterColor(biome), true, SurfaceType.OCEAN);
+                return;
             }
             SurfaceType type = BiomeColors.surfaceType(biome);
             int color = averageLandColor(resolver, biome, x, surface, z, spread);
-            map.set(column, row, topSolid, color, false, type);
+            map.set(face, column, row, topSolid, color, false, type);
         }
     }
 

@@ -105,7 +105,7 @@ public final class AutoTest {
      * World preset do mundo novo: {@code earth} (cilindro, legado; o padrão dos trechos) ou {@code cube} (cubo-esfera, F4 do plano do
      * cubo). {@code -PshPreset=cube} roda qualquer trecho no cubo; o {@code cubeworld} sempre usa o cubo.
      */
-    private static final String PRESET = "cubeworld".equals(ONLY) ? "cube" : System.getProperty("spacehorizons.autotest.preset", "earth");
+    private static final String PRESET = "cubeworld".equals(ONLY) || "cubemap".equals(ONLY) ? "cube" : System.getProperty("spacehorizons.autotest.preset", "earth");
     private boolean freshRequested;
     private boolean windowPrepared;
     private int menuTicks;
@@ -321,6 +321,10 @@ public final class AutoTest {
         }
         if ("cubeworld".equals(ONLY)) {
             cubeWorldScenario();
+            return;
+        }
+        if ("cubemap".equals(ONLY)) {
+            cubeMapScenario();
             return;
         }
         if ("mercurytrip".equals(ONLY)) {
@@ -7284,6 +7288,64 @@ public final class AutoTest {
         step(400, mc -> CubeWorldDevtest.afterReload(mc));
         step(20, mc -> {
             CubeWorldDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * A vista de longe do mundo em cubo-esfera (F5, {@link CubeMapDevtest}): espera o bake do mapa da Terra (seis mapas de face), confere o mapa
+     * contra o gerador e tira os prints da malha orbital a 1.000, 5.000 e 15.000 de altitude sobre o centro da face 0, o meio de uma aresta, um canto
+     * e o polo norte; depois a Terra vista do espaço (a esfera em seis grades) e a Lua por perto. Só teleporta, não anda nem voa.
+     */
+    private void cubeMapScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        cmd(5, "gamemode creative");
+        fly(5);
+        step(5, mc -> {
+            mc.options.renderDistance().set(8);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        });
+        step(60, CubeMapDevtest::worldShape);
+        tickerStep(0, waitForMap(36_000));
+        step(5, CubeMapDevtest::mapChecks);
+        for (int s = 0; s < 4; s++) {
+            int spotIndex = s;
+            for (int altitude : CubeMapDevtest.ALTITUDES) {
+                step(5, mc -> mc.player.connection.sendCommand(CubeMapDevtest.teleportCommand(CubeMapDevtest.spots().get(spotIndex), altitude)));
+                fly(5);
+                step(altitude == CubeMapDevtest.ALTITUDES[0] ? 360 : 240, mc -> {
+                    CubeMapDevtest.Spot spot = CubeMapDevtest.spots().get(spotIndex);
+                    logPos(mc, "print cubemap " + spot.name() + " " + altitude);
+                    grab(mc, "cubemap_" + spot.name() + "_" + altitude);
+                });
+            }
+        }
+        // a Lua em cubo, a 5.000 de altitude do centro da face 2 (malha sem mapa, terreno paramétrico)
+        step(5, mc -> mc.player.connection.sendCommand("spacehorizons goto moon face 2"));
+        step(160, mc -> mc.player.connection.sendCommand(String.format(java.util.Locale.ROOT, "tp @s ~ %d ~ -90 45", Planets.MOON.seaLevel() + 5_000)));
+        fly(5);
+        step(300, mc -> {
+            logPos(mc, "print cubemap lua 5000");
+            grab(mc, "cubemap_lua_5000");
+        });
+        // a Terra vista do espaço: de cima do polo norte e ao lado do equador
+        cmd(10, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + 30_000.0 + SpaceDimension.Y_BIAS));
+        step(300, mc -> SkyDiscDevtest.aim(mc, SolarSystem.EARTH));
+        step(120, mc -> {
+            logSpace(mc, "cubemap Terra do polo");
+            grab(mc, "cubemap_espaco_polo");
+        });
+        cmd(10, String.format(java.util.Locale.ROOT, "spacehorizons goto space %.1f %.1f 0", Planets.EARTH.radius() + 30_000.0, SpaceDimension.Y_BIAS));
+        step(200, mc -> SkyDiscDevtest.aim(mc, SolarSystem.EARTH));
+        step(120, mc -> {
+            logSpace(mc, "cubemap Terra do equador");
+            grab(mc, "cubemap_espaco_equador");
+        });
+        step(20, mc -> {
+            CubeMapDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });

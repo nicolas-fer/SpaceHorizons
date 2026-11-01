@@ -52,28 +52,29 @@ public final class PlanetMapTerrain implements PlanetTerrain {
     @Override
     public int surfaceHeight(int blockX, int blockZ) {
         PlanetMap m = map;
-        return m == null ? fallback.surfaceHeight(blockX, blockZ) : (int) Math.round(m.heightAt(wrap(blockX), blockZ));
+        return m == null ? fallback.surfaceHeight(blockX, blockZ) : (int) Math.round(m.heightAt(wrap(m, blockX), blockZ));
     }
 
     @Override
     public SurfaceType surfaceType(int blockX, int blockZ) {
         PlanetMap m = map;
-        return m == null ? fallback.surfaceType(blockX, blockZ) : m.typeAt(wrap(blockX), blockZ);
+        return m == null ? fallback.surfaceType(blockX, blockZ) : m.typeAt(wrap(m, blockX), blockZ);
     }
 
     @Override
     public int surfaceColor(int blockX, int blockZ) {
         PlanetMap m = map;
-        return m == null ? fallback.surfaceColor(blockX, blockZ) : m.colorAt(wrap(blockX), blockZ);
+        return m == null ? fallback.surfaceColor(blockX, blockZ) : m.colorAt(wrap(m, blockX), blockZ);
     }
 
     @Override
     public boolean isWater(int blockX, int blockZ) {
         PlanetMap m = map;
-        return m == null ? fallback.isWater(blockX, blockZ) : m.waterAt(wrap(blockX), blockZ);
+        return m == null ? fallback.isWater(blockX, blockZ) : m.waterAt(wrap(m, blockX), blockZ);
     }
 
-    private double wrap(int blockX) {
-        return PlanetMath.wrapX(planet, blockX);
+    /** No cilindro o X dá a volta; no cubo o mapa leva o ponto do plano à face certa e o X fica como veio. */
+    private double wrap(PlanetMap m, int blockX) {
+        return m.isCube() ? blockX : PlanetMath.wrapX(planet, blockX);
     }
 }

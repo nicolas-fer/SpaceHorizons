@@ -86,7 +86,7 @@ final class CubeWorldDevtest {
         return body.planet().id().getPath();
     }
 
-    private static <T> T onServer(Minecraft mc, Function<MinecraftServer, T> body) {
+    static <T> T onServer(Minecraft mc, Function<MinecraftServer, T> body) {
         MinecraftServer server = mc.getSingleplayerServer();
         if (server == null) {
             throw new IllegalStateException("sem servidor integrado");
@@ -98,7 +98,7 @@ final class CubeWorldDevtest {
         }
     }
 
-    private record Ctx(ServerLevel level, ChunkGenerator generator, RandomState random) {
+    record Ctx(ServerLevel level, ChunkGenerator generator, RandomState random) {
         static Ctx of(MinecraftServer server, PlanetDefinition planet) {
             ServerLevel level = TravelTransfers.findLevel(server, planet);
             if (level == null) {

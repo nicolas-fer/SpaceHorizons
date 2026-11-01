@@ -55,7 +55,7 @@ public final class PlanetTerrains {
 
     /** Publica o mapa do planeta (troca o anterior). Só planetas estilo Terra têm mapa. */
     public static void setMap(PlanetMap map) {
-        mapTerrain(map.planet()).setMap(map);
+        mapTerrain(map.planet(), map.shape()).setMap(map);
     }
 
     /** Remove o mapa do planeta (volta ao terreno analítico). */
@@ -87,8 +87,9 @@ public final class PlanetTerrains {
         return get(planet) instanceof PlanetMapTerrain terrain ? terrain.version() : 0;
     }
 
-    private static PlanetMapTerrain mapTerrain(PlanetDefinition planet) {
-        if (get(planet) instanceof PlanetMapTerrain terrain) {
+    /** O terreno com mapa da forma do mapa (a forma da sessão pode ainda não ter chegado ao cliente). */
+    private static PlanetMapTerrain mapTerrain(PlanetDefinition planet, WorldShape shape) {
+        if (get(planet, shape) instanceof PlanetMapTerrain terrain) {
             return terrain;
         }
         throw new IllegalArgumentException("o planeta " + planet.id() + " não usa mapa");

@@ -10,8 +10,13 @@ import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
 
+import org.jspecify.annotations.Nullable;
+
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.SurfaceType;
+import com.spacehorizons.planet.geometry.CubeGeometry;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
+import com.spacehorizons.planet.geometry.WorldShape;
 
 /**
  * Mapa do planeta pré-calculado a partir do gerador real do mundo: grade equirretangular com a altura da superfície,
@@ -27,10 +32,25 @@ import com.spacehorizons.planet.SurfaceType;
  * Formato serializado ({@link #serialize()}): cabeçalho fixo (magia, formato, semente, tamanho, impressão do gerador)
  * seguido do corpo (altura, cor, flags) comprimido com deflate. O mesmo byte[] serve para o arquivo de cache e para
  * a rede.
+ *
+ * <h2>Mapa de um cubo-esfera (F5 do plano do cubo)</h2>
+ * No cubo o mapa são SEIS mapas de face ({@link #forCube}): cada face tem {@code cells} x {@code cells} células de
+ * {@code faceSize/cells} blocos, ou seja {@code cells + 1} nós por lado (as bordas entram, então duas faces vizinhas guardam os mesmos
+ * valores na aresta). Os nós ficam em (centro da face + (-S/2 + i·célula)) no plano da dimensão, e as consultas recebem o
+ * mesmo (x, z) de bloco do plano: o ponto é levado à face canônica (zona fantasma incluída) e interpolado bilinearmente na grade
+ * dela. {@link #width()} e {@link #height()} valem {@code cells + 1} (nós por lado) e há {@link #faces()} grades. O formato
+ * serializado do cubo é o 2; o do cilindro segue sendo o 1, byte a byte.
  */
 public final class PlanetMap {
     public static final int MAGIC = 0x53484D50; // "SHMP"
     public static final int FORMAT = 1;
+    /** Formato do mapa de cubo-esfera (seis grades de face). */
+    public static final int FORMAT_CUBE = 2;
+    /**
+     * Células por lado de cada face no mapa do cubo: 512 (Terra: S = 163.840, célula de 320 blocos como a do mapa equirretangular,
+     * 6 x 513 x 513 = 1,58 milhão de nós contra 1,63 milhão do cilindro, então o bake leva o mesmo tempo).
+     */
+    public static final int DEFAULT_CUBE_CELLS = 512;
     /**
      * Largura (colunas) escolhida para a Terra: célula de 320 blocos na circunferência de 655.360, ~1,6 milhão de nós. Medido: 4096
      * colunas (célula 160, 6,5 milhões de nós) levaram 487 s de bake e 13,9 MiB comprimidos; 2048 leva ~1/4 disso. 1024 (célula 640)
@@ -49,29 +69,53 @@ public final class PlanetMap {
     private final int circumference;
     private final int maxLat;
     private final double cell;
+    private final @Nullable CubeGeometry cube;
+    private final int faces;
     private final short[] heights;
     private final int[] colors;
     private final byte[] flags;
     private final String fingerprint;
 
     public PlanetMap(PlanetDefinition planet, long seed, int width, String fingerprint) {
-        this(planet, seed, width, fingerprint, null, null, null);
+        this(planet, seed, width, fingerprint, false, null, null, null);
     }
 
-    private PlanetMap(PlanetDefinition planet, long seed, int width, String fingerprint,
+    /** Mapa de um cubo-esfera com {@code cells} células por lado de face ({@code cells + 1} nós por lado). */
+    public static PlanetMap forCube(PlanetDefinition planet, long seed, int cells, String fingerprint) {
+        return new PlanetMap(planet, seed, cells + 1, fingerprint, true, null, null, null);
+    }
+
+    private PlanetMap(PlanetDefinition planet, long seed, int width, String fingerprint, boolean isCube,
             short[] heights, int[] colors, byte[] flags) {
-        if (width < 8 || planet.circumferenceBlocks() % width != 0) {
-            throw new IllegalArgumentException("largura deve dividir a circunferência: " + width);
-        }
         this.planet = planet;
         this.seed = seed;
         this.width = width;
         this.fingerprint = fingerprint;
         this.circumference = planet.circumferenceBlocks();
         this.maxLat = planet.maxLatitudeBlocks();
-        this.cell = (double) circumference / width;
-        this.height = rowsFor(planet, width);
-        int count = width * height;
+        if (isCube) {
+            CubeGeometry geometry = PlanetGeometries.cubeOf(planet, WorldShape.CUBE);
+            if (geometry == null) {
+                throw new IllegalArgumentException("o planeta " + planet.id() + " não tem forma de cubo");
+            }
+            int cells = width - 1;
+            if (cells < 8 || geometry.faceSize() % cells != 0) {
+                throw new IllegalArgumentException("as células devem dividir o lado da face (" + geometry.faceSize() + "): " + cells);
+            }
+            this.cube = geometry;
+            this.faces = 6;
+            this.cell = (double) geometry.faceSize() / cells;
+            this.height = width;
+        } else {
+            if (width < 8 || planet.circumferenceBlocks() % width != 0) {
+                throw new IllegalArgumentException("largura deve dividir a circunferência: " + width);
+            }
+            this.cube = null;
+            this.faces = 1;
+            this.cell = (double) circumference / width;
+            this.height = rowsFor(planet, width);
+        }
+        int count = faces * width * height;
         if (heights != null && (heights.length != count || colors.length != count || flags.length != count)) {
             throw new IllegalArgumentException("arrays do mapa com tamanho errado");
         }
@@ -102,6 +146,21 @@ public final class PlanetMap {
         return height;
     }
 
+    /** Número de grades: 1 no cilindro, 6 no cubo (uma por face). */
+    public int faces() {
+        return faces;
+    }
+
+    /** O mapa é de um cubo-esfera (seis grades de face)? */
+    public boolean isCube() {
+        return cube != null;
+    }
+
+    /** A forma de mundo a que este mapa pertence. */
+    public WorldShape shape() {
+        return cube != null ? WorldShape.CUBE : WorldShape.CYLINDER;
+    }
+
     /** Lado da célula em blocos. */
     public double cellSize() {
         return cell;
@@ -121,10 +180,25 @@ public final class PlanetMap {
         return -maxLat + row * cell;
     }
 
+    /** X do plano da dimensão do nó (coluna i) da face {@code face} (só no cubo). */
+    public double nodePlaneX(int face, int column) {
+        return cube.centerX(face) - cube.faceSize() / 2.0 + column * cell;
+    }
+
+    /** Z do plano da dimensão do nó (linha j) da face {@code face} (só no cubo). */
+    public double nodePlaneZ(int face, int row) {
+        return cube.centerZ(face) - cube.faceSize() / 2.0 + row * cell;
+    }
+
     // ---- escrita (só durante o bake; linhas distintas podem ser escritas de threads distintas) ----
 
     public void set(int column, int row, int surfaceY, int rgb, boolean water, SurfaceType type) {
-        int index = row * width + column;
+        set(0, column, row, surfaceY, rgb, water, type);
+    }
+
+    /** Escreve o nó (coluna, linha) da face {@code face}. */
+    public void set(int face, int column, int row, int surfaceY, int rgb, boolean water, SurfaceType type) {
+        int index = (face * height + row) * width + column;
         heights[index] = (short) Math.max(Short.MIN_VALUE, Math.min(Short.MAX_VALUE, surfaceY));
         colors[index] = rgb & 0xFFFFFF;
         flags[index] = (byte) ((water ? FLAG_WATER : 0) | (type.ordinal() & TYPE_MASK) << TYPE_SHIFT);
@@ -146,6 +220,23 @@ public final class PlanetMap {
 
     public SurfaceType typeAtNode(int column, int row) {
         return SurfaceType.values()[flags[row * width + column] >> TYPE_SHIFT & TYPE_MASK];
+    }
+
+    /** Altura do nó (coluna, linha) da face dada. */
+    public int heightAtNode(int face, int column, int row) {
+        return heights[(face * height + row) * width + column];
+    }
+
+    public int colorAtNode(int face, int column, int row) {
+        return colors[(face * height + row) * width + column];
+    }
+
+    public boolean waterAtNode(int face, int column, int row) {
+        return (flags[(face * height + row) * width + column] & FLAG_WATER) != 0;
+    }
+
+    public SurfaceType typeAtNode(int face, int column, int row) {
+        return SurfaceType.values()[flags[(face * height + row) * width + column] >> TYPE_SHIFT & TYPE_MASK];
     }
 
     /** Altura (Y do bloco sólido mais alto) interpolada bilinearmente. */
@@ -204,6 +295,9 @@ public final class PlanetMap {
     }
 
     private Cursor cursor(double x, double z) {
+        if (cube != null) {
+            return cubeCursor(x, z);
+        }
         double wrapped = x + circumference / 2.0;
         wrapped -= Math.floor(wrapped / circumference) * circumference;
         double u = wrapped / cell;
@@ -223,15 +317,34 @@ public final class PlanetMap {
         return new Cursor(j0 * width + i0, j0 * width + i1, j1 * width + i0, j1 * width + i1, fx, fz);
     }
 
+    /** Cursor do cubo: leva o ponto do plano à face canônica da direção dele e interpola na grade dessa face. */
+    private Cursor cubeCursor(double x, double z) {
+        double[] dir = new double[3];
+        cube.toDirection(x, z, dir);
+        double[] point = new double[3];
+        cube.fromDirection(dir[0], dir[1], dir[2], point);
+        int face = (int) point[0];
+        int cells = width - 1;
+        double half = cube.faceSize() / 2.0;
+        double u = Math.max(0.0, Math.min(cells, (point[1] - cube.centerX(face) + half) / cell));
+        double v = Math.max(0.0, Math.min(cells, (point[2] - cube.centerZ(face) + half) / cell));
+        int i0 = Math.min((int) Math.floor(u), cells - 1);
+        int j0 = Math.min((int) Math.floor(v), cells - 1);
+        double fx = u - i0;
+        double fz = v - j0;
+        int base = (face * height + j0) * width + i0;
+        return new Cursor(base, base + 1, base + width, base + width + 1, fx, fz);
+    }
+
     // ---- serialização ----
 
     /** Bytes (cabeçalho + corpo deflate), prontos para arquivo e rede. */
     public byte[] serialize() {
         try {
-            ByteArrayOutputStream bytes = new ByteArrayOutputStream(width * height * 3);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream(faces * width * height * 3);
             DataOutputStream out = new DataOutputStream(bytes);
             out.writeInt(MAGIC);
-            out.writeInt(FORMAT);
+            out.writeInt(cube != null ? FORMAT_CUBE : FORMAT);
             out.writeLong(seed);
             out.writeInt(width);
             out.writeInt(height);
@@ -258,9 +371,19 @@ public final class PlanetMap {
     }
 
     /** Cabeçalho lido sem inflar o corpo: serve para validar o cache antes de pagar pela descompressão. */
-    public record Header(long seed, int width, int height, String fingerprint) {
+    public record Header(long seed, int width, int height, String fingerprint, boolean cube) {
+        public Header(long seed, int width, int height, String fingerprint) {
+            this(seed, width, height, fingerprint, false);
+        }
+
         public boolean matches(PlanetDefinition planet, long expectedSeed, int expectedWidth, String expectedFingerprint) {
-            return seed == expectedSeed && width == expectedWidth && height == rowsFor(planet, expectedWidth)
+            return !cube && seed == expectedSeed && width == expectedWidth && height == rowsFor(planet, expectedWidth)
+                    && fingerprint.equals(expectedFingerprint);
+        }
+
+        /** O cabeçalho é de um mapa de cubo com {@code expectedCells} células por lado (o cabeçalho guarda {@code cells + 1} nós)? */
+        public boolean matchesCube(long expectedSeed, int expectedCells, String expectedFingerprint) {
+            return cube && seed == expectedSeed && width == expectedCells + 1 && height == expectedCells + 1
                     && fingerprint.equals(expectedFingerprint);
         }
     }
@@ -275,14 +398,18 @@ public final class PlanetMap {
     }
 
     private static Header readHeader(DataInputStream in) throws IOException {
-        if (in.readInt() != MAGIC || in.readInt() != FORMAT) {
+        if (in.readInt() != MAGIC) {
+            return null;
+        }
+        int format = in.readInt();
+        if (format != FORMAT && format != FORMAT_CUBE) {
             return null;
         }
         long seed = in.readLong();
         int width = in.readInt();
         int height = in.readInt();
         String fingerprint = in.readUTF();
-        return new Header(seed, width, height, fingerprint);
+        return new Header(seed, width, height, fingerprint, format == FORMAT_CUBE);
     }
 
     /** @throws IOException se os bytes forem inválidos, de outro formato ou não couberem no planeta */
@@ -292,11 +419,17 @@ public final class PlanetMap {
         if (header == null) {
             throw new IOException("mapa do planeta inválido ou de outro formato");
         }
-        if (header.width() < 8 || planet.circumferenceBlocks() % header.width() != 0
+        if (header.cube()) {
+            CubeGeometry geometry = PlanetGeometries.cubeOf(planet, WorldShape.CUBE);
+            int cells = header.width() - 1;
+            if (geometry == null || cells < 8 || header.height() != header.width() || geometry.faceSize() % cells != 0) {
+                throw new IOException("tamanho do mapa de cubo incompatível com o planeta: " + header.width() + "x" + header.height());
+            }
+        } else if (header.width() < 8 || planet.circumferenceBlocks() % header.width() != 0
                 || header.height() != rowsFor(planet, header.width())) {
             throw new IOException("tamanho do mapa incompatível com o planeta: " + header.width() + "x" + header.height());
         }
-        int count = header.width() * header.height();
+        int count = (header.cube() ? 6 : 1) * header.width() * header.height();
         short[] heights = new short[count];
         int[] colors = new int[count];
         byte[] flags = new byte[count];
@@ -309,6 +442,6 @@ public final class PlanetMap {
             }
             body.readFully(flags);
         }
-        return new PlanetMap(planet, header.seed(), header.width(), header.fingerprint(), heights, colors, flags);
+        return new PlanetMap(planet, header.seed(), header.width(), header.fingerprint(), header.cube(), heights, colors, flags);
     }
 }
