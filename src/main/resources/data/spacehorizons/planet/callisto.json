@@ -1,0 +1,115 @@
+{
+  "seed": 7040733,
+  "circumference": 247936,
+  "sea_level": 63,
+  "max_latitude": 75.0,
+  "gravity": 0.126,
+  "style": "parametric",
+  "day_length_ticks": 1457973,
+  "terrain": {
+    "amplitude": 60,
+    "relief": {
+      "base_height": 62.0,
+      "min_above_sea": 4,
+      "max_height": 300,
+      "lowlands": {
+        "frequency": 1.2,
+        "octaves": 3,
+        "edge0": 0.06,
+        "edge1": 0.26,
+        "strength": 0.25
+      },
+      "highlands": {
+        "frequency": 1.8,
+        "octaves": 3,
+        "edge0": 0.05,
+        "edge1": 0.28,
+        "strength": 0.4
+      },
+      "detail": {
+        "frequency": 14.0,
+        "octaves": 4,
+        "roughness": 0.09,
+        "lowland_smoothing": 0.8,
+        "highland_roughening": 0.5
+      },
+      "polar": {
+        "wall_start": 0.9,
+        "wall_height": 1.5,
+        "cap_start": 0.93,
+        "cap_type": "highland"
+      },
+      "craters": {
+        "scales": [
+          {
+            "frequency": 3.0,
+            "probability": 0.6,
+            "depth": 0.1,
+            "rim": 0.05
+          },
+          {
+            "frequency": 9.0,
+            "probability": 0.75,
+            "depth": 0.12,
+            "rim": 0.045
+          },
+          {
+            "frequency": 27.0,
+            "probability": 0.85,
+            "depth": 0.14,
+            "rim": 0.04
+          },
+          {
+            "frequency": 81.0,
+            "probability": 0.85,
+            "depth": 0.17,
+            "rim": 0.035
+          }
+        ],
+        "radius_min": 0.2,
+        "radius_span": 0.3,
+        "influence": 2.0,
+        "rim_width": 0.22,
+        "floor_min_radius": 40.0,
+        "max_depth": 36.0,
+        "max_rise": 30.0
+      }
+    }
+  },
+  "surface": {
+    "subsurface": "minecraft:stone",
+    "types": {
+      "regolith": {
+        "top": "minecraft:deepslate",
+        "filler": "minecraft:deepslate",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#4a4745"
+      },
+      "mare": {
+        "top": "minecraft:blackstone",
+        "filler": "minecraft:blackstone",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#2f2d2d"
+      },
+      "highland": {
+        "top": "minecraft:gray_concrete_powder",
+        "filler": "minecraft:tuff",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#6e6c6a"
+      },
+      "crater_floor": {
+        "top": "minecraft:tuff",
+        "filler": "minecraft:tuff",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#58554f"
+      }
+    }
+  },
+  "water": {
+    "ocean": false
+  },
+  "atmosphere": {
+    "present": false
+  },
+  "ores": []
+}

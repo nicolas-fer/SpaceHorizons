@@ -223,7 +223,7 @@ final class BodyRenderer {
         double halfDiagonal = Math.atan(Math.hypot(1.0 / m00, 1.0 / m11));
         List<Candidate> visible = new ArrayList<>();
         SolarSystem.Body home = observer.home();
-        for (SolarSystem.Body body : SolarSystem.BODIES) {
+        for (SolarSystem.Body body : SolarSystem.SKY_BODIES) {
             // o próprio planeta só entra de longe: no primeiro quadro depois de uma troca de dimensão a malha orbital
             // do nível novo ainda está sendo construída, e a esfera (mesma geometria, cor e luz) cobre esse vão.
             // No espaço aberto (home == null) todos os corpos são "outros" e entram sempre
@@ -293,7 +293,7 @@ final class BodyRenderer {
             if (draw(candidate, slot, pipeline, main, depth, camera, invView, (float) lit[0], (float) lit[1], (float) lit[2], (float) fade, pixelAngle,
                     observer)) {
                 slot++;
-                drawn |= 1 << SolarSystem.BODIES.indexOf(candidate.body());
+                drawn |= 1 << SolarSystem.SKY_BODIES.indexOf(candidate.body());
             }
         }
         diagRecord(drawn, camY, home);
@@ -354,7 +354,7 @@ final class BodyRenderer {
     private void prefetch(SkyObserver observer, double pixelAngle) {
         SolarSystem.Body home = observer.home();
         if (home == null) {
-            for (SolarSystem.Body body : SolarSystem.BODIES) {
+            for (SolarSystem.Body body : SolarSystem.SKY_BODIES) {
                 double required = BodySky.requiredSegments(body.planet().radius(), observer.apparent(body).distance(), pixelAngle);
                 cache.ensure(body.planet(), BodySky.chooseSegments(lastSegments.getOrDefault(body.planet().id(), 0), required));
             }
@@ -362,7 +362,7 @@ final class BodyRenderer {
         }
         double nearest = Double.MAX_VALUE;
         SolarSystem.Pose here = home.poseAt(observer.clock());
-        for (SolarSystem.Body other : SolarSystem.BODIES) {
+        for (SolarSystem.Body other : SolarSystem.SKY_BODIES) {
             if (other != home) {
                 SolarSystem.Pose there = other.poseAt(observer.clock());
                 nearest = Math.min(nearest, Math.hypot(Math.hypot(there.x() - here.x(), there.y() - here.y()), there.z() - here.z()));

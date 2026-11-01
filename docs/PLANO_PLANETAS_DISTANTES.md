@@ -931,3 +931,33 @@ deixa de ferir (Mercúrio 430 °C de dia, Vênus 464 °C), e o frio da noite (�
 
 **Pendências da F2**: partida para Mercúrio em 60.000; arte do traje térmico; resíduo de 8 a 12 blocos na volta por comando espaço → chão (limite de 16 blocos, não investigado); ida e volta de Mercúrio só no Tier 2
 (regra de tiers da seção 12).
+
+## F3: resultado
+
+Júpiter e as quatro luas (Io, Europa, Ganimedes, Calisto), rodada de 01/11/2026 no branch `planetas-f3`, cubo como padrão (`-PshPreset=cube`), um cliente por vez.
+
+**O que mudou no código**
+
+- **Árvore de três níveis** (sol → Júpiter → lua). `SolarSystem.JUPITER` (5 massas e 3 raios da Terra, g 0,556, esfera 8.259.067, `GIANTS`, fora de `BODIES`: sem dimensão nem zona, D6) e `IO`, `EUROPA`, `GANYMEDE`, `CALLISTO` (em `BODIES`, com dimensão e zona). O estado de voo de uma lua vive em J (origem em Júpiter, eixos paralelos aos de H, `Frame.HELIOCENTRIC`): Júpiter ↔ lua é só troca de origem, exata. `Heliocentric.SatelliteOrbit` é a órbita circular de uma lua em torno do pai (μ de Júpiter); fases no relógio 0: 0°, 100°, 200°, 300°. `SoiTracker` generalizado (`exit` volta ao pai do corpo; `dominantAt` acha a lua), `FrameBridge` e `FlightMachine.rebase` usam a posição heliocêntrica absoluta (`heliocentricPositionAt`) para qualquer corpo de H, `BodyPhysics` calcula a esfera de uma lua contra o pai. Quem desce abaixo do raio de Júpiter é queimado, como no sol (`FlightMachine`).
+- **Dados**: `planet/{io,europa,ganymede,callisto}.json`, tipos de dimensão `<id>` e `<id>_cube`, bioma `jovian_moon` e as quatro dimensões nos dois world presets. **Legado (cilindro)**: as luas existem TAMBÉM no cilindro (o mínimo coerente: o JSON é o mesmo, a única diferença é o `geometry` do preset, e o `PlanetResourcesTest` exige todo corpo de `Planets.ALL` nos dois presets). No cubo, `circumference` = 187.392, 160.576, 270.976 e 247.936 (tabela 1.1 do plano do cubo; S = C/4 múltiplo de 16, conferido em teste).
+- **Planner**: `Planner.EARTH_TO_JUPITER` (prazo de previsão e passo de varredura próprios, porque a esfera de Júpiter é gigante; arco de queima ψ de 255° a 272,5°, medido varrendo o solver: de 240° a 247,5° e de 255° a 275° há solução; 250° a 252,5° não; fase de Júpiter em H no relógio 0 = 163°, que põe a primeira janela perto do tick 12.000). `Planner.arrival` passou a recusar entrada LIGADA ao destino (v∞ < 2 b/t): a correção de meio de curso achava, em Júpiter, uma raiz falsa de um encontro lento (periastro de −312.000, voo de 387.000 ticks) que levava a nave a passar pela esfera de Marte e bater. `Planner.landingOnly(corpo)` serve só ao piloto de pouso nas luas.
+- **Céu**: Júpiter é uma esfera lisa em bandas, pintada por código (`GiantTerrain`, paleta provisória em `PlanetMeshPalette`), e as luas entram na lista de discos (`SKY_PLANETS`, cores provisórias em `PlanetDisc`). `BodyRenderer` desenha `SKY_BODIES` (corpos de superfície mais gigantes). **Arte pendente** (skill `minecraft-entity`, com escolha do usuário): textura de Júpiter (faixas, Grande Mancha) e das superfícies das luas (hoje só blocos vanilla).
+- Painel: a tecla de destino percorre também Júpiter (`Planner.DESTINATIONS`). `goto io|europa|ganymede|callisto`.
+
+**Números (jogo, cubo)**
+
+| Grandeza | Medido |
+|---|---|
+| `jupitertrip` (`-PshPreset=cube`) | injeção 30,78 b/t no relógio 11.714 (solver 30,78, plano 30,55); entrada na esfera de Júpiter no tick 201.441 com 57,6 b/t; periastro 4.250 (alvo 5.000); voo da injeção à captura 303.333 ticks (plano 368.098); órbita 5.511 x 4.480 de altitude |
+| Δv de captura em Júpiter | **55,04 b/t** (estimativa do Planner 53,94, 102%). **O critério do plano (49,6 ± 3) NÃO foi cumprido**: o 49,6 supõe a chegada de Hohmann (v∞ ~14 b/t); com o ω×r do referencial I (F1, rodada 3) a saída da Terra tem v∞ de 40,9 b/t (contra 30,9) e a chegada a Júpiter v∞ ~47 b/t. O Δv de captura quase não depende da fase (de 50 a 66 b/t pela estimativa em todo o arco) |
+| Δv total | Foguete M cheio (323,9 b/t): subida 82,8 + injeção 30,8 + correções + captura 55,0; sobram 36.772 mB |
+| Cruzeiro Júpiter → lua (`JupiterCruzeiroTest`, sem o jogo) | Δv de saída da órbita baixa de Júpiter: Io 32,18, Europa 37,65, Ganimedes 41,43, Calisto 44,35 b/t (plano 32,2; 37,6; 41,4; 44,4); entrada na esfera da lua em 39.200, 66.000, 111.800 e 248.400 ticks, com v relativa de 18 a 23 b/t |
+| Esfera de cada lua contida na de Júpiter | alcance (a + SOI): Io 1,52 M, Europa 2,36 M, Ganimedes 3,92 M, Calisto 6,81 M, contra 8,26 M (e 7,85 M de entrada); esferas das luas não se tocam (testes e `jupitertrip`) |
+| `moonsland` (`-PshPreset=cube`) | decola de cada lua, circula, espera, freia e pousa só no motor: Io toque 0,561 b/t, Europa 0,565, Ganimedes 0,562, Calisto 0,559; sobram 109.000 a 123.000 mB; frenagem em órbita de 13,9 a 19,9 b/t, descida de 8,5 a 10,3 b/t |
+
+**Limites e o que falta**
+
+- O cruzeiro Júpiter → lua em jogo (piloto: janela, queima, correção e captura numa lua) **não foi feito**: só a física (`JupiterCruzeiroTest`). O pouso nas luas é provado em jogo decolando de cada uma (`moonsland`). Falta um `MoonPlanner` e as fases do piloto para a perna Júpiter → lua.
+- O foguete do teste é o M químico (Tier 1): a ida a Júpiter cabe nele (Δv de ida 164 b/t, sobram 160). A regra de tiers (Júpiter com o Tier 2, ida e volta com nuclear, luas com fusão) é de orçamento de Δv, sem trava no jogo.
+- Dia síncrono (D7) com a curva de céu do vanilla: Júpiter libra até ~13° no céu de cada lua ao longo do dia (a rotação do corpo segue o sol local, não é uniforme).
+- Sem dano de radiação (F5), sem eclipses de Júpiter (D15), sem oceano em Europa (D8).

@@ -79,10 +79,19 @@ public final class Planner {
      * Lua no caminho). Há trechos bons também de −42,5° a 2,5°, mas com buracos isolados (ψ = −22,5°, 5° a 20°): ficam fora do arco.
      */
     public static final Planner EARTH_TO_MERCURY = new Planner(SolarSystem.EARTH, SolarSystem.MERCURY, 27.5, 57.5, true);
+    /**
+     * Júpiter (F3): destino externo como Marte (margem de injeção fixa), com prazo de previsão de 1.000.000 ticks (a viagem passa de 300.000).
+     * O arco de queima (ψ, em I) foi medido varrendo o solver; ver {@code docs/PLANO_PLANETAS_DISTANTES.md}, "F3: resultado".
+     */
+    public static final Planner EARTH_TO_JUPITER = new Planner(SolarSystem.EARTH, SolarSystem.JUPITER, Planner.JUPITER_ARC_START, Planner.JUPITER_ARC_END, false,
+            1_000_000.0);
     /** Altitude da órbita de captura usada na estimativa do Δv de captura (estimativa, como a órbita baixa da Terra). */
     public static final double CAPTURE_ALTITUDE = 5_000.0;
-    /** Os destinos do painel do foguete, na ordem em que a tecla de destino os percorre: Marte, Vênus, Mercúrio. */
-    public static final List<Planner> DESTINATIONS = List.of(EARTH_TO_MARS, EARTH_TO_VENUS, EARTH_TO_MERCURY);
+    /** Arco de queima de Júpiter (ψ em I, graus) em que o solver acerta o periastro em toda a janela. */
+    static final double JUPITER_ARC_START = 255.0;
+    static final double JUPITER_ARC_END = 272.5;
+    /** Os destinos do painel do foguete, na ordem em que a tecla de destino os percorre: Marte, Vênus, Mercúrio, Júpiter. */
+    public static final List<Planner> DESTINATIONS = List.of(EARTH_TO_MARS, EARTH_TO_VENUS, EARTH_TO_MERCURY, EARTH_TO_JUPITER);
 
     /** O planejador do destino de índice {@code index} (módulo o número de destinos, então qualquer byte vale). */
     public static Planner destinationAt(int index) {
@@ -100,6 +109,10 @@ public final class Planner {
     private final double arcEndDeg;
     /** Destino interno: a margem da injeção sai do v∞ de Hohmann (ver {@link #injectionMargin}); falso = margem fixa de {@link #INJECTION_MARGIN}. */
     private final boolean hohmannInjection;
+    /** Prazo da previsão da chegada (ticks): {@link #DEFAULT_HORIZON} salvo nos destinos longos (Júpiter). */
+    private final double horizon;
+    /** Passo da varredura heliocêntrica (ticks): cresce com o tamanho da esfera do destino (a de Júpiter tem 8,26 milhões de blocos). */
+    private final double scanStep;
     private final Map<Long, Table> tables = new ConcurrentHashMap<>();
     private final Map<Long, Double> margins = new ConcurrentHashMap<>();
 
@@ -110,6 +123,15 @@ public final class Planner {
      * fixa de {@link #INJECTION_MARGIN} (Marte, como antes).
      */
     public Planner(SolarSystem.Body origin, SolarSystem.Body destination, double arcStartDeg, double arcEndDeg, boolean hohmannInjection) {
+        this(origin, destination, arcStartDeg, arcEndDeg, hohmannInjection, DEFAULT_HORIZON);
+    }
+
+    /**
+     * Como acima, com o prazo da previsão da chegada {@code horizon} (ticks): a viagem a Júpiter passa de 300.000 ticks. O passo da varredura
+     * cresce com a esfera do destino.
+     */
+    public Planner(SolarSystem.Body origin, SolarSystem.Body destination, double arcStartDeg, double arcEndDeg, boolean hohmannInjection,
+            double horizon) {
         if (origin != SolarSystem.EARTH) {
             throw new IllegalArgumentException("a origem do planejador é a Terra (única com órbita baixa em I)");
         }
@@ -125,6 +147,35 @@ public final class Planner {
         this.arcStartDeg = arcStartDeg;
         this.arcEndDeg = arcEndDeg;
         this.hohmannInjection = hohmannInjection;
+        this.horizon = horizon;
+        this.scanStep = SCAN_STEP * Math.max(1.0, BodyPhysics.of(destination).soiRadius() / 1_000_000.0);
+    }
+
+    /**
+     * Um "planejador" só para o POUSO num destino que não é planeta do sol (as luas de Júpiter): o piloto de teste usa o destino para saber o
+     * corpo, a atmosfera e as constantes da subida e da descida; a janela e a injeção da Terra não valem para ele (o destino não orbita o sol).
+     */
+    public static Planner landingOnly(SolarSystem.Body destination) {
+        return new Planner(destination);
+    }
+
+    private Planner(SolarSystem.Body destination) {
+        this.origin = SolarSystem.EARTH;
+        this.destination = destination;
+        this.from = BodyPhysics.of(SolarSystem.EARTH);
+        this.to = BodyPhysics.of(destination);
+        this.fromOrbit = SolarSystem.EARTH.orbit();
+        this.toOrbit = destination.orbit();
+        this.arcStartDeg = 0.0;
+        this.arcEndDeg = 360.0;
+        this.hohmannInjection = false;
+        this.horizon = DEFAULT_HORIZON;
+        this.scanStep = SCAN_STEP;
+    }
+
+    /** O prazo da previsão da chegada deste par (ticks). */
+    public double horizon() {
+        return horizon;
     }
 
     public SolarSystem.Body destination() {
@@ -232,7 +283,12 @@ public final class Planner {
         Orbit o = Orbit.fromState(to.mu(), m.r(), m.v(), POLE);
         V3 h = m.r().cross(m.v());
         double vInf2 = m.v().lengthSquared() - 2.0 * to.mu() / m.r().length();
-        double b = vInf2 > 1.0e-9 ? h.length() / Math.sqrt(vInf2) : h.length();
+        if (vInf2 < 4.0) {
+            // entra ligada ao destino (v∞ < 2 b/t): não é a chegada de uma transferência, é um encontro lento (a esfera de Júpiter é tão grande que
+            // uma correção grande acha raízes assim, com o parâmetro de impacto sem sentido)
+            return null;
+        }
+        double b = h.length() / Math.sqrt(vInf2);
         double toPeri = o.timeTo(0.0);
         return new Arrival(entry.ticks(), entry.ticks() + (Double.isNaN(toPeri) ? 0.0 : toPeri), o.periapsis() - to.radius(), m.v().length(),
                 h.dot(POLE) >= 0.0 ? b : -b, Math.toDegrees(o.inclination()));
@@ -295,8 +351,8 @@ public final class Planner {
         }
         double previous = 0.0;
         double span = horizon - t0;
-        double dt = SCAN_STEP;
-        while (dt <= span + SCAN_STEP) {
+        double dt = scanStep;
+        while (dt <= span + scanStep) {
             double d = distanceTo(sun, clock + t0, dt);
             if (d < enter) {
                 double lo = previous;
@@ -313,7 +369,7 @@ public final class Planner {
             }
             previous = dt;
             // longe do destino o passo é grande; perto, fino (a nave e o destino andam dezenas de blocos/tick um em relação ao outro)
-            dt += d > 4.0 * enter ? SCAN_STEP : 0.25 * SCAN_STEP;
+            dt += d > 4.0 * enter ? scanStep : 0.25 * scanStep;
         }
         return null;
     }
@@ -384,7 +440,7 @@ public final class Planner {
         double bestSign = 1.0;
         double[] target = new double[3];
         double[] targetV = new double[3];
-        for (double dt = 0.0; dt <= horizon - ss.offset(); dt += SCAN_STEP * 0.5) {
+        for (double dt = 0.0; dt <= horizon - ss.offset(); dt += scanStep * 0.5) {
             Kepler.State k = Kepler.propagate(SUN.mu(), ss.state().r(), ss.state().v(), dt);
             double c = clock + ss.offset() + dt;
             targetPosition(c, target);
@@ -569,9 +625,9 @@ public final class Planner {
         // o passo acompanha o tamanho da esfera do destino (a de Marte e a de Vênus têm ~520.000, a de Mercúrio ~100.000: com 0,2 b/t por passo
         // o erro de pontaria de Mercúrio pula a esfera inteira entre duas amostras)
         double scale = Math.min(1.0, to.soiRadius() / 500_000.0);
-        double first = solveAlong(s, clock, along, firstTarget, min, min + 0.15, 0.005 * scale, DEFAULT_HORIZON);
+        double first = solveAlong(s, clock, along, firstTarget, min, min + 0.15, 0.005 * scale, horizon);
         if (Double.isNaN(first)) {
-            first = solveAlong(s, clock, along, firstTarget, Math.max(0.0, min - 0.05), min + 8.0, 0.2 * scale, DEFAULT_HORIZON);
+            first = solveAlong(s, clock, along, firstTarget, Math.max(0.0, min - 0.05), min + 8.0, 0.2 * scale, horizon);
         }
         if (Double.isNaN(first)) {
             return Double.NaN;
@@ -580,7 +636,7 @@ public final class Planner {
         // para Marte e fica longe para os destinos internos (chegada a 60 b/t ou mais), então refaz até a chegada cair na tolerância
         double dv = first;
         for (int pass = 0; pass < 4; pass++) {
-            Arrival a = arrival(s.withRV(s.r(), s.v().plus(along.times(dv))), clock, DEFAULT_HORIZON);
+            Arrival a = arrival(s.withRV(s.r(), s.v().plus(along.times(dv))), clock, horizon);
             if (a == null) {
                 return Double.NaN;
             }
@@ -589,13 +645,13 @@ public final class Planner {
             }
             double vInf = Math.sqrt(Math.max(1.0, a.relativeSpeed() * a.relativeSpeed() - 2.0 * to.mu() / to.soiEnterRadius()));
             double next = solveAlong(s, clock, along, targetImpact(targetPeriapsisAltitude, vInf, prograde), Math.max(0.0, dv - 1.0 - pass), dv + 1.0 + pass,
-                    0.05 * scale, DEFAULT_HORIZON);
+                    0.05 * scale, horizon);
             if (Double.isNaN(next)) {
                 return pass == 0 && aimed(a, targetPeriapsisAltitude, prograde, maxEntry) ? dv : Double.NaN;
             }
             dv = next;
         }
-        Arrival last = arrival(s.withRV(s.r(), s.v().plus(along.times(dv))), clock, DEFAULT_HORIZON);
+        Arrival last = arrival(s.withRV(s.r(), s.v().plus(along.times(dv))), clock, horizon);
         return last != null && aimed(last, targetPeriapsisAltitude, prograde, maxEntry) ? dv : Double.NaN;
     }
 
@@ -855,7 +911,7 @@ public final class Planner {
         boolean outward = target > ss.state().r().length();
         double previousT = 0.0;
         double previousR = ss.state().r().length();
-        for (double dt = 500.0; dt < 500_000.0; dt += 500.0) {
+        for (double dt = 500.0; dt < Math.max(500_000.0, horizon); dt += 500.0) {
             Kepler.State k = Kepler.propagate(SUN.mu(), ss.state().r(), ss.state().v(), dt);
             double rr = k.r().length();
             boolean crossed = outward ? previousR < target && rr >= target : previousR > target && rr <= target;

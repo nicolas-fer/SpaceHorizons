@@ -65,6 +65,9 @@ public final class Heliocentric {
     /** Ângulo de Marte em H no relógio 0 (rad): fixa o relógio em que a janela de lançamento abre (docs/PLANO_TIERS.md, seção 11). */
     public static final double MARS_PHASE0 = Math.toRadians(75.0);
 
+    /** Fase de Júpiter em H no relógio 0 (graus). Escolhida com o {@code Planner} da F3 (ver {@code docs/PLANO_PLANETAS_DISTANTES.md}). */
+    public static final double JUPITER_PHASE0_DEGREES = 163.0;
+
     /**
      * Órbita de Vênus (F1 dos planetas distantes). Raio a 0,723 UA (razão real, 2.892.000 blocos); período de Kepler de 147.543
      * ticks (6,1 dias do jogo). Fase no relógio 0: a fase ideal do Hohmann para a Terra é Vênus 54° ATRÁS da Terra no lançamento
@@ -81,10 +84,53 @@ public final class Heliocentric {
     public static final Orbit MERCURY_ORBIT = new Orbit(1_548_000.0, Math.toRadians(61.0), 1);
 
     /**
+     * Órbita de Júpiter (F3 dos planetas distantes). Raio a 5,203 UA (20.812.000 blocos); período de Kepler de 2.848.341 ticks (118,7 dias do
+     * jogo). Fase no relógio 0 provisória (ajustada com o {@code Planner} da F3 para a primeira janela cair cedo). Giro próprio prógrado.
+     */
+    public static final Orbit JUPITER_ORBIT = new Orbit(20_812_000.0, Math.toRadians(JUPITER_PHASE0_DEGREES), 1);
+
+    /**
      * Órbita do corpo de TESTE do cubo-esfera ({@code SolarSystem.CUBETEST}): o raio da Terra, do lado oposto do sol (fase 180° à frente
      * da Terra). Fica a 8.000.000 blocos da Terra, longe de qualquer outro corpo.
      */
     public static final Orbit CUBETEST_ORBIT = new Orbit(EARTH_ORBIT_RADIUS, EARTH_PHASE0 + Math.PI, 1);
+
+    /**
+     * Órbita circular de uma LUA em volta do planeta-pai, no referencial do pai (J: origem no planeta, eixos paralelos aos de H, sem giro): raio
+     * (blocos), fase no relógio 0 (rad) e o μ do pai (blocos³/tick²). O período e o movimento médio saem de Kepler com esse μ. O sentido é o
+     * prógrado (de +X para +Z), como o dos planetas.
+     */
+    public record SatelliteOrbit(double radius, double phase0, double parentMu) {
+        /** Movimento médio (rad por tick de relógio): {@code sqrt(μ_pai / r³)}. */
+        public double meanMotion() {
+            return Math.sqrt(parentMu / (radius * radius * radius));
+        }
+
+        /** Período (ticks de relógio): {@code 2π / movimento médio}. */
+        public double period() {
+            return 2.0 * Math.PI / meanMotion();
+        }
+
+        /** Velocidade circular (blocos por tick de relógio). */
+        public double speed() {
+            return radius * meanMotion();
+        }
+
+        /** Ângulo da lua em J (rad, sem reduzir) no relógio {@code clock}. */
+        public double angle(double clock) {
+            return phase0 + meanMotion() * clock;
+        }
+
+        /** Posição relativa ao pai (em J). out = {x, y, z}. */
+        public void position(double clock, double[] out) {
+            circle(radius, angle(clock), out);
+        }
+
+        /** Velocidade relativa ao pai (blocos por tick de RELÓGIO). out = {vx, vy, vz}. */
+        public void velocity(double clock, double[] out) {
+            circleVelocity(radius, meanMotion(), angle(clock), out);
+        }
+    }
 
     /** A órbita da Terra em H (raio e fase de {@link #EARTH_PHASE0}, giro prógrado). */
     public static final Orbit EARTH_ORBIT = new Orbit(EARTH_ORBIT_RADIUS, EARTH_PHASE0, 1);

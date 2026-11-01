@@ -155,6 +155,16 @@ final class MissionPilot {
         return this;
     }
 
+    /**
+     * Faz do piloto o da decolagem e do pouso numa LUA de Júpiter (F3, {@code moonsland}): o destino de {@code planner}
+     * ({@link Planner#landingOnly}) diz o corpo; as fases são as da decolagem de Marte ({@link #marsLaunch}): sobe, circulariza, espera
+     * {@code orbitTicks} em órbita, freia, desce e pousa só no motor (as luas não têm ar).
+     */
+    MissionPilot moonLaunch(Planner planner, int orbitTicks) {
+        this.planner = planner;
+        return marsLaunch(orbitTicks);
+    }
+
     /** Faz do piloto o da missão a Marte: depois da órbita baixa segue as fases {@code MARS_*}. */
     MissionPilot toMars() {
         this.mars = true;
@@ -286,7 +296,8 @@ final class MissionPilot {
     /** O nome do destino nos logs. */
     private String destName() {
         SolarSystem.Body d = this.planner.destination();
-        return d == SolarSystem.MARS ? "Marte" : d == SolarSystem.VENUS ? "Vênus" : d == SolarSystem.MERCURY ? "Mercúrio" : d.planet().id().getPath();
+        return d == SolarSystem.MARS ? "Marte" : d == SolarSystem.VENUS ? "Vênus" : d == SolarSystem.MERCURY ? "Mercúrio"
+                : d == SolarSystem.JUPITER ? "Júpiter" : d.planet().id().getPath();
     }
 
     /** Fração do arco de queima, nas duas pontas, em que o piloto não queima (perto das pontas a janela é estreita e o solver perde a solução). */
@@ -1126,8 +1137,8 @@ final class MissionPilot {
         int[] schedule = {400, 15_000, 35_000, 55_000};
         if (this.nextCorrection < schedule.length && this.phaseTicks >= schedule[this.nextCorrection]) {
             this.nextCorrection++;
-            Planner.Arrival now = this.planner.arrival(st, clock, Planner.DEFAULT_HORIZON);
-            Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, 6.0, Planner.DEFAULT_HORIZON);
+            Planner.Arrival now = this.planner.arrival(st, clock, this.planner.horizon());
+            Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, 6.0, this.planner.horizon());
             this.log.accept(String.format(Locale.ROOT, "CORREÇÃO %d de meio de curso (%s): chegada prevista %s | solução %s", this.nextCorrection, destName(),
                     now == null ? "fora da esfera de " + destName() : String.format(Locale.ROOT, "em %.0f ticks, periastro=%.0f, v relativa=%.2f, %s", now.ticksToEntry(),
                             now.periapsisAltitude(), now.relativeSpeed(), now.prograde() ? "prógrada" : "retrógrada"),
@@ -1144,7 +1155,7 @@ final class MissionPilot {
     }
 
     private @Nullable V3 resolveMarsCorrection(FlightState st, double clock) {
-        Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, 6.0, Planner.DEFAULT_HORIZON);
+        Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, 6.0, this.planner.horizon());
         return corr == null ? null : corr.deltaV();
     }
 

@@ -10,7 +10,10 @@ import com.spacehorizons.space.SolarSystem;
  *   Sol  ⊃  Marte
  *   Sol  ⊃  Vênus
  *   Sol  ⊃  Mercúrio
+ *   Sol  ⊃  Júpiter  ⊃  Io, Europa, Ganimedes, Calisto
  * </pre>
+ * Três níveis (F3 dos planetas distantes): sol → Júpiter → lua. O estado de uma lua de Júpiter vive em J (origem no planeta, eixos paralelos
+ * aos de H, sem giro), então Júpiter ↔ lua é uma troca de origem, igual a Terra ↔ Lua (sem girar eixos).
  * A árvore é LIDA dos corpos ({@link SolarSystem#childrenOf}, pelo {@link SolarSystem.Body#parent()}): o pai de cada um está
  * no próprio corpo. O estado é sempre relativo ao corpo dominante, então toda troca é EXATA em posição e velocidade absolutas
  * (só muda a origem, e, entre a Terra e o Sol, o referencial: I e H giram um em relação ao outro, ver {@link Heliocentric}).
@@ -87,8 +90,8 @@ public final class SoiTracker {
             return s.withBody(SolarSystem.EARTH, s.r().plus(position(SolarSystem.MOON, clock)),
                     s.v().plus(velocity(SolarSystem.MOON, clock, clockRate)));
         }
-        // planeta do sol: de P para H, sem giro
-        return s.withBody(SolarSystem.SUN, s.r().plus(position(body, clock)), s.v().plus(velocity(body, clock, clockRate)));
+        // planeta do sol (de P para H) ou lua de Júpiter (de J para o planeta): sem giro, só a origem muda
+        return s.withBody(body.parent(), s.r().plus(position(body, clock)), s.v().plus(velocity(body, clock, clockRate)));
     }
 
     /** Entra em {@code child}, filho de {@code parent}, a partir do estado de {@code parent} (um passo exato). */
@@ -228,6 +231,27 @@ public final class SoiTracker {
         if (best == SolarSystem.EARTH && absolute.minus(position(SolarSystem.MOON, clock)).length()
                 < BodyPhysics.of(SolarSystem.MOON).soiRadius()) {
             return SolarSystem.MOON;
+        }
+        if (best != SolarSystem.EARTH) {
+            // as luas de um planeta (Júpiter): o centro delas em I é o do planeta mais a posição relativa a ele (em J, paralelo a H), girada de H a I
+            V3 planetCenter = inEarthCenter(best, clock);
+            SolarSystem.Body bestMoon = null;
+            double bestMoonRatio = Double.POSITIVE_INFINITY;
+            for (SolarSystem.Body moon : SolarSystem.childrenOf(best)) {
+                double[] rel = new double[3];
+                moon.inertialPositionAt(clock, rel);
+                double[] relI = new double[3];
+                Heliocentric.toEarthSystem(clock, rel[0], rel[1], rel[2], relI);
+                double distance = absolute.minus(planetCenter).minus(V3.of(relI)).length();
+                double soi = BodyPhysics.of(moon).soiRadius();
+                if (distance < soi && distance / soi < bestMoonRatio) {
+                    bestMoon = moon;
+                    bestMoonRatio = distance / soi;
+                }
+            }
+            if (bestMoon != null) {
+                return bestMoon;
+            }
         }
         return best;
     }

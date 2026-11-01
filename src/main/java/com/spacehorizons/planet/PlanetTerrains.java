@@ -8,6 +8,7 @@ import org.jspecify.annotations.Nullable;
 import com.spacehorizons.planet.geometry.WorldShape;
 import com.spacehorizons.planet.map.PlanetMap;
 import com.spacehorizons.planet.map.PlanetMapTerrain;
+import com.spacehorizons.planet.terrain.GiantTerrain;
 import com.spacehorizons.planet.terrain.ParametricTerrain;
 import com.spacehorizons.planet.terrain.SphericalTerrain;
 
@@ -97,6 +98,9 @@ public final class PlanetTerrains {
 
     private static PlanetTerrain create(Key key) {
         PlanetDefinition planet = key.planet();
+        if (!Planets.hasSpec(planet)) {
+            return analytic(planet, key.shape());
+        }
         return switch (planet.style()) {
             case EARTH -> new PlanetMapTerrain(planet, analytic(planet, key.shape()));
             case PARAMETRIC -> analytic(planet, key.shape());
@@ -105,6 +109,10 @@ public final class PlanetTerrains {
 
     private static PlanetTerrain createAnalytic(Key key) {
         PlanetDefinition planet = key.planet();
+        if (!Planets.hasSpec(planet)) {
+            // gigante gasoso fora do catálogo (Júpiter): esfera lisa em bandas, só para o corpo visto do espaço
+            return new GiantTerrain(planet);
+        }
         return switch (planet.style()) {
             case EARTH -> new SphericalTerrain(planet, key.shape());
             case PARAMETRIC -> new ParametricTerrain(planet, key.shape());

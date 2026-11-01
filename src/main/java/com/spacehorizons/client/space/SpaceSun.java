@@ -66,10 +66,15 @@ public final class SpaceSun {
      * a Terra, a Lua e Marte seguem com o tamanho de sempre.
      */
     public static double sunScaleOf(SolarSystem.Body body) {
-        if (body.orbit() == null) {
+        // uma lua vê o sol da distância do planeta-pai (Io em Júpiter: 5,2 UA, o sol fica do tamanho de sempre)
+        SolarSystem.Body root = body;
+        while (root.parent() != null && root.parent() != SolarSystem.SUN) {
+            root = root.parent();
+        }
+        if (root.orbit() == null) {
             return 1.0;
         }
-        return Math.max(1.0, Math.sqrt(com.spacehorizons.space.Heliocentric.EARTH_ORBIT_RADIUS / body.orbit().radius()));
+        return Math.max(1.0, Math.sqrt(com.spacehorizons.space.Heliocentric.EARTH_ORBIT_RADIUS / root.orbit().radius()));
     }
 
     /** Fator do tamanho do disco do sol neste frame (lido por {@link SunDisc}). */

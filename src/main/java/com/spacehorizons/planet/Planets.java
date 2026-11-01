@@ -50,6 +50,21 @@ public final class Planets {
     public static final PlanetDefinition MERCURY = register("mercury");
 
     /**
+     * Io (R ≈ 29.824, 0,286 da Terra do mod, circunferência 187.392 ajustada a múltiplo de 64 para o cubo): gravidade 0,183, sem ar, a lua mais
+     * vulcânica; dia síncrono de 6,4 dias do jogo. Lua de Júpiter (F3 dos planetas distantes).
+     */
+    public static final PlanetDefinition IO = register("io");
+
+    /** Europa (R ≈ 25.556, circunferência 160.576): gravidade 0,134, sem ar, gelo liso e fissuras; dia síncrono de 12,9 dias. */
+    public static final PlanetDefinition EUROPA = register("europa");
+
+    /** Ganimedes (R ≈ 43.127, circunferência 270.976): gravidade 0,145, sem ar, gelo partido e crateras; dia síncrono de 26 dias. */
+    public static final PlanetDefinition GANYMEDE = register("ganymede");
+
+    /** Calisto (R ≈ 39.460, circunferência 247.936): gravidade 0,126, sem ar, a mais craterizada (D10: pousável); dia síncrono de 60,7 dias. */
+    public static final PlanetDefinition CALLISTO = register("callisto");
+
+    /**
      * Planeta de TESTE do cubo-esfera (spike F1 de {@code docs/PLANO_CUBO_ESFERA.md}): face de 4.096 blocos, R ≈ 2.608, relevo da Lua,
      * dimensão {@code spacehorizons:cubetest}. Fica FORA de {@link #ALL}: não é um corpo do jogo, só existe no catálogo para o
      * gerador de planetas e as consultas por tipo de dimensão acharem os parâmetros.
@@ -62,7 +77,7 @@ public final class Planets {
      */
     public static final PlanetDefinition CUBETEST_EARTH = register("cubetest_earth");
 
-    public static final List<PlanetDefinition> ALL = List.of(EARTH, MOON, MARS, VENUS, MERCURY);
+    public static final List<PlanetDefinition> ALL = List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO);
 
     private Planets() {
     }

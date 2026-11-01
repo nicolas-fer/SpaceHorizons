@@ -197,7 +197,8 @@ public final class FrameBridge {
             body.inertialPositionAt(clock, center);
             return r.plus(V3.of(center));
         }
-        body.inertialPositionAt(clock, center);
+        // o centro em H (heliocêntrico absoluto): para uma lua de Júpiter é o de Júpiter mais o relativo a ele (J é paralelo a H)
+        body.heliocentricPositionAt(clock, center);
         double[] earth = new double[3];
         Heliocentric.earthPosition(clock, earth);
         double[] out = new double[3];
@@ -212,10 +213,11 @@ public final class FrameBridge {
      */
     public static V3 absoluteVelocityInEarthSystem(SolarSystem.Body body, double clock, double clockRate, V3 r, V3 v) {
         double[] centerVelocity = new double[3];
-        body.inertialVelocityAt(clock, centerVelocity);
         if (body.frame() == SolarSystem.Frame.EARTH_SYSTEM) {
+            body.inertialVelocityAt(clock, centerVelocity);
             return v.plus(V3.of(centerVelocity).times(clockRate));
         }
+        body.heliocentricVelocityAt(clock, centerVelocity);
         double[] earthVelocity = new double[3];
         Heliocentric.earthVelocity(clock, earthVelocity);
         V3 absI = absoluteInEarthSystem(body, clock, r);
@@ -235,12 +237,14 @@ public final class FrameBridge {
     public static FlightState stateRelativeTo(SolarSystem.Body body, double clock, double clockRate, V3 absI, V3 velocityI,
             double fuelMb) {
         double[] center = new double[3];
-        body.inertialPositionAt(clock, center);
         double[] centerVelocity = new double[3];
-        body.inertialVelocityAt(clock, centerVelocity);
         if (body.frame() == SolarSystem.Frame.EARTH_SYSTEM) {
+            body.inertialPositionAt(clock, center);
+            body.inertialVelocityAt(clock, centerVelocity);
             return new FlightState(body, absI.minus(V3.of(center)), velocityI.minus(V3.of(centerVelocity).times(clockRate)), fuelMb, 0.0, 0.0);
         }
+        body.heliocentricPositionAt(clock, center);
+        body.heliocentricVelocityAt(clock, centerVelocity);
         double[] earth = new double[3];
         Heliocentric.earthPosition(clock, earth);
         double[] earthVelocity = new double[3];

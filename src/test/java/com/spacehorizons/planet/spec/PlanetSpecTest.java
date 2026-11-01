@@ -51,8 +51,8 @@ class PlanetSpecTest {
     }
 
     @Test
-    void theCatalogLoadsEarthMoonMarsVenusAndMercury() {
-        assertEquals(5, Planets.ALL.size());
+    void theCatalogLoadsEveryBody() {
+        assertEquals(9, Planets.ALL.size());
         for (PlanetDefinition planet : Planets.ALL) {
             assertEquals(planet, Planets.spec(planet).definition());
             assertEquals(planet, Planets.byId(planet.id()).orElseThrow());
