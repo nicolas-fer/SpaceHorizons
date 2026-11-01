@@ -61,6 +61,8 @@ public final class PlanetDisc {
         RGB.put(SolarSystem.EUROPA, 0xDDE6EA);
         RGB.put(SolarSystem.GANYMEDE, 0xB8B4AE);
         RGB.put(SolarSystem.CALLISTO, 0x6E6A66);
+        // provisória (F4): Ceres cinza-claro
+        RGB.put(SolarSystem.CERES, 0x8E8B85);
     }
 
     /** Só autoteste: desliga o desenho dos discos para medir o quadro com e sem eles ({@code skydiscs}). */

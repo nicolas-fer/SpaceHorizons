@@ -186,6 +186,25 @@ final class MissionPilot {
     }
 
     /**
+     * Faz do piloto o do CRUZEIRO planeta → lua (F3, parte 2): a nave começa numa órbita baixa do pai da lua (Júpiter) e segue as mesmas fases
+     * {@code MARS_*} (espera da janela, injeção, voo com correções, captura) pelo {@link Planner#moonLeg}, com a órbita final a
+     * {@code orbitAltitude} sobre a lua, {@code orbitTicks} ticks depois da captura. Começa já em {@link Phase#MARS_LEO_WAIT}.
+     */
+    MissionPilot toMoon(Planner moonLeg, double orbitAltitude, int orbitTicks) {
+        if (!moonLeg.isMoonLeg()) {
+            throw new IllegalArgumentException("o planejador não é um cruzeiro planeta → lua");
+        }
+        toPlanet(moonLeg, orbitAltitude, orbitTicks);
+        forcePhase(Phase.MARS_LEO_WAIT);
+        return this;
+    }
+
+    /** Δv máximo (b/t) das correções de meio de curso: menor no cruzeiro para a lua (a esfera dela é pequena e a viagem é curta). */
+    private double maxCorrectionDv() {
+        return this.planner.isMoonLeg() ? 2.0 : 6.0;
+    }
+
+    /**
      * Depois da captura o piloto desce e pousa no destino de {@link #toPlanet} (F2): freia contra a velocidade ao chão na órbita, cai, e pousa
      * com o paraquedas se o destino tem ar (Vênus, atmosfera densa) ou só com o motor se não tem (Mercúrio, como a Lua).
      */
@@ -297,7 +316,8 @@ final class MissionPilot {
     private String destName() {
         SolarSystem.Body d = this.planner.destination();
         return d == SolarSystem.MARS ? "Marte" : d == SolarSystem.VENUS ? "Vênus" : d == SolarSystem.MERCURY ? "Mercúrio"
-                : d == SolarSystem.JUPITER ? "Júpiter" : d.planet().id().getPath();
+                : d == SolarSystem.JUPITER ? "Júpiter" : d == SolarSystem.IO ? "Io" : d == SolarSystem.EUROPA ? "Europa"
+                : d == SolarSystem.GANYMEDE ? "Ganimedes" : d == SolarSystem.CALLISTO ? "Calisto" : d.planet().id().getPath();
     }
 
     /** Fração do arco de queima, nas duas pontas, em que o piloto não queima (perto das pontas a janela é estreita e o solver perde a solução). */
@@ -406,12 +426,12 @@ final class MissionPilot {
                 }
                 if (this.phaseTicks > 8) {
                     next(Phase.ASCENT, s, null);
-                    return new Out(0.0, 0.0, 1.0, false, false);
+                    return new Out(0.0, 0.0, groundThrottle(s), false, false);
                 }
                 return Out.IDLE;
             }
             case ASCENT -> {
-                return new Out(0.0, 0.0, 1.0, false, false); // ainda no chão, acelerando (a decolagem acontece neste passo)
+                return new Out(0.0, 0.0, groundThrottle(s), false, false); // ainda no chão, acelerando (a decolagem acontece neste passo)
             }
             case LUNAR_DESCENT -> {
                 // pousou: fim da descida
@@ -446,6 +466,12 @@ final class MissionPilot {
                 return Out.IDLE;
             }
         }
+    }
+
+    /** Acelerador da decolagem: pleno, salvo em gravidade quase nula (Ceres), onde o empuxo cheio passa da velocidade de escape em poucos ticks. */
+    private static double groundThrottle(Snapshot s) {
+        SolarSystem.Body zone = s.zoneBody();
+        return zone != null && lowGravity(BodyPhysics.of(zone)) ? 0.12 : 1.0;
     }
 
     // ------------------------------------------------------------------ transições e log
@@ -509,7 +535,18 @@ final class MissionPilot {
         V3 east = east(st, clock);
         V3 desired = up.times(Math.cos(theta)).plus(east.times(Math.sin(theta)));
         double[] c = steer(s, desired);
-        return new Out(c[0], c[1], 1.0, false, false);
+        double throttle = 1.0;
+        if (lowGravity(bp)) {
+            // gravidade quase nula (Ceres): o empuxo cheio passa da velocidade de escape em poucos ticks; o acelerador segue o que falta do apoastro
+            // pedido (um tick de empuxo cheio move o apoastro ~4.000 blocos) e corta quando ele chega
+            throttle = apoapsisAlt >= target ? 0.0 : Math.max(0.01, Math.min(1.0, (target - apoapsisAlt) / 4_000.0));
+        }
+        return new Out(c[0], c[1], throttle, false, false);
+    }
+
+    /** A gravidade de superfície do corpo é tão baixa (Ceres: 0,0023 b/t²) que as fases de subida e de órbita precisam de acelerador fino. */
+    private static boolean lowGravity(BodyPhysics bp) {
+        return bp.surfaceGravity() < 0.005;
     }
 
     /** Coasta (nariz no prógrado) até o apoastro. */
@@ -544,7 +581,7 @@ final class MissionPilot {
             next(after, s, st);
             return new Out(c[0], c[1], 0.0, false, false);
         }
-        double scale = st.body() == SolarSystem.EARTH ? 400.0 : 120.0;
+        double scale = st.body() == SolarSystem.EARTH ? 400.0 : lowGravity(bp) ? 3_000.0 : 120.0;
         double throttle = Math.max(0.15, Math.min(1.0, (periapsisTarget - periAlt) / scale));
         if (this.phaseTicks > 3_000) {
             fail(s, "circularização não fechou");
@@ -837,6 +874,96 @@ final class MissionPilot {
         }
         if (this.phaseTicks > 12_000) {
             fail(s, "a descida não terminou");
+        }
+        return new Out(c[0], c[1], throttle, false, false);
+    }
+
+    /**
+     * O pouso em gravidade quase nula (Ceres), onde a queda livre da órbita é lenta demais para o perfil de {@link #lunarDescent} e a velocidade
+     * horizontal ao chão (a rotação do corpo) não some sozinha: queima de frenagem "suicida" no vetor da velocidade ao chão. O empuxo é o que para a
+     * nave na altura que falta ({@code v²/2h}) somado ao que cancela a gravidade, apontado contra a velocidade; o motor só acende quando a distância de
+     * parada alcança a altura. Perto do chão (abaixo de {@value #SUICIDE_HOVER_SPEED} b/t) passa a segurar uma descida lenta e pousa.
+     */
+    private static final double SUICIDE_HOVER_SPEED = 0.6;
+    private boolean deorbited;
+    private boolean burning;
+
+    private Out suicideBurn(Snapshot s, FlightState st, double clock) {
+        SolarSystem.Body body = st.body();
+        BodyPhysics bp = BodyPhysics.of(body);
+        Local loc = FrameBridge.toDimension(body, clock, this.clockRate, st.r(), st.v());
+        double surface = this.terrain.surfaceY(body, loc.x(), loc.z());
+        double clearance = Double.isNaN(surface) ? loc.y() - body.planet().seaLevel() - 120.0 : loc.y() - this.boxHalfHeight - surface;
+        this.landingClearance = clearance;
+        double g = bp.gravityAt(st.r().length());
+        double aMax = this.stats.acceleration(s.fuelMb(), 1.0);
+        if (!this.deorbited && clearance > 800.0) {
+            // primeiro tira a velocidade INERCIAL horizontal (a órbita), senão a nave segue circulando em volta do corpo; o que sobra é uma queda reta
+            V3 up = st.r().unit();
+            V3 tangential = st.v().minus(up.times(st.v().dot(up)));
+            double vt = tangential.length();
+            if (vt < 0.12) {
+                this.deorbited = true;
+                this.log.accept(String.format(Locale.ROOT, "DESORBITADO: velocidade inercial horizontal %.3f b/t, altura=%.0f, combustível=%.0f", vt, clearance, s.fuelMb()));
+            } else {
+                V3 retro = tangential.unit().negate();
+                double[] c = steer(s, retro);
+                boolean aligned = AttitudeMath.noseDirection(s.attitude()).angleTo(retro) < 0.15;
+                return new Out(c[0], c[1], aligned ? Math.max(0.03, Math.min(1.0, vt / aMax)) : 0.0, false, false);
+            }
+        }
+        double speed = Math.sqrt(loc.vx() * loc.vx() + loc.vy() * loc.vy() + loc.vz() * loc.vz());
+        double h = Math.max(clearance - 4.0, 1.0);
+        // a conta usa 70% da altura que sobra: o nariz leva alguns ticks para girar e o empuxo é pequeno (0,1 b/t² do foguete M)
+        double aReq = speed * speed / (2.0 * 0.7 * h);
+        // empuxo local (leste, cima, norte): contra a velocidade ao chão, mais o que segura a gravidade
+        double tx = speed > 1.0e-6 ? -aReq * loc.vx() / speed : 0.0;
+        double ty = speed > 1.0e-6 ? -aReq * loc.vy() / speed + g : g;
+        double tz = speed > 1.0e-6 ? -aReq * loc.vz() / speed : 0.0;
+        double throttle;
+        if (speed < SUICIDE_HOVER_SPEED || clearance < 6.0) {
+            // desce devagar: o horizontal restante é anulado, o vertical segue -0,4 b/t
+            tx = -0.8 * loc.vx();
+            tz = -0.8 * loc.vz();
+            ty = g + 0.8 * (-0.4 - loc.vy());
+            throttle = clearance < 2.0 && Math.abs(loc.vy()) < 0.5 ? 0.0 : Math.min(1.0, Math.sqrt(tx * tx + ty * ty + tz * tz) / aMax);
+            if (ty <= 0.0) {
+                throttle = 0.0;
+                ty = g;
+            }
+        } else if (!this.burning && h > speed * speed / (2.0 * 0.5 * aMax) * 1.6) {
+            throttle = 0.0; // ainda longe: queda livre, o nariz já no retrógrado
+            tx = speed > 1.0e-6 ? -loc.vx() / speed : 0.0;
+            ty = speed > 1.0e-6 ? -loc.vy() / speed : 1.0;
+            tz = speed > 1.0e-6 ? -loc.vz() / speed : 0.0;
+        } else {
+            this.burning = true;
+            throttle = Math.min(1.0, Math.sqrt(tx * tx + ty * ty + tz * tz) / aMax);
+        }
+        if (clearance < 40.0 || speed < SUICIDE_HOVER_SPEED) {
+            // perto do chão a nave se endireita: o empuxo lateral fica a no máximo ~7 graus da vertical (o limite do pouso é 15) (o pouso recusa casco muito inclinado)
+            double up = Math.max(ty, 0.05 * aMax);
+            double lateral = Math.hypot(tx, tz);
+            double cap = 0.12 * up;
+            if (lateral > cap) {
+                tx *= cap / lateral;
+                tz *= cap / lateral;
+            }
+            ty = up;
+        }
+        Matrix3d m = AttitudeMath.localToSpaceMatrix(body, clock, loc.x(), loc.z());
+        Vector3d d = m.transform(new Vector3d(tx, Math.max(ty, 0.02 * aMax), tz));
+        V3 dir = new V3(d.x, d.y, d.z).unit();
+        double[] c = steer(s, dir);
+        if (AttitudeMath.noseDirection(s.attitude()).angleTo(dir) > 0.35) {
+            throttle = 0.0;
+        }
+        if (this.phaseTicks % 100 == 0) {
+            this.log.accept(String.format(Locale.ROOT, "DESCIDA SUICIDA t=%d: altura=%.0f v ao chão=%.2f vv=%.2f vh=(%.2f, %.2f) aReq=%.3f acelerador=%.2f combustível=%.0f", this.phaseTicks,
+                    clearance, speed, loc.vy(), loc.vx(), loc.vz(), aReq, throttle, s.fuelMb()));
+        }
+        if (this.phaseTicks > 30_000) {
+            fail(s, "a descida em gravidade quase nula não terminou");
         }
         return new Out(c[0], c[1], throttle, false, false);
     }
@@ -1134,11 +1261,14 @@ final class MissionPilot {
         if (burn != null) {
             return burn;
         }
-        int[] schedule = {400, 15_000, 35_000, 55_000};
+        // o cruzeiro para a lua é curto (39.000 a 250.000 ticks): as correções vão a 0,3, 0,6 e 0,85 do voo previsto
+        double flight = this.repPlannedTransfer;
+        int[] schedule = this.planner.isMoonLeg() ? new int[] {400, (int) (0.3 * flight), (int) (0.6 * flight), (int) (0.85 * flight)}
+                : new int[] {400, 15_000, 35_000, 55_000};
         if (this.nextCorrection < schedule.length && this.phaseTicks >= schedule[this.nextCorrection]) {
             this.nextCorrection++;
             Planner.Arrival now = this.planner.arrival(st, clock, this.planner.horizon());
-            Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, 6.0, this.planner.horizon());
+            Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, maxCorrectionDv(), this.planner.horizon());
             this.log.accept(String.format(Locale.ROOT, "CORREÇÃO %d de meio de curso (%s): chegada prevista %s | solução %s", this.nextCorrection, destName(),
                     now == null ? "fora da esfera de " + destName() : String.format(Locale.ROOT, "em %.0f ticks, periastro=%.0f, v relativa=%.2f, %s", now.ticksToEntry(),
                             now.periapsisAltitude(), now.relativeSpeed(), now.prograde() ? "prógrada" : "retrógrada"),
@@ -1147,15 +1277,17 @@ final class MissionPilot {
                 startManeuver(s, corr.deltaV(), "MCC" + this.nextCorrection, false, true);
             }
         }
-        if (this.phaseTicks > 320_000) {
+        if (this.phaseTicks > (this.planner.isMoonLeg() ? 2.0 * this.repPlannedTransfer + 20_000.0 : 320_000.0)) {
             fail(s, "a viagem a " + destName() + " não chegou à esfera dele");
         }
         double[] c = steer(s, st.v().unit());
         return new Out(c[0], c[1], 0.0, false, false);
     }
 
+    private int secondArrivalCorrection = 4_000;
+
     private @Nullable V3 resolveMarsCorrection(FlightState st, double clock) {
-        Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, 6.0, this.planner.horizon());
+        Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, maxCorrectionDv(), this.planner.horizon());
         return corr == null ? null : corr.deltaV();
     }
 
@@ -1173,7 +1305,12 @@ final class MissionPilot {
         if (burnOut != null) {
             return burnOut;
         }
-        int[] schedule = {200, 4_000};
+        if (this.phaseTicks == 1) {
+            // a segunda correção da chegada: a 4.000 ticks, ou na metade do que falta até o periastro quando a esfera é pequena (as luas)
+            double toPeriapsis = o.timeTo(0.0);
+            this.secondArrivalCorrection = Double.isNaN(toPeriapsis) || toPeriapsis <= 0.0 ? 4_000 : (int) Math.min(4_000.0, 0.5 * toPeriapsis);
+        }
+        int[] schedule = {200, Math.max(250, this.secondArrivalCorrection)};
         if (this.nextCorrection < schedule.length && this.phaseTicks >= schedule[this.nextCorrection]) {
             this.nextCorrection++;
             V3 dvCorr = earthPeriapsisCorrection(st, clock, this.destAltitude);
@@ -1271,6 +1408,9 @@ final class MissionPilot {
             // sem ar (Mercúrio): o paraquedas não freia; a descida é a da Lua, toda no motor
             Local air = FrameBridge.toDimension(body, clock, this.clockRate, st.r(), st.v());
             noteDescent(s, air);
+            if (lowGravity(BodyPhysics.of(body))) {
+                return suicideBurn(s, st, clock);
+            }
             return lunarDescent(s, st, clock, LUNAR_BRAKE_FRACTION);
         }
         Local loc = FrameBridge.toDimension(body, clock, this.clockRate, st.r(), st.v());

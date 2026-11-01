@@ -182,6 +182,24 @@
         }
       }
     },
+    "spacehorizons:ceres": {
+      "type": "spacehorizons:ceres",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:ceres",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:ceres",
+          "biomes": {
+            "regolith": "spacehorizons:cerean",
+            "mare": "spacehorizons:cerean",
+            "highland": "spacehorizons:cerean",
+            "crater_floor": "spacehorizons:cerean",
+            "polar_ice": "spacehorizons:cerean"
+          }
+        }
+      }
+    },
     "spacehorizons:space": {
       "type": "spacehorizons:space",
       "generator": {

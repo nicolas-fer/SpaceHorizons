@@ -1,0 +1,52 @@
+{
+  "seed": 3192071,
+  "circumference": 48320,
+  "sea_level": 63,
+  "max_latitude": 75.0,
+  "gravity": 0.029,
+  "style": "parametric",
+  "day_length_ticks": 24000,
+  "terrain": {
+    "amplitude": 20,
+    "relief": {
+      "base_height": 62.0,
+      "min_above_sea": 4,
+      "max_height": 150,
+      "lowlands": {"frequency": 1.0, "octaves": 3, "edge0": 0.05, "edge1": 0.25, "strength": 0.25},
+      "highlands": {"frequency": 1.6, "octaves": 3, "edge0": 0.05, "edge1": 0.28, "strength": 0.35},
+      "detail": {"frequency": 14.0, "octaves": 4, "roughness": 0.07, "lowland_smoothing": 0.8, "highland_roughening": 0.4},
+      "polar": {"wall_start": 0.90, "wall_height": 1.5, "cap_start": 0.82, "cap_type": "polar_ice"},
+      "craters": {
+        "scales": [
+          {"frequency": 3.0, "probability": 0.45, "depth": 0.10, "rim": 0.05},
+          {"frequency": 9.0, "probability": 0.60, "depth": 0.12, "rim": 0.045},
+          {"frequency": 27.0, "probability": 0.70, "depth": 0.13, "rim": 0.04}
+        ],
+        "radius_min": 0.20,
+        "radius_span": 0.30,
+        "influence": 2.0,
+        "rim_width": 0.22,
+        "floor_min_radius": 36.0,
+        "max_depth": 24.0,
+        "max_rise": 16.0
+      }
+    }
+  },
+  "surface": {
+    "subsurface": "minecraft:stone",
+    "types": {
+      "regolith": {"top": "minecraft:clay", "filler": "minecraft:calcite", "biome": "spacehorizons:cerean", "color": "#7d7a74"},
+      "mare": {"top": "minecraft:light_gray_concrete_powder", "filler": "minecraft:calcite", "biome": "spacehorizons:cerean", "color": "#6a6863"},
+      "highland": {"top": "minecraft:calcite", "filler": "minecraft:calcite", "biome": "spacehorizons:cerean", "color": "#a9a69f"},
+      "crater_floor": {"top": "minecraft:white_concrete", "filler": "minecraft:calcite", "biome": "spacehorizons:cerean", "color": "#e8e6e1"},
+      "polar_ice": {"top": "minecraft:packed_ice", "filler": "minecraft:packed_ice", "biome": "spacehorizons:cerean", "color": "#cfe3ee"}
+    }
+  },
+  "water": {
+    "ocean": false
+  },
+  "atmosphere": {
+    "present": false
+  },
+  "ores": []
+}

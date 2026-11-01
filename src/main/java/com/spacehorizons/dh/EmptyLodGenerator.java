@@ -58,12 +58,19 @@ final class EmptyLodGenerator implements IDhApiWorldGenerator {
             Consumer<IDhApiFullDataSource> resultConsumer) {
         REQUESTS.incrementAndGet();
         return CompletableFuture.runAsync(() -> {
-            if (air == null) {
-                air = DhApi.Delayed.wrapperFactory.getBlockStateWrapper(new Object[] {Blocks.AIR.defaultBlockState()}, levelWrapper);
-                ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME,
-                        Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "space"));
-                Holder<Biome> holder = level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(key);
-                biome = DhApi.Delayed.wrapperFactory.getBiomeWrapper(new Object[] {holder}, levelWrapper);
+            if (air == null || biome == null) {
+                // vários fios do DH chegam juntos: sem o bloqueio um deles via o ar pronto e o bioma ainda nulo (NPE "Biome wrapper shouldn't be null", visto em Ceres)
+                synchronized (this) {
+                    if (biome == null) {
+                        ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME,
+                                Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "space"));
+                        Holder<Biome> holder = level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(key);
+                        biome = DhApi.Delayed.wrapperFactory.getBiomeWrapper(new Object[] {holder}, levelWrapper);
+                    }
+                    if (air == null) {
+                        air = DhApi.Delayed.wrapperFactory.getBlockStateWrapper(new Object[] {Blocks.AIR.defaultBlockState()}, levelWrapper);
+                    }
+                }
             }
             int width = dataSource.getWidthInDataColumns();
             for (int i = 0; i < width; i++) {

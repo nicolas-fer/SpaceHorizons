@@ -75,6 +75,9 @@ public final class SolarSystem {
     /** Dia solar de Mercúrio (ticks): 2 anos de Mercúrio, prógrado. O mesmo valor de {@code day_length_ticks} do {@code venus.json} (um teste confere). */
     public static final double MERCURY_DAY_TICKS = 115_600.0;
 
+    /** Dia de Ceres (ticks): 24.000 (um dia do jogo; o real, 9,07 h = 9.070 ticks, faria o equador ir a 5,3 b/t contra 4,2 de órbita rasante, ver o plano, F4). O mesmo valor de {@code day_length_ticks} do {@code ceres.json}. */
+    public static final double CERES_DAY_TICKS = 24_000.0;
+
     /** Dia de Júpiter (ticks): 9,93 h reais em dias de 24 h do jogo (9.930 ticks). Júpiter não tem dimensão; só gira no céu. */
     public static final double JUPITER_DAY_TICKS = 9_930.0;
 
@@ -356,6 +359,16 @@ public final class SolarSystem {
             new Pose(Heliocentric.MERCURY_ORBIT.radius() - Heliocentric.EARTH_ORBIT_RADIUS, 0, 0, IDENTITY));
 
     /**
+     * Ceres (F4 dos planetas distantes): planeta anão do cinturão, 2,77 UA, gravidade real de 0,029 e raio ~7.690 (circunferência 48.320); os
+     * parâmetros de superfície vêm do {@code ceres.json}. Em órbita do sol, sem ar, dia prógrado de 9.070 ticks.
+     */
+    public static final Body CERES = new Body(Planets.CERES, SUN, Heliocentric.CERES_ORBIT, Frame.HELIOCENTRIC,
+            clock -> orbitPose(Heliocentric.CERES_ORBIT, clock),
+            clock -> planetHelioPose(Heliocentric.CERES_ORBIT, CERES_DAY_TICKS, clock),
+            clock -> planetEarthPose(Heliocentric.CERES_ORBIT, CERES_DAY_TICKS, clock),
+            new Pose(Heliocentric.CERES_ORBIT.radius() - Heliocentric.EARTH_ORBIT_RADIUS, 0, 0, IDENTITY));
+
+    /**
      * Júpiter (F3 dos planetas distantes): 5 massas e 3 raios da Terra (D1 e D2), raio 312.912 (circunferência 1.966.080), gravidade 0,556 g,
      * esfera de influência de ~8,26 milhões. SÓ no céu e na física (D6): não tem dimensão nem zona de espaço, não está em {@link #BODIES}
      * (nem tem parâmetros de superfície no catálogo); quem desce abaixo do raio é queimado, como no sol. Pai das quatro luas.
@@ -403,8 +416,8 @@ public final class SolarSystem {
 
     /** Os corpos de superfície do sistema (os que têm dimensão, zona e céu): Terra, Lua, Marte, Vênus e Mercúrio. O sol fica de fora. */
     public static final List<Body> BODIES = CUBETEST_ENABLED
-            ? List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CUBETEST)
-            : List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO);
+            ? List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CERES, CUBETEST)
+            : List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CERES);
 
     /** Os gigantes gasosos: corpos da física e do céu SEM dimensão (Júpiter). Fora de {@link #BODIES}. */
     public static final List<Body> GIANTS = List.of(JUPITER);
@@ -416,12 +429,12 @@ public final class SolarSystem {
      * Planetas que, de longe, são um DISCO com fase no céu (F1 dos planetas distantes): Vênus e Mercúrio. Também estão em {@link #BODIES}
      * (têm dimensão e zona desde a F2): o disco vale enquanto o planeta é pequeno na tela e a esfera ({@code BodyRenderer}) assume de perto.
      */
-    public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO);
+    public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, CERES);
 
     /** Os corpos da árvore de esferas exceto o sol (o sol é a raiz). Ver {@link #childrenOf}. */
     private static final List<Body> TREE = CUBETEST_ENABLED
-            ? List.of(EARTH, MOON, MARS, MERCURY, VENUS, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, CUBETEST)
-            : List.of(EARTH, MOON, MARS, MERCURY, VENUS, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO);
+            ? List.of(EARTH, MOON, MARS, MERCURY, VENUS, CERES, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, CUBETEST)
+            : List.of(EARTH, MOON, MARS, MERCURY, VENUS, CERES, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO);
 
     /** Filhos de cada corpo da árvore, lidos do {@link Body#parent()} uma vez. */
     private static final Map<Body, List<Body>> CHILDREN = childrenMap();

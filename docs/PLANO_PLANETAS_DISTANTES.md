@@ -38,6 +38,14 @@ de transferência real sai do planejador em jogo e prevalece sobre esta tabela.
 | D16 | Ida e volta das luas de Júpiter exige o motor de fusão (708 b/t); o nuclear serve só à ida | Seção 2 |
 | D17 | Saturno futuro na distância real com a regra de dominância por r/SOI (como Terra-Vênus, D3) | Seção 1 |
 
+**Decisões fechadas pelo usuário em 01/11/2026** (eram provisórias na F3):
+
+| # | Decisão | Efeito |
+|---|---|---|
+| D18 | O Δv de captura em Júpiter vale **±3 b/t da estimativa do `Planner`**, e não 49,6 | `jupitertrip` confere contra a estimativa (o 49,6 fica como valor do plano de Hohmann) |
+| D19 | As luas de Júpiter existem **nos dois presets** (cubo e cilindro legado) | o JSON é um só; `PlanetResourcesTest` exige todo corpo de `Planets.ALL` nos dois |
+| D20 | **Júpiter não tem trava de Tier 2**: só o Δv limita | a regra de tiers é orçamento de Δv, sem trava no jogo |
+
 Regra de tiers (resumo): Mercúrio e Vênus, só ida com o foguete grande do Tier 1; ida e volta com o nuclear (Tier 2). Ceres,
 Tier 2 (D5). Júpiter, Tier 2. Luas: ida com o nuclear, ida e volta só com fusão (D16).
 
@@ -493,7 +501,7 @@ resultado em `run-test/`).
 |---|---|---|---|
 | **F1** | Vênus e Mercúrio no céu e na física (sem pouso): JSON de planeta (sem superfície final), `Orbit` na árvore, dominância por r/SOI, `Planner` genérico (com Marte como caso de regressão), janela e fase inicial, céu com Vênus e Mercúrio | ida Terra → esfera de Vênus e captura em órbita; Δv de injeção e captura dentro de ±3 b/t da estimativa da seção 2.2; tempo de ida dentro de ±25% de 38.400 ticks; 0 mudanças de quadro na órbita (como `marsorbit`); a nave atravessa a sobreposição com Terra sem trocar de corpo fora da regra; `/tick rate 300` sem atraso de tick acima de 3 ms | `venustrip`, `mercurytrip`, `overlap` (novo, 3 trechos) |
 | **F2** | Pouso em Vênus e Mercúrio: dimensões `venus` e `mercury`, world preset, biomas, zona de espaço, pouso com paraquedas em Vênus, pouso a motor em Mercúrio | pouso vertical < 1,0 b/t em Vênus (com paraquedas) e Mercúrio; traje de temperatura em Mercúrio (sem dano em 20 min de dia, com o traje) | `venusland`, `mercuryland` |
-| **F3** | Júpiter e as luas: árvore de três níveis, `Planner` para lua, dimensões de Io, Europa e Ganimedes (e Calisto, D10), zonas, pouso | Júpiter em órbita (sem pouso) com o Tier 2 (nuclear ou fusão), pouso em Io, Europa e Ganimedes; esfera da lua contida em Júpiter; cruzeiro Júpiter → lua a 300 ticks/s; Δv de captura de Júpiter dentro de ±3 b/t de 49,6 | `jupitertrip`, `moonsland` |
+| **F3** | Júpiter e as luas: árvore de três níveis, `Planner` para lua, dimensões de Io, Europa e Ganimedes (e Calisto, D10), zonas, pouso | Júpiter em órbita (sem pouso), pouso em Io, Europa e Ganimedes; esfera da lua contida em Júpiter; cruzeiro Júpiter → lua; Δv de captura de Júpiter dentro de ±3 b/t da estimativa do `Planner` (D18; sem trava de Tier 2, D20) | `jupitertrip`, `moonsland` |
 | **F4** | Ceres: JSON, dimensão, pouso de gravidade mínima, sais e gelo | pouso em Ceres com velocidade < 1 b/t; salto e queda com teto (D14) | `ceres` |
 | **F5** | Conteúdo e recursos: materiais da seção 3.8 (enxofre, nióbio, tório, gelo, sais, amônia), geradores geotérmico e de radiação, traje de temperatura e radiação (arte nova pela skill), dano de radiação (D11), receitas, conquistas, hélio-3 da órbita de Júpiter (D12), trecho da história ligado ao sistema externo | receitas e itens em `TIER2_IDS.md` (contrato de ids para a arte); conquistas de primeiro pouso; regressão `ship*`, `tier2`, `mars`, `marsorbit` sem falhas | `planetcontent` (novo) |
 
@@ -949,7 +957,7 @@ Júpiter e as quatro luas (Io, Europa, Ganimedes, Calisto), rodada de 01/11/2026
 | Grandeza | Medido |
 |---|---|
 | `jupitertrip` (`-PshPreset=cube`) | injeção 30,78 b/t no relógio 11.714 (solver 30,78, plano 30,55); entrada na esfera de Júpiter no tick 201.441 com 57,6 b/t; periastro 4.250 (alvo 5.000); voo da injeção à captura 303.333 ticks (plano 368.098); órbita 5.511 x 4.480 de altitude |
-| Δv de captura em Júpiter | **55,04 b/t** (estimativa do Planner 53,94, 102%). **O critério do plano (49,6 ± 3) NÃO foi cumprido**: o 49,6 supõe a chegada de Hohmann (v∞ ~14 b/t); com o ω×r do referencial I (F1, rodada 3) a saída da Terra tem v∞ de 40,9 b/t (contra 30,9) e a chegada a Júpiter v∞ ~47 b/t. O Δv de captura quase não depende da fase (de 50 a 66 b/t pela estimativa em todo o arco) |
+| Δv de captura em Júpiter | **55,04 b/t** (estimativa do Planner 53,94, 102%). **O critério do plano (49,6 ± 3) não vale; o critério fechado pelo usuário (D18) é ±3 b/t da estimativa do Planner, e passa**: o 49,6 supõe a chegada de Hohmann (v∞ ~14 b/t); com o ω×r do referencial I (F1, rodada 3) a saída da Terra tem v∞ de 40,9 b/t (contra 30,9) e a chegada a Júpiter v∞ ~47 b/t. O Δv de captura quase não depende da fase (de 50 a 66 b/t pela estimativa em todo o arco) |
 | Δv total | Foguete M cheio (323,9 b/t): subida 82,8 + injeção 30,8 + correções + captura 55,0; sobram 36.772 mB |
 | Cruzeiro Júpiter → lua (`JupiterCruzeiroTest`, sem o jogo) | Δv de saída da órbita baixa de Júpiter: Io 32,18, Europa 37,65, Ganimedes 41,43, Calisto 44,35 b/t (plano 32,2; 37,6; 41,4; 44,4); entrada na esfera da lua em 39.200, 66.000, 111.800 e 248.400 ticks, com v relativa de 18 a 23 b/t |
 | Esfera de cada lua contida na de Júpiter | alcance (a + SOI): Io 1,52 M, Europa 2,36 M, Ganimedes 3,92 M, Calisto 6,81 M, contra 8,26 M (e 7,85 M de entrada); esferas das luas não se tocam (testes e `jupitertrip`) |
@@ -961,3 +969,59 @@ Júpiter e as quatro luas (Io, Europa, Ganimedes, Calisto), rodada de 01/11/2026
 - O foguete do teste é o M químico (Tier 1): a ida a Júpiter cabe nele (Δv de ida 164 b/t, sobram 160). A regra de tiers (Júpiter com o Tier 2, ida e volta com nuclear, luas com fusão) é de orçamento de Δv, sem trava no jogo.
 - Dia síncrono (D7) com a curva de céu do vanilla: Júpiter libra até ~13° no céu de cada lua ao longo do dia (a rotação do corpo segue o sol local, não é uniforme).
 - Sem dano de radiação (F5), sem eclipses de Júpiter (D15), sem oceano em Europa (D8).
+
+## F3: resultado (parte 2)
+
+Cruzeiro Júpiter → lua em jogo, rodada de 01/11/2026 no branch `planetas-f3b` (a partir do `main` com a F3 parte 1 mesclada), cubo (`-PshPreset=cube`), um cliente por vez. Decisões D18 a D20 fechadas pelo usuário (ver a seção de decisões).
+
+**O que mudou no código**
+
+- **`Planner.moonLeg(lua)`** generaliza o planejador para um planeta e uma lua dele, no estilo Terra → Lua (`TransferPlanner` + `LunarPlanner`): a origem é o pai da lua (Júpiter), a propagação é por Kepler em torno dele (`central`), a posição e a velocidade da lua vêm de `SoiTracker`, e a janela de fase, o Δv da Hohmann até o raio da lua (`planMoon`, `estimateMoon`), a injeção por bissecção do parâmetro de impacto, a previsão de chegada e a correção de meio de curso usam a mesma interface do planejador entre planetas. Passo da varredura de 1/40 da esfera da lua (no máximo 100 ticks), prazo de 1,6 voo de Hohmann. `Planner.isMoonLeg()` diz o modo.
+- **`MissionPilot.toMoon`** (e `MissionDevtest.goMoonCruise`) voa o cruzeiro com as mesmas fases `MARS_*` do piloto de Marte, Vênus e Mercúrio, com as correções de meio de curso a 0,3, 0,6 e 0,85 do voo previsto e a segunda correção da chegada na metade do que falta até o periastro. Órbita de captura a 3.400 de altitude (acima da zona de espaço de todas as luas).
+- **Teleporte em órbita de Júpiter** para não repetir a ida: `RocketFlight.devtestSetSpaceStateIn(corpo, ...)` põe o foguete (tanque cheio) em órbita circular prógrada de 5.000 de altitude de Júpiter.
+- **Bug achado e corrigido**: `RocketFlight.bodyByName` só percorria `SolarSystem.BODIES`, sem Júpiter; um foguete em órbita de Júpiter voltava "pousado" ao recriar a entidade (troca de dimensão, salvar e abrir). Passou a percorrer `SKY_BODIES`.
+
+**Números (jogo, cubo, 1.000 ticks/s; `jupitermoon` 33/0, 6 min 31 s com a subida do cliente)**
+
+| Lua | Δv de saída (jogo) | Plano | Desvio | Captura | Voo (injeção → captura) | v relativa na entrada | Órbita final (Ap x Pe, altitude) |
+|---|---|---|---|---|---|---|---|
+| Io | 31,79 b/t | 32,2 | −0,41 | 12,06 b/t | 40.420 ticks (plano 37.285) | 20,87 b/t | 3.420 x 3.374 |
+| Europa | 37,52 b/t | 37,6 | −0,09 | 13,94 b/t | 71.000 (plano 67.152) | 21,78 b/t | 3.427 x 3.353 |
+| Ganimedes | 41,31 b/t | 41,4 | −0,09 | 13,59 b/t | 131.550 (plano 125.854) | 20,35 b/t | 3.394 x 3.369 |
+| Calisto (só `JupiterMoonSimTest`, sem o jogo) | 44,32 b/t | 44,4 | −0,08 | 12,59 b/t | 289.926 | 18,03 b/t | 3.397 x 3.356 |
+
+Todos dentro de ±3 b/t do plano (Io, Europa e Ganimedes em jogo; Calisto na física, com o mesmo piloto). O piloto espera a janela (até ~18.000 ticks), queima, faz quatro correções de meio de curso de milésimos de b/t e captura sem falha. Prints: `run-test/planetas-f4-prints/` (`jm_*`).
+
+**Limites**: o painel do foguete ainda não oferece a lua como destino (o `Planner.moonLeg` existe, mas `DESTINATIONS` segue com Marte, Vênus, Mercúrio e Júpiter); uma lua irmã no caminho não é tratada (a Lua da Terra é, em `crossesChild`); a ida da Terra até a órbita de Júpiter e o cruzeiro são trechos separados (o `jupitermoon` parte de teleporte).
+
+## F4: resultado
+
+Ceres (rodada de 01/11/2026, branch `planetas-f3b`, cubo): planeta do sol a 2,77 UA, dimensão própria nos dois presets (cubo e cilindro legado, como as luas), pouso de gravidade mínima, sais e gelo na superfície, salto e queda com teto (D14). Ceres está no Tier 2 (D5) e, como Júpiter, **sem trava** de tier.
+
+**O que mudou**
+
+- **Dados**: `planet/ceres.json` (circunferência 48.320, a múltiplo de 64 do plano do cubo; gravidade 0,029; relevo com crateras pequenas e médias; blocos vanilla: `clay` e `calcite` no regolito, `light_gray_concrete_powder` no "mare", `calcite` nas terras altas, **`white_concrete` nos fundos de cratera (os sais)** e **`packed_ice` nas calotas polares (o gelo)**), tipos de dimensão `ceres` e `ceres_cube`, bioma `cerean`, as duas entradas nos world presets, blocos do terreno do foguete (`rocket_terrain`).
+- **Código**: `Planets.CERES`, `Heliocentric.CERES_ORBIT` (raio 11.080.000, fase 90,7° no relógio 0, que põe a janela ideal de Hohmann em t = 10.000), `SolarSystem.CERES` (em `BODIES`, `SKY_PLANETS` e na árvore de esferas, filho do sol), `goto ceres`, disco no céu (cor provisória), `EvaLink`, nome no HUD.
+- **D14, salto e queda** (`PlanetGravity`): teto de **7 blocos** para o salto (`JUMP_STRENGTH` reduzido quando a altura estimada passa disso; a Lua, com ~6,7, não muda; Europa, Ganimedes e Calisto, que passavam de 7, passam a ter o teto). Dano de queda pela gravidade real (multiplicador 0,029).
+- **Gravidade percebida com piso de 0,05 g** (achado do teste): com a gravidade real (0,029 g = 0,0023 b/t²) o jogador **paira**: o vanilla zera toda componente de velocidade abaixo de 0,003 b/t a cada tick, então a velocidade de queda nunca sobe (medido: `y` parado a 1 bloco do chão por 800 ticks, `v = 0`). O jogador a pé sente `max(g, 0,05)` (atributo 0,004); o foguete segue a gravidade real (0,029).
+- **Piloto em gravidade quase nula** (`MissionPilot`): decolagem com acelerador de 12% no chão, acelerador pelo apoastro pedido na subida (o empuxo cheio passava da velocidade de escape em poucos ticks), circularização com escala larga, e a descida por queima "suicida" (`suicideBurn`): tira a velocidade inercial horizontal, cai reto e freia contra a velocidade ao chão perto do chão, com o empuxo lateral limitado a ~7° (o pouso recusa mais de 15°).
+- **Correção do DH** (`EmptyLodGenerator`): a inicialização preguiçosa do ar e do bioma tinha corrida (vários fios do DH; um via o ar pronto e o bioma nulo, NPE "Biome wrapper shouldn't be null", 391 ocorrências num teste), agora com bloqueio; a segunda execução do `ceres` teve 0.
+
+**Autoteste `ceres` (`-PshPreset=cube`): 14 verificações, 0 falhas, 2 min 47 s**
+
+| Verificação | Medido |
+|---|---|
+| dimensão, gravidade (atributo 0,00400 = piso), chão da paleta (`calcite` nas terras altas), pé no chão, relevo igual ao analítico (diferença 0 em 25 colunas) | passou |
+| salto com teto | altura **4,15 blocos**, 94 ticks no ar (sem o teto: ~22 blocos com o piso; ~38 com a gravidade real; Terra: 1,25 blocos, 12 ticks); `JUMP_STRENGTH` 0,24 contra 0,42 |
+| queda de 100 blocos | **dano 1,00**, velocidade máxima 0,20 b/t, 561 ticks (teto 4,0) |
+| pouso (foguete M decola, circula, desorbita, cai e pousa só no motor) | **toque 0,545 b/t** (vertical 0,340, horizontal 0,427), Δv da descida 6,91 b/t, sobram 161.945 mB, dimensão `ceres` |
+
+Sem o jogo: `CeresSimTest` (decolagem, órbita de 3.605 x 3.371, pouso), `PlanetGravityJumpTest`. Prints em `run-test/planetas-f4-prints/` (`cr_*`).
+
+**Decisões provisórias (aguardam o usuário)**
+
+- **Dia de Ceres de 24.000 ticks** (o plano dizia 9.070, o dia real de 9,07 h): com o dia real o equador anda a 5,3 b/t, mais que a órbita rasante (4,2 b/t) e perto do escape (6,0); o foguete decola quase em órbita e a gravidade efetiva do equador é negativa. Com 24.000 ticks o equador anda a 2,0 b/t. Alternativa: manter 9.070 e pousar e decolar em latitude alta.
+- **Piso de 0,05 g para o jogador a pé** (ver acima); alternativa: gravidade real e uma regra própria de velocidade mínima (mixin na regra dos 0,003).
+- **Teto de salto de 7 blocos** (a altura de um salto na Lua); a queda não tem teto próprio além do multiplicador 0,029.
+
+**Pendências**: o `Planner` Terra → Ceres e a ida do foguete (a órbita e a fase já existem; falta medir o arco de queima e pôr o destino no painel); os pontos brilhantes de sal estão em todo fundo de cratera, não em 2 a 3 crateras grandes (Occator); o gelo está nas calotas polares, não em crateras sombreadas; sem o propulsor do traje (F5); texturas dos blocos vanilla e do disco são provisórias (arte só pela skill `minecraft-entity`, com escolha do usuário).
