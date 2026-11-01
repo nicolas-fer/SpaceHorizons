@@ -46,6 +46,18 @@
         }
       }
     },
+    "spacehorizons:cubetest_earth": {
+      "type": "spacehorizons:cubetest_earth",
+      "generator": {
+        "type": "spacehorizons:vanilla_planet",
+        "planet": "spacehorizons:cubetest_earth",
+        "biome_source": {
+          "type": "minecraft:multi_noise",
+          "preset": "minecraft:overworld"
+        },
+        "settings": "spacehorizons:earth_cube"
+      }
+    },
     "spacehorizons:mars": {
       "type": "spacehorizons:mars",
       "generator": {

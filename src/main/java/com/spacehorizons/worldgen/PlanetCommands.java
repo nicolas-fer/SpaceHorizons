@@ -76,6 +76,12 @@ final class PlanetCommands {
                                         .then(Commands.argument("z", IntegerArgumentType.integer())
                                                 .executes(ctx -> gotoSurface(ctx.getSource(), Planets.CUBETEST,
                                                         IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "z"))))))
+                        .then(Commands.literal("cubetest_earth")
+                                .executes(ctx -> gotoSurface(ctx.getSource(), Planets.CUBETEST_EARTH, 0, 0))
+                                .then(Commands.argument("x", IntegerArgumentType.integer())
+                                        .then(Commands.argument("z", IntegerArgumentType.integer())
+                                                .executes(ctx -> gotoSurface(ctx.getSource(), Planets.CUBETEST_EARTH,
+                                                        IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "z"))))))
                         .then(Commands.literal("space")
                                 .executes(ctx -> gotoSpace(ctx.getSource(), null))
                                 .then(Commands.argument("pos", Vec3Argument.vec3())

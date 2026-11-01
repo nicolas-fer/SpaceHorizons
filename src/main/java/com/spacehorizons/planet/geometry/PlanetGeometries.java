@@ -14,6 +14,9 @@ public final class PlanetGeometries {
     /** Caminho (no namespace do mod) do planeta de teste do cubo-esfera: S = 4.096, R ≈ 2.608, zona fantasma de 1.024. */
     public static final String CUBE_TEST_PATH = "cubetest";
 
+    /** A Terra de teste do cubo (F2): gerador vanilla numa face de 8.192 blocos. */
+    public static final String CUBE_TEST_EARTH_PATH = "cubetest_earth";
+
     private static final Map<PlanetDefinition, PlanetGeometry> CACHE = new ConcurrentHashMap<>();
 
     private PlanetGeometries() {
@@ -35,7 +38,7 @@ public final class PlanetGeometries {
     }
 
     private static PlanetGeometry create(PlanetDefinition planet) {
-        if (CUBE_TEST_PATH.equals(planet.id().getPath())) {
+        if (CUBE_TEST_PATH.equals(planet.id().getPath()) || CUBE_TEST_EARTH_PATH.equals(planet.id().getPath())) {
             return CubeGeometry.ofCircumference(planet.circumferenceBlocks());
         }
         return new CylinderGeometry(planet);

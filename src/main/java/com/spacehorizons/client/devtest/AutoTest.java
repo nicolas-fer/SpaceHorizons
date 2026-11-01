@@ -302,6 +302,10 @@ public final class AutoTest {
             cubeCornerScenario();
             return;
         }
+        if ("cubeseam".equals(ONLY)) {
+            cubeSeamScenario();
+            return;
+        }
         if ("mercurytrip".equals(ONLY)) {
             mercuryTripScenario();
             return;
@@ -3679,7 +3683,7 @@ public final class AutoTest {
         LevelSettings settings = new LevelSettings(FRESH_WORLD, GameType.CREATIVE,
                 new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true,
                 WorldDataConfiguration.DEFAULT);
-        mc.createWorldOpenFlows().createFreshLevel(FRESH_WORLD, settings, new WorldOptions(0x5EAC0FFEEL, "story".equals(ONLY), false),
+        mc.createWorldOpenFlows().createFreshLevel(FRESH_WORLD, settings, new WorldOptions(0x5EAC0FFEEL, "story".equals(ONLY) || "cubeseam".equals(ONLY), false),
                 registries -> registries.lookupOrThrow(Registries.WORLD_PRESET).getOrThrow(preset).value()
                         .createWorldDimensions(),
                 mc.gui.screen());
@@ -7110,6 +7114,45 @@ public final class AutoTest {
         step(5, CubeDevtest::finishLoop);
         step(20, mc -> {
             CubeDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * Gerador vanilla da Terra no cubo-esfera (F2): dimensão {@code spacehorizons:cubetest_earth} (S = 8.192). Quase tudo é medido no
+     * servidor, sem andar (altura entre colunas vizinhas através das arestas e dos cantos para W = 512, 256 e 1.024, biomas, clima por
+     * latitude, zona fantasma, estruturas, tempo por chunk); o jogador só é teleportado para os prints ({@link CubeSeamDevtest}).
+     */
+    private void cubeSeamScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(5, mc -> mc.options.renderDistance().set(8));
+        cmd(10, "spacehorizons goto cubetest_earth");
+        step(200, CubeSeamDevtest::arrival);
+        step(5, CubeSeamDevtest::spawnIdentical);
+        step(5, CubeSeamDevtest::heightContinuity);
+        step(5, CubeSeamDevtest::biomes);
+        step(5, CubeSeamDevtest::latitudeClimate);
+        step(5, CubeSeamDevtest::ghostEqualsNeighbor);
+        step(5, CubeSeamDevtest::ghostRules);
+        step(5, CubeSeamDevtest::structures);
+        step(5, CubeSeamDevtest::chunkTime);
+        // prints: 100 blocos antes do meio da aresta, a 95% da meia-aresta e perto de um canto, olhando para a aresta
+        double[][] spots = {{4_096 - 60, 0, -90}, {4_096 - 60, 0.95 * 4_096, -90}, {4_096 - 60, 4_096 - 70, -45}};
+        String[] names = {"meio", "95pct", "canto"};
+        for (int i = 0; i < spots.length; i++) {
+            double[] spot = spots[i];
+            String name = names[i];
+            step(5, mc -> mc.player.connection.sendCommand(CubeSeamDevtest.teleportCommand(mc, spot[0], spot[1], (float) spot[2])));
+            step(200, mc -> {
+                CubeSeamDevtest.biomeName(mc, name);
+                grab(mc, "cubeseam_" + name);
+            });
+        }
+        step(20, mc -> {
+            CubeSeamDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
