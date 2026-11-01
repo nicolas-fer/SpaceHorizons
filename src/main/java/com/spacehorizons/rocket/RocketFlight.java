@@ -57,6 +57,8 @@ public final class RocketFlight {
     /** Velocidade das coordenadas (blocos/tick) do último passo: para pedir os chunks à frente mesmo com o passo segurado. */
     Vec3 lastVelocity = Vec3.ZERO;
     double lastClock = Double.NaN;
+    /** O relógio do céu em que o estado deste tick do servidor vale (relógio do começo do passo mais a taxa); NaN antes do primeiro passo. */
+    double poseClock = Double.NaN;
     /** Ticks segurados seguidos no tick anterior (só para registrar o fim de uma espera). */
     int lastHeld;
     boolean warnedNoSpace;
@@ -71,11 +73,16 @@ public final class RocketFlight {
      * sem depender da órbita real. {@code local} é a posição REAL (a entidade fica estacionada, ver {@link #spacePosition}). Mantém a atitude e o combustível do instantâneo atual.
      */
     public void devtestSetSpaceState(FrameBridge.Local local, double clock, double rate) {
+        this.devtestSetSpaceState(local, clock, rate, SasMode.OFF);
+    }
+
+    /** O mesmo, com o modo do SAS dado (o piloto sentado em voo com o SAS ligado, autoteste {@code pilotsky}). */
+    public void devtestSetSpaceState(FrameBridge.Local local, double clock, double rate, SasMode sas) {
         Snapshot old = this.snapshot;
         double fuel = old == null ? 0.0 : old.fuelMb();
         Quaterniond attitude = old == null ? new Quaterniond() : old.attitude();
         FlightState state = FrameBridge.fromSpaceDimension(SolarSystem.EARTH, clock, rate, local, fuel);
-        this.snapshot = new Snapshot(FlightMode.FLIGHT, state, attitude, V3.ZERO, SasMode.OFF, 0.0, false, null, fuel);
+        this.snapshot = new Snapshot(FlightMode.FLIGHT, state, attitude, V3.ZERO, sas, 0.0, false, null, fuel);
         this.spacePos = new Vec3(local.x(), local.y(), local.z());
     }
 
@@ -91,6 +98,11 @@ public final class RocketFlight {
         FlightState state = FrameBridge.fromDimension(SolarSystem.EARTH, clock, rate, local, fuel);
         Quaterniond upright = AttitudeMath.localToInertial(SolarSystem.EARTH, clock, local.x(), local.z(), new Quaterniond());
         this.snapshot = new Snapshot(FlightMode.FLIGHT, state, upright, V3.ZERO, SasMode.OFF, 0.0, false, SolarSystem.EARTH, fuel);
+    }
+
+    /** O relógio do céu do tick atual do voo (o que a atitude e a posição sincronizadas valem); NaN se o voo ainda não andou. */
+    public double poseClock() {
+        return this.poseClock;
     }
 
     /** No espaço aberto, a posição real do foguete (coordenadas da dimensão de espaço, as mesmas de antes do estacionamento); null fora dele. */

@@ -245,6 +245,10 @@ public final class AutoTest {
             shipSkyScenario();
             return;
         }
+        if ("pilotsky".equals(ONLY)) {
+            pilotSkyScenario();
+            return;
+        }
         if ("shipanchor".equals(ONLY)) {
             shipAnchorScenario();
             return;
@@ -3092,6 +3096,80 @@ public final class AutoTest {
             JumpProbe.stop(mc);
             FlightDevtest.clientCheck(mc, "JUMP fim");
             FlightDevtest.stopCruise();
+        });
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** Duração (ticks do cliente) da medição de cada câmera do cenário {@code pilotsky}: 35 s a 20 ticks/s. */
+    private static final int PILOTSKY_TICKS = 700;
+    /** Duração (ticks do cliente) da medição câmera x casco na Terra, por câmera. */
+    private static final int PILOTSKY_HULL_TICKS = 300;
+    /** Velocidade (blocos por tick) do foguete do cenário {@code pilotsky}: a do voo heliocêntrico medido pelo usuário (~85). */
+    private static final double PILOTSKY_SPEED = 85.0;
+    /** Engasgo do servidor na parte carregada do {@code pilotsky}: dorme 600 ms (12 ticks) a cada 80 ticks e recupera os atrasados de uma vez. */
+    private static final int PILOTSKY_STALL_MS = 600;
+    private static final int PILOTSKY_STALL_EVERY = 80;
+
+    /**
+     * O TREMOR DO CÉU AO PILOTAR NO ESPAÇO (bug de 31/10/2026; docs/PLANO_NAVES.md): o piloto sentado, em voo a {@value #PILOTSKY_SPEED} blocos por
+     * tick no espaço com o SAS em Stabilize, em 3ª e em 1ª pessoa. Mede por quadro (a ~30/s) onde uma estrela fixa cai na tela e confere que o andar
+     * do céu não tem trancos nem idas e voltas ({@link PilotSkyDevtest}).
+     */
+    private void pilotSkyScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "gamerule advance_time true");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'C'));
+        tickerStep(10, waitFor("built_c", 200));
+        // SH_PILOTSKY_FAST=1 (depuração): só o trecho do céu no espaço, sem a Terra e sem o servidor carregado
+        boolean fast = System.getenv("SH_PILOTSKY_FAST") != null;
+        if (!fast) {
+            // a pose do casco e a câmera do piloto na MESMA linha do tempo, com o foguete andando de verdade a 85 blocos por tick (na Terra)
+            step(5, mc -> FlightDevtest.startCruiseEarth(mc, PILOTSKY_SPEED));
+            tickerStep(0, waitFor("cruise_started", 400));
+            step(100, mc -> FlightDevtest.clientCheck(mc, "PILOTSKY Terra"));
+            thirdPerson();
+            step(40, mc -> PilotSkyDevtest.startHull());
+            step(PILOTSKY_HULL_TICKS, mc -> PilotSkyDevtest.evaluateHull("Terra 3p"));
+            firstPerson();
+            step(40, mc -> PilotSkyDevtest.startHull());
+            step(PILOTSKY_HULL_TICKS, mc -> PilotSkyDevtest.evaluateHull("Terra 1p"));
+        }
+        step(5, mc -> {
+            FlightDevtest.stopCruise();
+            FlightDevtest.forget("cruise_started");
+            FlightDevtest.setCruiseSas(com.spacehorizons.space.flight.AttitudeMath.SasMode.STABILIZE);
+            FlightDevtest.startCruise(mc, PILOTSKY_SPEED);
+        });
+        tickerStep(0, waitFor("cruise_started", 400));
+        step(100, mc -> FlightDevtest.clientCheck(mc, "PILOTSKY depois da travessia"));
+        thirdPerson();
+        tickerStep(0, PilotSkyDevtest::stable);
+        step(2, PilotSkyDevtest::start);
+        step(PILOTSKY_TICKS, mc -> PilotSkyDevtest.evaluate(mc, "3p"));
+        shot(2, "pilotsky_3p");
+        if (!fast) {
+            // o jogo real roda o servidor integrado sob carga (Distant Horizons, geração de terreno): engasga e recupera os ticks de uma vez
+            step(2, mc -> PilotSkyDevtest.setServerStalls(PILOTSKY_STALL_MS, PILOTSKY_STALL_EVERY));
+            tickerStep(0, PilotSkyDevtest::stable);
+            step(2, PilotSkyDevtest::start);
+            step(PILOTSKY_TICKS, mc -> PilotSkyDevtest.evaluate(mc, "3p engasgos"));
+            firstPerson();
+            tickerStep(0, PilotSkyDevtest::stable);
+            step(2, PilotSkyDevtest::start);
+            step(PILOTSKY_TICKS, mc -> PilotSkyDevtest.evaluate(mc, "1p engasgos"));
+        }
+        shot(2, "pilotsky_1p");
+        step(5, mc -> {
+            PilotSkyDevtest.setServerStalls(0, 1);
+            FlightDevtest.stopCruise();
+            FlightDevtest.clientCheck(mc, "PILOTSKY fim");
+            ShipDevtest.summary();
         });
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");

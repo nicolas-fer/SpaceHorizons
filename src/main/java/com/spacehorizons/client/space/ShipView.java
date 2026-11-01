@@ -67,7 +67,7 @@ final class ShipView {
         }
         double[] inertial = null;
         if (camera != null && camera.getVehicle() instanceof RocketEntity rocket && rocket.isVirtual()) {
-            Vec3 at = rocket.virtualSpacePosition(partial);
+            Vec3 at = PilotSky.virtualPosition(rocket, partial);
             if (at != null) {
                 inertial = new double[] {at.x, at.y, at.z};
                 heldInertial = inertial;

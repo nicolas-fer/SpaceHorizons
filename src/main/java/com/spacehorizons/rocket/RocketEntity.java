@@ -80,6 +80,10 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
      * trancos da chegada dos pacotes ({@link com.spacehorizons.ship.deck.DeckPoseTimeline}). Definido DEPOIS da atitude, para chegar depois dela.
      */
     private static final EntityDataAccessor<Integer> POSE_STAMP = SynchedEntityData.defineId(RocketEntity.class, EntityDataSerializers.INT);
+    /** O relógio do céu do tick da pose marcada por {@link #POSE_STAMP} (o piloto desenha o céu no mesmo instante da atitude). */
+    private static final EntityDataAccessor<Long> POSE_CLOCK = SynchedEntityData.defineId(RocketEntity.class, EntityDataSerializers.LONG);
+    /** O relógio vai como inteiro em milésimos de tick (o dado sincronizado não tem double); {@link Long#MIN_VALUE} = sem relógio. */
+    private static final double CLOCK_SCALE = 1000.0;
     /**
      * Os assentos dos passageiros (fase 2e): "uuid=posição local do assento (asLong)" separados por ";". Quem não consta senta na ponte (o cockpit).
      * O cliente precisa disto para posicionar cada passageiro ({@link #positionRider}).
@@ -147,6 +151,7 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         builder.define(VIRTUAL, false);
         builder.define(VIRTUAL_POS, new Vector3f());
         builder.define(POSE_STAMP, 0);
+        builder.define(POSE_CLOCK, Long.MIN_VALUE);
         builder.define(SEATS, "");
     }
 
@@ -549,6 +554,12 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
 
     /** Servidor: marca a pose atual com o tick do servidor (só enquanto há tripulação a pé a bordo). */
     public void stampPose(int stamp) {
+        this.stampPose(stamp, Double.NaN);
+    }
+
+    /** Servidor: marca a pose com o tick e com o relógio do céu desse tick (NaN = sem relógio: o céu do cliente segue o relógio do mundo). */
+    public void stampPose(int stamp, double clock) {
+        this.entityData.set(POSE_CLOCK, Double.isNaN(clock) ? Long.MIN_VALUE : Math.round(clock * CLOCK_SCALE));
         this.entityData.set(POSE_STAMP, Math.max(1, stamp));
     }
 
@@ -565,6 +576,9 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
     private boolean timelineOn;
     /** Cliente: o servidor avisou que não há mais tripulação (marca 0): a linha do tempo não vale mais, as amostras ficam só para a troca. */
     private boolean timelineStopped;
+
+    /** Só autoteste: recebe cada amostra que chega à linha do tempo (tick, chegada, atitude, relógio). */
+    public static volatile @Nullable Consumer<Object[]> sampleProbe;
 
     /** Cliente: chegou o tick do servidor da pose; guarda a posição e a atitude que o vanilla acabou de receber (a posição vem antes dos dados). */
     private void recordPoseStamp(int stamp) {
@@ -591,7 +605,15 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         var handler = this.getInterpolation();
         var target = handler.target();
         Vec3 p = handler.hasActiveInterpolation() && target != null ? target.position() : this.position();
-        this.deckTimeline.record(stamp, p.x, p.y, p.z, this.attitudeTarget, clock.getAsDouble());
+        long clockRaw = this.entityData.get(POSE_CLOCK);
+        double clockAt = clockRaw == Long.MIN_VALUE ? Double.NaN : clockRaw / CLOCK_SCALE;
+        Vector3fc virtual = this.entityData.get(VIRTUAL_POS);
+        boolean parked = this.entityData.get(VIRTUAL);
+        if (sampleProbe != null) {
+            sampleProbe.accept(new Object[] {stamp, clock.getAsDouble(), new Quaternionf(this.attitudeTarget), clockAt});
+        }
+        this.deckTimeline.record(stamp, p.x, p.y, p.z, this.attitudeTarget, clock.getAsDouble(), parked ? virtual.x() : Double.NaN,
+                parked ? virtual.y() : Double.NaN, parked ? virtual.z() : Double.NaN, clockAt);
     }
 
     /** O tempo do cliente (ticks do jogo com fração) de um quadro com a parcial dada. */
@@ -668,6 +690,29 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
     public boolean smoothStarved(double clientTick) {
         com.spacehorizons.ship.deck.DeckPoseTimeline timeline = this.deckTimeline;
         return timeline != null && !this.timelineStopped && this.level().isClientSide() && timeline.active(clientTick) && timeline.starved(clientTick);
+    }
+
+    /**
+     * Cliente: o que o céu do piloto lê na linha do tempo, no tempo do cliente {@code clientTick}: {x, y, z, relógio}, a posição real no espaço (em I; NaN
+     * se não está estacionado) e o relógio do céu do tick do servidor mostrado, os mesmos da atitude e do casco desenhados. Null se a linha do tempo não vale.
+     */
+    public double @Nullable [] smoothSky(double clientTick) {
+        com.spacehorizons.ship.deck.DeckPoseTimeline timeline = this.deckTimeline;
+        return timeline == null || this.timelineStopped || !this.level().isClientSide() || !timeline.active(clientTick) ? null : timeline.sampleSky(clientTick);
+    }
+
+    /**
+     * Cliente: o relógio do céu do tick do servidor da última pose recebida (o da atitude que o vanilla mostraria agora), ou NaN se o servidor não mandou
+     * relógio. Quando a linha do tempo liga, o casco mistura da atitude do vanilla à da linha do tempo; o céu mistura do relógio desta atitude ao dela.
+     */
+    public double latestPoseClock() {
+        long raw = this.entityData.get(POSE_CLOCK);
+        return raw == Long.MIN_VALUE ? Double.NaN : raw / CLOCK_SCALE;
+    }
+
+    /** Cliente: a mistura de uma troca de fonte do casco ainda está descendo (diagnóstico do autoteste). */
+    public boolean poseBlending(double clientTick) {
+        return this.hullBlend.active(clientTick);
     }
 
     /** Cliente: a atitude suavizada em dupla precisão (para medir o tremor), ou null. */
