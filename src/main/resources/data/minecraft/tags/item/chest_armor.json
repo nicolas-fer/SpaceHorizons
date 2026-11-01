@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "spacehorizons:space_chestplate"
+    "spacehorizons:space_chestplate",
+    "spacehorizons:thermal_chestplate"
   ]
 }

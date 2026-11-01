@@ -84,6 +84,8 @@ final class MissionDevtest {
     private static int tripOrbitTicks;
     /** O cenário pediu as conferências da viagem ao fim (cada uma vai ao log como {@code CHECK PASSOU/FALHOU}). */
     private static boolean tripChecks;
+    /** A viagem termina com o pouso no destino (F2: {@code venusland}, {@code mercuryland}), não na órbita capturada. */
+    private static boolean tripLand;
 
     /**
      * O piloto da viagem Terra → órbita baixa → janela → injeção → voo → captura em órbita do destino de {@code planner} (Vênus), sem pouso
@@ -102,6 +104,16 @@ final class MissionDevtest {
         tripOrbitTicks = orbitTicks;
         tripChecks = true;
         goFrom(mc, null, true);
+    }
+
+    /**
+     * Como {@link #goPlanet(Minecraft, Planner, double, int, double, double)}, mas a missão segue até o POUSO no destino (F2 dos planetas
+     * distantes): freia na órbita, desce (com o paraquedas onde há ar, só no motor onde não há) e pousa. As conferências incluem o toque abaixo de
+     * 1,0 b/t (o limite do pouso suave, {@code FlightConstants.LANDING_MAX_VERTICAL}).
+     */
+    static void goPlanetLand(Minecraft mc, Planner planner, double orbitAltitude, int orbitTicks, double psiMinDeg, double psiMaxDeg) {
+        tripLand = true;
+        goPlanet(mc, planner, orbitAltitude, orbitTicks, psiMinDeg, psiMaxDeg);
     }
 
     private static void goFrom(Minecraft mc, MissionPilot.@Nullable Phase from, boolean mars) {
@@ -128,6 +140,9 @@ final class MissionDevtest {
                 pilot.toPlanet(tripPlanner, tripAltitude, tripOrbitTicks);
                 if (!Double.isNaN(tripPsiMin)) {
                     pilot.burnPsiRange(tripPsiMin, tripPsiMax);
+                }
+                if (tripLand) {
+                    pilot.landAtDestination();
                 }
                 tripPlanner = null;
             } else if (mars) {
@@ -205,6 +220,11 @@ final class MissionDevtest {
         if (rocket == null) {
             if (p.phase() != MissionPilot.Phase.DONE && p.phase() != MissionPilot.Phase.FAILED && ticks > 5) {
                 SpaceHorizons.LOGGER.error("{}o jogador não está mais montado no foguete (fase {}, veículo={}): missão perdida", TAG, p.phase(), player.getVehicle());
+                if (tripChecks) {
+                    tripChecks = false;
+                    check(false, "missão completa (sem falha)", "o foguete sumiu na fase " + p.phase() + " (batida?), última velocidade ao chão vv="
+                            + fmt(p.landing().vertical()) + " vh=" + fmt(p.landing().horizontal()));
+                }
                 FlightDevtest.mark("failed");
                 FlightDevtest.mark("end");
                 armed = false;
@@ -216,6 +236,9 @@ final class MissionDevtest {
             return;
         }
         ticks++;
+        if (snap.mode() == com.spacehorizons.rocket.FlightMode.PARACHUTE) {
+            FlightDevtest.mark("parachute");
+        }
         double clock = SpaceClock.ticks(player.level());
         // a taxa do relógio como o voo a mede (0 com o relógio pausado): o pouso no motor usa a velocidade relativa ao chão
         double rate = Double.isNaN(lastClock) ? 1.0 : clock - lastClock;
@@ -257,8 +280,21 @@ final class MissionDevtest {
         }
     }
 
+    private static int passed;
+    private static int failed;
+
     private static void check(boolean ok, String name, String detail) {
+        if (ok) {
+            passed++;
+        } else {
+            failed++;
+        }
         SpaceHorizons.LOGGER.info(TAG + "CHECK {} {}: {}", ok ? "PASSOU" : "FALHOU", name, detail);
+    }
+
+    /** A linha RESUMO das conferências da viagem (as {@code CHECK} acima); a regressão conta as {@code CHECK}, não esta linha. */
+    static void summary() {
+        SpaceHorizons.LOGGER.info(TAG + "RESUMO: {} verificações passaram, {} falharam", passed, failed);
     }
 
     private static boolean near(double value, double expected, double fraction) {
@@ -303,6 +339,35 @@ final class MissionDevtest {
                 String.format(Locale.ROOT, "real %.0f ticks, plano %.0f", flight, r.plannedTransferTicks()));
         SpaceHorizons.LOGGER.info("{}VIAGEM {}: Δv injeção {} + captura {} b/t, voo {} ticks, combustível restante {} mB", TAG, dest.planet().id().getPath(),
                 fmt(r.injectionSpentDv()), fmt(r.captureSpentDv()), (long) flight, fmt(rocket.fuelMb()));
+        if (tripLand) {
+            tripLand = false;
+            landConferences(p, rocket, dest);
+        }
+    }
+
+    /**
+     * As conferências do POUSO no destino (F2): o foguete pousou suave abaixo de 1,0 b/t (a velocidade ao chão do último tick de voo; o limite do
+     * pouso suave é o mesmo), de pé na dimensão do destino, com o paraquedas em Vênus (atmosfera densa) e só com o motor em Mercúrio (sem ar).
+     */
+    private static void landConferences(MissionPilot p, RocketEntity rocket, SolarSystem.Body dest) {
+        MissionPilot.Landing l = p.landing();
+        String name = dest.planet().id().getPath() + "land: ";
+        boolean air = com.spacehorizons.planet.Planets.spec(dest.planet()).atmosphere().present();
+        double speed = Math.hypot(l.vertical(), l.horizontal());
+        check(l.touched() && p.phase() == MissionPilot.Phase.DONE && !rocket.isRemoved(), name + "o foguete pousou inteiro (pouso suave, sem batida)",
+                "tocou=" + l.touched() + " fase " + p.phase() + " removido=" + rocket.isRemoved());
+        check(l.touched() && speed < 1.0, name + "toque abaixo de 1,0 b/t",
+                String.format(Locale.ROOT, "vertical %.3f, horizontal %.3f, total %.3f b/t (velocidade ao chão no último tick de voo)", l.vertical(), l.horizontal(), speed));
+        check(com.spacehorizons.planet.Planets.forLevel(rocket.level()).filter(dest.planet()::equals).isPresent(), name + "pousado na dimensão do destino",
+                "dimensão " + rocket.level().dimension().identifier());
+        if (air) {
+            check(l.parachute(), name + "paraquedas abriu na atmosfera densa", "paraquedas visto em voo: " + l.parachute());
+        } else {
+            check(!l.parachute() && l.descentDv() > 0.5, name + "sem ar: pousou só com o motor (sem paraquedas)",
+                    String.format(Locale.ROOT, "paraquedas=%s, Δv da descida %.2f b/t", l.parachute(), l.descentDv()));
+        }
+        check(rocket.fuelMb() > 0.0, name + "sobrou combustível",
+                String.format(Locale.ROOT, "%.0f mB; Δv da frenagem na órbita %.2f b/t, da descida %.2f b/t; calor máximo %.2f", rocket.fuelMb(), l.brakeDv(), l.descentDv(), l.maxHeat()));
     }
 
     /**

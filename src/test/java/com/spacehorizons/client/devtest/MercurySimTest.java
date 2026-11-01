@@ -18,7 +18,21 @@ import com.spacehorizons.space.flight.Planner;
 class MercurySimTest {
     @Test
     void theMissionRocketFliesToMercuryAndIsCapturedInOrbit() {
-        MissionSim sim = new MissionSim(MissionSim.ROCKET_M, MissionSim.BOX_M, 0.0, line -> System.out.println(line));
+        flyFrom(0.0);
+    }
+
+    /**
+     * Partida que falhava na F1 (a injeção acertava um encontro com Mercúrio uma volta adiante e a correção de meio de curso, sem o limite de
+     * 1,6 vez o voo da tabela, não voltava ao encontro certo): com o limite na {@code Planner.correction} chega à órbita. A partida em 60.000
+     * segue falhando por outro motivo (a queima finita da correção 1 erra o encontro e a correção 2 já não acha a esfera); pendência no STATUS.md.
+     */
+    @Test
+    void departureClock20000ReachesMercury() {
+        flyFrom(20_000.0);
+    }
+
+    private static void flyFrom(double clock0) {
+        MissionSim sim = new MissionSim(MissionSim.ROCKET_M, MissionSim.BOX_M, clock0, line -> System.out.println(line));
         sim.toPlanet(Planner.EARTH_TO_MERCURY, Planner.CAPTURE_ALTITUDE, 400).burnPsiRange(46.0, 54.5).run(1_200_000);
         String why = sim.crashInfo + " " + sim.events + " fase=" + sim.pilot.phase() + " t=" + sim.tick + "\n"
                 + String.join("\n", sim.log.subList(Math.max(0, sim.log.size() - 8), sim.log.size()));

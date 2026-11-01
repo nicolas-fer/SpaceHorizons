@@ -65,6 +65,41 @@
         }
       }
     },
+    "spacehorizons:venus": {
+      "type": "spacehorizons:venus",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:venus",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:venus",
+          "biomes": {
+            "regolith": "spacehorizons:venusian",
+            "mare": "spacehorizons:venusian",
+            "highland": "spacehorizons:venusian",
+            "crater_floor": "spacehorizons:venusian",
+            "volcanic": "spacehorizons:venusian"
+          }
+        }
+      }
+    },
+    "spacehorizons:mercury": {
+      "type": "spacehorizons:mercury",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:mercury",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:mercury",
+          "biomes": {
+            "regolith": "spacehorizons:mercurian",
+            "mare": "spacehorizons:mercurian",
+            "highland": "spacehorizons:mercurian",
+            "crater_floor": "spacehorizons:mercurian"
+          }
+        }
+      }
+    },
     "spacehorizons:space": {
       "type": "spacehorizons:space",
       "generator": {

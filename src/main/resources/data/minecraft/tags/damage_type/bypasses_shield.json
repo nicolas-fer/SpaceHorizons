@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "spacehorizons:vacuum"
+    "spacehorizons:vacuum",
+    "spacehorizons:heat"
   ]
 }

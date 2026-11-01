@@ -77,7 +77,7 @@ public final class SunDisc {
         if (center.z() >= 0.0F) {
             return true; // atrás da câmera: nada a desenhar (e o quadrado do vanilla também não deve aparecer)
         }
-        Matrix4f modelView = new Matrix4f().translation(center).scale(center.length());
+        Matrix4f modelView = new Matrix4f().translation(center).scale(center.length() * SpaceSun.sunScale());
         GpuBufferSlice dynamicTransforms =
                 RenderSystem.getDynamicUniforms().writeTransform(modelView, new Vector4f(1.0F, 1.0F, 1.0F, rainBrightness));
         renderPass.pushDebugGroup(() -> "Sun disc");

@@ -1,7 +1,7 @@
 # Gerador de planetas por parâmetros (formato)
 
 Etapa 2 dos tiers (`docs/PLANO_TIERS.md`, seções 5 e 8). Cada planeta é um arquivo `src/main/resources/data/spacehorizons/planet/<id>.json`,
-lido do jar por `planet/spec/PlanetSpec` na primeira vez que `planet/Planets` é usado. O catálogo (`Planets.EARTH`, `MOON`, `MARS`) só
+lido do jar por `planet/spec/PlanetSpec` na primeira vez que `planet/Planets` é usado. O catálogo (`Planets.EARTH`, `MOON`, `MARS`, `VENUS`, `MERCURY`) só
 guarda os ids; tudo o mais sai do JSON. Parâmetro inválido (faltando, fora da faixa, incoerente) derruba o carregamento com a mensagem
 `parâmetros inválidos do planeta <id>: <motivo>` (testes em `planet/spec/PlanetSpecTest`).
 
@@ -41,7 +41,8 @@ relevo serve a planetas de tamanhos diferentes (as alturas não escalam com o ra
 | `surface.subsurface` | Rocha abaixo do enchimento |
 | `surface.types.<papel>` | `top` (bloco do topo), `filler` (3 camadas abaixo), `biome`, `color` opcional (cor de longe na malha orbital e na esfera vista do espaço; sem ela, a cor de mapa do bloco de topo) |
 | `water` | `ocean` (por enquanto `true` só no estilo `earth`), `shallow_color` e `deep_color` (água de longe) |
-| `atmosphere` | `{"present": false}` ou: `thickness` e `base_altitude` da curva de densidade, `breathable` (o traje precisa de oxigênio se `false`), `scatter` (espalhamento do limbo por canal r, g, b), `optical_depth` (1 = Terra), `sky_color`, `fog_color`, `clouds` e, opcional (padrão 1), `surface_density`: a densidade do ar na superfície relativa à da Terra, só para o arrasto, o calor e o paraquedas do voo (`BodyPhysics.dragDensity`); Marte usa 0,15 |
+| `atmosphere` | `{"present": false}` ou: `thickness` e `base_altitude` da curva de densidade, `breathable` (o traje precisa de oxigênio se `false`), `scatter` (espalhamento do limbo por canal r, g, b), `optical_depth` (1 = Terra), `sky_color`, `fog_color`, `clouds` e, opcional (padrão 1), `surface_density`: a densidade do ar na superfície relativa à da Terra, só para o arrasto, o calor e o paraquedas do voo (`BodyPhysics.dragDensity`), na faixa (0, 8]; Marte usa 0,15 e Vênus 4 |
+| `temperature` | Opcional: `{"day": °C, "night": °C}`, a temperatura de superfície (Vênus 464/464; Mercúrio 430/−180). Só registro (`ThermalSpec`): o dano e o traje de temperatura leem dali na rodada 2 da F2 dos planetas distantes |
 | `ores` | Lista de veios (só `parametric`): `block`, `min_y`, `max_y`, `scale` (blocos), `thickness`, `gate_scale`, `gate_threshold`, `salt` |
 
 **Blocos com reserva**: qualquer bloco aceita um id ou uma lista; vale o primeiro que existir no registro quando o mundo carrega
@@ -92,6 +93,25 @@ O gerador paramétrico (`PlanetChunkGenerator`) não tem estruturas do vanilla. 
 | Paleta | regolito: `mars_regolith` → `red_sand`; planície escura: terracota marrom; terra alta: terracota; fundo de cratera: terracota laranja; vulcão: terracota vermelha; calota: neve sobre gelo compactado; subsolo: `mars_regolith` → terracota | Ids trocáveis (reserva) |
 | Atmosfera | presente, sem oxigênio, espessura 1.100, base 90, limbo (1,0; 0,60; 0,34) com profundidade 0,45, céu `#c89a6c` (caramelo), neblina `#d8ad82`, sem nuvens; poeira (`crimson_spore`) no bioma | Fina e avermelhada; o traje trata como vácuo |
 | Minério | veio de `mars_titanium_ore` → `iron_ore`, y −50..110, tubos de ~2 blocos (0,66% dos blocos da faixa) | Base do motor do Tier 2 |
+
+## Vênus e Mercúrio (`venus.json`, `mercury.json`)
+
+F2 dos planetas distantes, rodada 1 (`docs/PLANO_PLANETAS_DISTANTES.md`, "F2, rodada 1: resultado"). Os dois entraram em `BODIES` (dimensão, zona e céu como Marte).
+
+| Grandeza | Vênus | Mercúrio |
+|---|---|---|
+| Circunferência | 622.528 (R ≈ 99.070) | 250.944 (R ≈ 39.938) |
+| Gravidade | 0,903 | 0,377 |
+| Dia | 76.740 ticks, retrógrado (D13) | 115.600 ticks |
+| Relevo | amplitude 60; planície basáltica ampla, tesserae com cordilheiras, vulcões em escudo densos, crateras raras e rasas | amplitude 40; crateras em 4 escalas, densas e de borda alta; sem cordilheiras nem vulcão |
+| Paleta (vanilla, provisória) | regolito `yellow_terracotta`, planície `basalt`, tesserae `terracotta`, vulcão `blackstone` | regolito `gray_concrete_powder`, planície `basalt`, terra alta `andesite`, fundo `tuff` |
+| Atmosfera | espessura 3.000, base 300, sem oxigênio, `surface_density` 4, céu `#d9c27a`, neblina `#e8d49a`, nuvens | nenhuma |
+| Temperatura | 464 °C (dia e noite) | 430 °C (dia) e −180 °C (noite) |
+| Minério | nenhum | `mercury_thorium_ore` (ainda sem bloco) → `iron_ore` |
+| Zona de espaço | saída a 4.749, entrada a 3.799 | saída a 1.914, entrada a 1.531 |
+
+O `day_length_ticks` do JSON e `SolarSystem.VENUS_DAY_TICKS`/`MERCURY_DAY_TICKS` são o mesmo número (um teste confere). Mercúrio usa o tipo de dimensão da Lua com a
+linha do tempo própria `mercury_day` (a noite mantém 10% da luz do céu e sem o azul da luz da Terra).
 
 Marte está na física orbital desde a etapa 3 (sistema centrado no sol, `docs/PLANO_TIERS.md`, seção 11): corpo dominante com esfera de influência própria, zona de espaço
 por raio como a Lua (saída a 2.656 de altitude), pouso de foguete e céu com a Terra, a Lua e o sol verdadeiro. O ar dele tem `surface_density` 0,15: o arrasto vale 15% do da

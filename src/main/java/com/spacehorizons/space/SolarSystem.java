@@ -40,8 +40,8 @@ import net.minecraft.resources.Identifier;
  *
  * <h2>Os planetas do sol</h2>
  * A Terra, Marte, Vênus e Mercúrio orbitam o sol em H ({@link Heliocentric}): o estado de voo deles vive em H e a árvore de
- * esferas ({@link #parent()}, {@link #childrenOf}) é sol ⊃ planeta, com a Lua sob a Terra. Vênus e Mercúrio ainda não têm
- * dimensão nem zona (F2 dos planetas distantes): são corpos da física, fora de {@link #BODIES}, como o sol.
+ * esferas ({@link #parent()}, {@link #childrenOf}) é sol ⊃ planeta, com a Lua sob a Terra. Desde a F2 dos planetas distantes
+ * Vênus e Mercúrio também têm dimensão e zona de espaço, como Marte (estão em {@link #BODIES}); o sol é o único corpo da física fora dela.
  *
  * <h2>Eixos</h2>
  * Cada corpo tem eixos próprios fixos nele: o ponto (lat 0, lon 0) aponta para +X, leste (+lon, +X do Minecraft) para
@@ -68,10 +68,10 @@ public final class SolarSystem {
     /** Tick da lua cheia do dia 0: meia-noite, como no vanilla (fase 0 = lua cheia). */
     private static final double FULL_MOON_TICK = 18_000.0;
 
-    /** Dia solar de Vênus (ticks): 116,75 dias terrestres, retrógrado (D13). Vem do plano, não do JSON (sem dimensão na F1). */
+    /** Dia solar de Vênus (ticks): 116,75 dias terrestres, retrógrado (D13). O mesmo valor de {@code day_length_ticks} do {@code venus.json} (um teste confere). */
     public static final double VENUS_DAY_TICKS = 76_740.0;
 
-    /** Dia solar de Mercúrio (ticks): 2 anos de Mercúrio, prógrado. Vem do plano, não do JSON (sem dimensão na F1). */
+    /** Dia solar de Mercúrio (ticks): 2 anos de Mercúrio, prógrado. O mesmo valor de {@code day_length_ticks} do {@code venus.json} (um teste confere). */
     public static final double MERCURY_DAY_TICKS = 115_600.0;
 
     private static final double[] IDENTITY = {1, 0, 0, 0, 1, 0, 0, 0, 1};
@@ -324,36 +324,35 @@ public final class SolarSystem {
             new Pose(MARS_REFERENCE_DISTANCE, 0, 0, IDENTITY));
 
     /**
-     * Vênus (F1 dos planetas distantes): razão real de 0,815 da Terra em massa e 0,903 em gravidade, raio de 99.078 (circunferência
-     * 622.528). A atmosfera (D4, densidade 4) entra na F2 com o JSON. Só física e órbita; sem dimensão, zona nem céu.
+     * Vênus (F1 e F2 dos planetas distantes): razão real de 0,815 da Terra em massa e 0,903 em gravidade, raio de 99.078 (circunferência
+     * 622.528); os parâmetros de superfície e a atmosfera densa (D4, densidade 4) vêm do {@code venus.json}. Em órbita do sol, com o dia
+     * retrógrado ({@link Heliocentric#VENUS_ORBIT}, giro −1, D13).
      */
-    private static final PlanetDefinition VENUS_PLANET = planet("venus", 622_528, 0.903);
-
-    /** Vênus em órbita do sol, com o dia retrógrado ({@link Heliocentric#VENUS_ORBIT}, giro −1, D13). */
-    public static final Body VENUS = new Body(VENUS_PLANET, SUN, Heliocentric.VENUS_ORBIT, Frame.HELIOCENTRIC,
+    public static final Body VENUS = new Body(Planets.VENUS, SUN, Heliocentric.VENUS_ORBIT, Frame.HELIOCENTRIC,
             clock -> orbitPose(Heliocentric.VENUS_ORBIT, clock),
             clock -> planetHelioPose(Heliocentric.VENUS_ORBIT, VENUS_DAY_TICKS, clock),
             clock -> planetEarthPose(Heliocentric.VENUS_ORBIT, VENUS_DAY_TICKS, clock),
             new Pose(Heliocentric.VENUS_ORBIT.radius() - Heliocentric.EARTH_ORBIT_RADIUS, 0, 0, IDENTITY));
 
     /**
-     * Mercúrio (F1 dos planetas distantes): razão real de 0,055 da Terra em massa e 0,377 em gravidade, raio de 39.938 (circunferência
-     * 250.944). Só física e órbita; sem dimensão, zona nem céu.
+     * Mercúrio (F1 e F2 dos planetas distantes): razão real de 0,055 da Terra em massa e 0,377 em gravidade, raio de 39.938 (circunferência
+     * 250.944); os parâmetros de superfície vêm do {@code mercury.json}. Em órbita do sol, com o dia prógrado
+     * ({@link Heliocentric#MERCURY_ORBIT}).
      */
-    private static final PlanetDefinition MERCURY_PLANET = planet("mercury", 250_944, 0.377);
-
-    /** Mercúrio em órbita do sol, com o dia prógrado ({@link Heliocentric#MERCURY_ORBIT}). */
-    public static final Body MERCURY = new Body(MERCURY_PLANET, SUN, Heliocentric.MERCURY_ORBIT, Frame.HELIOCENTRIC,
+    public static final Body MERCURY = new Body(Planets.MERCURY, SUN, Heliocentric.MERCURY_ORBIT, Frame.HELIOCENTRIC,
             clock -> orbitPose(Heliocentric.MERCURY_ORBIT, clock),
             clock -> planetHelioPose(Heliocentric.MERCURY_ORBIT, MERCURY_DAY_TICKS, clock),
             clock -> planetEarthPose(Heliocentric.MERCURY_ORBIT, MERCURY_DAY_TICKS, clock),
             new Pose(Heliocentric.MERCURY_ORBIT.radius() - Heliocentric.EARTH_ORBIT_RADIUS, 0, 0, IDENTITY));
 
-    /** Os corpos de superfície do sistema (os que têm dimensão, zona e céu): Terra, Lua e Marte. O sol, Vênus e Mercúrio ficam de fora. */
-    public static final List<Body> BODIES = List.of(EARTH, MOON, MARS);
+    /** Os corpos de superfície do sistema (os que têm dimensão, zona e céu): Terra, Lua, Marte, Vênus e Mercúrio. O sol fica de fora. */
+    public static final List<Body> BODIES = List.of(EARTH, MOON, MARS, VENUS, MERCURY);
 
-/** Planetas com DISCO no céu, sem esfera nesta etapa (F1 dos planetas distantes): Vênus e Mercúrio, fora da física de {@link #BODIES}. */
-public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY);
+    /**
+     * Planetas que, de longe, são um DISCO com fase no céu (F1 dos planetas distantes): Vênus e Mercúrio. Também estão em {@link #BODIES}
+     * (têm dimensão e zona desde a F2): o disco vale enquanto o planeta é pequeno na tela e a esfera ({@code BodyRenderer}) assume de perto.
+     */
+    public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY);
 
     /** Os corpos da árvore de esferas exceto o sol (o sol é a raiz). Ver {@link #childrenOf}. */
     private static final List<Body> TREE = List.of(EARTH, MOON, MARS, MERCURY, VENUS);
@@ -432,12 +431,6 @@ public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY);
         double gravity = Heliocentric.MU_SUN / (FlightConstants.G0 * radius * radius);
         return new PlanetDefinition(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "sun"), 0L, circumference, 0, 60.0, 0,
                 TerrainStyle.PARAMETRIC, gravity);
-    }
-
-    /** Planeta só de física (sem JSON do catálogo ainda): circunferência e gravidade de superfície reais em razão à Terra. */
-    private static PlanetDefinition planet(String path, int circumference, double surfaceGravity) {
-        return new PlanetDefinition(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, path), 0L, circumference, 0, 60.0, 0,
-                TerrainStyle.PARAMETRIC, surfaceGravity);
     }
 
     /** Pose com o centro na órbita {@code orbit} em H e a orientação identidade. */

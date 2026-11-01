@@ -33,8 +33,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * Comandos de teste e de viagem:
  * /spacehorizons goto earth|moon (teleporte direto para a superfície, na face voltada para o outro corpo; vindo do espaço
- * aberto, dentro da zona do corpo, é a travessia contínua no mesmo ponto), /spacehorizons goto mars [x z] (comando de dev:
- * Marte ainda não está na física orbital, então é só o teleporte para a superfície, no ponto (0, 0) ou no (x, z) dado),
+ * aberto, dentro da zona do corpo, é a travessia contínua no mesmo ponto), /spacehorizons goto mars|venus|mercury [x z] (comando de
+ * dev: teleporte para a superfície, no ponto (0, 0) ou no (x, z) dado; vindo do espaço aberto e dentro da zona do corpo, a travessia
+ * contínua no mesmo ponto, como nos outros),
  * /spacehorizons goto space [x y z] (para a
  * dimensão de espaço aberto: de um planeta, a travessia contínua no mesmo ponto do espaço; com x y z, para esse ponto da
  * dimensão) e /spacehorizons fly earth|moon|stop (piloto automático pelo espaço, com transferência entre dimensões).
@@ -52,10 +53,22 @@ final class PlanetCommands {
                         .then(Commands.literal("moon")
                                 .executes(ctx -> gotoBody(ctx.getSource(), SolarSystem.MOON)))
                         .then(Commands.literal("mars")
-                                .executes(ctx -> gotoSurface(ctx.getSource(), Planets.MARS, 0, 0))
+                                .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.MARS, 0, 0))
                                 .then(Commands.argument("x", IntegerArgumentType.integer())
                                         .then(Commands.argument("z", IntegerArgumentType.integer())
-                                                .executes(ctx -> gotoSurface(ctx.getSource(), Planets.MARS,
+                                                .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.MARS,
+                                                        IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "z"))))))
+                        .then(Commands.literal("venus")
+                                .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.VENUS, 0, 0))
+                                .then(Commands.argument("x", IntegerArgumentType.integer())
+                                        .then(Commands.argument("z", IntegerArgumentType.integer())
+                                                .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.VENUS,
+                                                        IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "z"))))))
+                        .then(Commands.literal("mercury")
+                                .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.MERCURY, 0, 0))
+                                .then(Commands.argument("x", IntegerArgumentType.integer())
+                                        .then(Commands.argument("z", IntegerArgumentType.integer())
+                                                .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.MERCURY,
                                                         IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "z"))))))
                         .then(Commands.literal("cubetest")
                                 .executes(ctx -> gotoSurface(ctx.getSource(), Planets.CUBETEST, 0, 0))
@@ -112,8 +125,43 @@ final class PlanetCommands {
     }
 
     /**
-     * Teleporte de dev para a superfície de um planeta fora do SolarSystem (Marte): no chão da coluna (x, z), sem travessia
-     * pelo espaço (ainda não há órbita nem zona para ele).
+     * Teleporte de dev para a superfície de um planeta do sol (Marte, Vênus e Mercúrio): no chão da coluna (x, z). Vindo do espaço
+     * aberto e já dentro da zona do corpo (acima da superfície e até a altitude de saída), é a travessia contínua no mesmo ponto
+     * (como em {@link #gotoBody}); senão é o teleporte para a coluna.
+     */
+    private static int gotoSurface(CommandSourceStack source, SolarSystem.Body body, int x, int z) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        PlanetDefinition planet = body.planet();
+        String name = planet.id().getPath();
+        if (SpaceDimension.is(player.level()) && TravelTransfers.isReady(player)) {
+            double[] space = new double[3];
+            SpaceDimension.toSpace(player.getX(), player.getY(), player.getZ(), space);
+            double altitude = TravelMath.altitudeOver(body, SpaceClock.ticks(player.level()), space[0], space[1], space[2]);
+            if (altitude > 0.0 && altitude <= TravelMath.exitAltitude(body) && TravelTransfers.transferFromSpace(player, body)) {
+                source.sendSuccess(() -> Component.literal("De volta a " + name + " no mesmo ponto do espaço (altitude " + Math.round(altitude) + ")"), true);
+                return 1;
+            }
+        }
+        ServerLevel level = TravelTransfers.findLevel(source.getServer(), planet);
+        if (level == null) {
+            source.sendFailure(Component.literal("Este mundo não tem a dimensão de " + name
+                    + ": crie um mundo novo com o tipo \"Space Horizons\""));
+            return 0;
+        }
+        // a barreira polar é do cilindro; o cubo-esfera não tem calota (as faces cobrem toda a esfera)
+        int limit = PlanetGeometries.isCube(planet) ? Integer.MAX_VALUE : planet.maxLatitudeBlocks() - 2;
+        int cz = Math.max(-limit, Math.min(limit, z));
+        int y = PlanetMapService.landingY(level, x, cz);
+        player.teleportTo(level, x + 0.5, y, cz + 0.5, Set.<Relative>of(), player.getYRot(), player.getXRot(), false);
+        Identifier dimension = level.dimension().identifier();
+        source.sendSuccess(() -> Component.literal("Teleportado para a superfície de " + name + " em " + dimension + " ("
+                + x + ", " + y + ", " + cz + ")"), true);
+        return 1;
+    }
+
+    /**
+     * Teleporte de dev para a superfície de um planeta fora do SolarSystem (o planeta de teste do cubo-esfera): no chão da coluna
+     * (x, z), sem travessia pelo espaço.
      */
     private static int gotoSurface(CommandSourceStack source, PlanetDefinition planet, int x, int z) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();

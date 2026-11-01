@@ -1,10 +1,24 @@
 package com.spacehorizons.survival.suit;
 
+import com.spacehorizons.SpaceHorizons;
+import com.spacehorizons.moonbase.room.PressurizedRooms;
+import com.spacehorizons.planet.PlanetDefinition;
+import com.spacehorizons.planet.Planets;
+import com.spacehorizons.planet.spec.ThermalSpec;
+import com.spacehorizons.space.SolarSystem;
+import com.spacehorizons.space.SpaceClock;
+import com.spacehorizons.space.SunModel;
 import com.spacehorizons.survival.oxygen.OxygenSetup;
 import com.spacehorizons.survival.oxygen.OxygenSources;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -39,8 +53,57 @@ public final class SuitSetup {
         NeoForge.EVENT_BUS.addListener(PlayerTickEvent.Post.class, event -> {
             if (event.getEntity() instanceof ServerPlayer player) {
                 coldTick(player);
+                heatTick(player);
             }
         });
+    }
+
+    /** O dano de calor: tipo {@code spacehorizons:heat} (passa pela armadura, como o do vácuo). */
+    public static final ResourceKey<DamageType> HEAT_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE,
+            Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "heat"));
+
+    /**
+     * Temperatura do ambiente (°C) no ponto do jogador: a {@code temperature} do planeta ({@link ThermalSpec}) seguindo o sol local. NaN onde o
+     * planeta não declara temperatura (Terra, Lua, Marte) ou fora de um planeta (espaço aberto, estaleiro).
+     */
+    public static double ambientCelsius(ServerLevel level, double x, double z) {
+        PlanetDefinition planet = Planets.forLevel(level).orElse(null);
+        ThermalSpec thermal = planet == null ? null : Planets.spec(planet).temperature().orElse(null);
+        if (thermal == null) {
+            return Double.NaN;
+        }
+        if (thermal.day() == thermal.night()) {
+            return thermal.day();
+        }
+        double[] sun = new double[3];
+        SunModel.localDirection(SolarSystem.skyBodyOf(planet), x, z, SpaceClock.ticks(level), sun);
+        return SuitHeat.ambient(thermal.day(), thermal.night(), sun[1]);
+    }
+
+    /** Calor do planeta, depois do tick do jogador: dano a cada segundo sem o traje térmico onde faz mais de {@value SuitHeat#DANGER_CELSIUS} °C. */
+    private static void heatTick(ServerPlayer player) {
+        ServerLevel level = player.level();
+        boolean enabled = OxygenSetup.isEnabled(level);
+        boolean exempt = OxygenSetup.isExempt(player);
+        if (!enabled || exempt) {
+            return;
+        }
+        SuitPieces thermal = SuitGear.thermalPiecesOf(player);
+        if (thermal.protectsFromCold()) {
+            return;
+        }
+        double ambient = ambientCelsius(level, player.getX(), player.getZ());
+        if (Double.isNaN(ambient) || ambient < SuitHeat.DANGER_CELSIUS) {
+            return;
+        }
+        boolean sheltered = PressurizedRooms.breathableAt(level, BlockPos.containing(player.getEyePosition()));
+        if (!SuitHeat.exposed(enabled, exempt, sheltered, thermal, ambient)) {
+            return;
+        }
+        float damage = SuitHeat.damageAt(ambient, player.tickCount);
+        if (damage > 0.0F) {
+            player.hurtServer(level, new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(HEAT_DAMAGE)), damage);
+        }
     }
 
     /** Frio do vácuo, depois do tick do jogador (o vanilla já descontou o que descontou neste tick). */

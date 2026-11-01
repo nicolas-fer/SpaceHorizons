@@ -38,6 +38,7 @@ import com.spacehorizons.space.SolarSystem;
 import com.spacehorizons.space.SpaceDimension;
 import com.spacehorizons.space.SpaceFrame;
 import com.spacehorizons.space.SunModel;
+import com.spacehorizons.space.flight.Zones;
 import com.spacehorizons.space.travel.TravelMath;
 
 import org.lwjgl.sdl.SDLVideo;
@@ -327,6 +328,22 @@ public final class AutoTest {
         }
         if ("mars".equals(ONLY)) {
             marsScenario();
+            return;
+        }
+        if ("venusmercury".equals(ONLY)) {
+            venusMercuryScenario();
+            return;
+        }
+        if ("venusland".equals(ONLY)) {
+            venusLandScenario();
+            return;
+        }
+        if ("mercuryland".equals(ONLY)) {
+            mercuryLandScenario();
+            return;
+        }
+        if ("suitheat".equals(ONLY)) {
+            suitHeatScenario();
             return;
         }
         if (ONLY != null && ONLY.startsWith("flight")) {
@@ -1836,11 +1853,19 @@ public final class AutoTest {
                     mc.player.connection.sendCommand(command);
                 }
                 if (lastDim != null && !lastDim.equals(dim)) {
+                    transferLast = transferPrev;
+                    transferLastSpeed = transferPrevSpeed;
+                    transferArrival = new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()};
+                    transferArrivalMotion = mc.player.getDeltaMovement();
+                    transferArrivalClock = SpaceSun.clock(mc.level);
+                    transferArrivalDimSpace = SpaceDimension.is(mc.level);
                     SpaceHorizons.LOGGER.info(TAG + "{} TROCA DE DIMENSAO tick={} {} -> {} pos=({}, {}, {}) yaw={} pitch={}", prefix, n,
                             lastDim, dim, f(mc.player.getX()), f(mc.player.getY()), f(mc.player.getZ()), f(mc.player.getYRot()),
                             f(mc.player.getXRot()));
                 }
                 lastDim = dim;
+                transferPrev = new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()};
+                transferPrevSpeed = mc.player.getDeltaMovement().length();
                 if (mc.gui.screen() != null) {
                     screens++;
                     if (screens <= 3) {
@@ -5954,6 +5979,180 @@ public final class AutoTest {
         return Math.round(6_000 + day / 4);
     }
 
+    /** Posição (da dimensão) e movimento do jogador no tick da última troca vista por {@link #transferWatch}, e se a nova dimensão é a de espaço. */
+    private double[] transferArrival;
+    private Vec3 transferArrivalMotion;
+    private double transferArrivalClock;
+    /** Última posição vista na dimensão de partida (um tick antes da troca) e a que está sendo atualizada. */
+    private double[] transferPrev;
+    private double[] transferLast;
+    private double transferPrevSpeed;
+    private double transferLastSpeed;
+    private boolean transferArrivalDimSpace;
+
+    /** Posição absoluta do jogador antes de uma travessia de {@code venusmercury} (eixos do espaço). */
+    private double[] vmBefore;
+    /** Posição do jogador (da dimensão do corpo) antes de subir, para a continuidade no referencial do corpo. */
+    private double[] vmBeforeLocal;
+    /** Altitude (acima do nível do mar) do jogador antes da travessia de {@code venusmercury}. */
+    private double vmAltitude;
+
+    /**
+     * F2 dos planetas distantes, rodada 1 ({@code -PshOnly=venusmercury}): Vênus e Mercúrio como mundos. Em cada um: {@code goto}, chão, gravidade,
+     * paleta e relevo; o sol (a pino, o sentido do dia, a direção geométrica) e o céu de dia, do entardecer e da noite; a atmosfera da física de voo (4 vezes
+     * a da Terra em Vênus, vácuo em Mercúrio); a zona de espaço; e a travessia superfície, espaço, superfície sem salto (e o teleporte à superfície de
+     * fora da zona).
+     */
+    private void venusMercuryScenario() {
+        cmd(20, "gamerule advance_time false");
+        cmd(20, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(20, "time set 6000");
+        venusMercuryLeg(SolarSystem.VENUS, true);
+        venusMercuryLeg(SolarSystem.MERCURY, false);
+        step(40, mc -> {
+            VenusMercuryDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "VENUSMERCURY FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void venusMercuryLeg(SolarSystem.Body body, boolean retrograde) {
+        String name = body.planet().id().getPath();
+        String p = "vm_" + name;
+        int sea = body.planet().seaLevel();
+        double exit = Zones.exitAltitude(body.planet());
+        cmd(20, "time set 6000");
+        cmd(20, "spacehorizons goto " + name);
+        cmd(300, "time set 6000");
+        step(100, mc -> {
+            VenusMercuryDevtest.checkArrival(mc, body);
+            VenusMercuryDevtest.checkSun(mc, body, retrograde);
+            VenusMercuryDevtest.checkAir(mc, body);
+            VenusMercuryDevtest.checkZone(mc, body);
+        });
+        // chão de dia
+        look(10, EAST, 8f);
+        shot(60, p + "_ground_e");
+        look(10, 90f, 8f);
+        shot(30, p + "_ground_w");
+        look(10, SOUTH, 35f);
+        shot(30, p + "_ground_s_down");
+        // céu: o sol a pino, o sol baixo da tarde e a noite
+        lookAtSun(10);
+        shot(30, p + "_sky_noon_sun");
+        step(10, mc -> {
+            long t = clockForSunHeight(mc, body.planet(), Math.toRadians(6.0));
+            SpaceHorizons.LOGGER.info(TAG + "VENUSMERCURY {} sol a 6 graus na tarde em relogio={}", name, t);
+            mc.player.connection.sendCommand("time set " + t);
+        });
+        look(40, 90f, 4f);
+        shot(30, p + "_sky_dusk_w");
+        lookAtSun(10);
+        shot(20, p + "_sky_dusk_sun");
+        step(10, mc -> mc.player.connection.sendCommand("time set " + Math.round(6_000 + Planets.spec(body.planet()).dayLengthTicks() / 2.0)));
+        look(40, EAST, -50f);
+        shot(30, p + "_sky_night");
+        cmd(20, "time set 6000");
+        // de cima: 1.000 de altitude (curvatura, nuvens de Vênus, a malha orbital)
+        cmd(20, "tp @s 0 " + (sea + 1_000) + " 0");
+        fly(20);
+        look(20, EAST, 90f);
+        shot(500, p + "_alt1000_down");
+        look(10, EAST, 25f);
+        shot(60, p + "_alt1000_horizon");
+        // travessia contínua a 70% da altitude de saída
+        double up = Math.round(exit * 0.7);
+        cmd(20, "tp @s 0 " + (sea + (int) up) + " 0");
+        fly(40);
+        look(10, EAST, 60f);
+        step(20, mc -> {
+            vmBefore = VenusMercuryDevtest.spacePosition(mc, body);
+            vmBeforeLocal = new double[] {mc.player.getX(), mc.player.getY(), mc.player.getZ()};
+            vmAltitude = mc.player.getY() - sea;
+            VenusMercuryDevtest.logClocks(mc, name + " antes de subir");
+        });
+        transferWatch(p + "_up", "spacehorizons goto space", 90);
+        step(10, mc -> {
+            VenusMercuryDevtest.check(name + "_no_espaco", SpaceDimension.is(mc.level), "dim=" + mc.level.dimension().identifier());
+            // no tick da troca; a continuidade se mede no referencial do corpo (ver checkSeamBodyFixed)
+            double[] arrival = new double[3];
+            SpaceDimension.toSpace(transferArrival[0], transferArrival[1], transferArrival[2], arrival);
+            SpaceHorizons.LOGGER.info(TAG + "VENUSMERCURY {} velocidade na chegada ao espaço={} blocos/tick", name, f(transferArrivalMotion.length()));
+            VenusMercuryDevtest.checkSeamBodyFixed(name + "_ida_ao_espaco_sem_salto", transferArrivalClock, 3.0, 2.0, c -> {
+                double[] local = new double[3];
+                SpaceFrame.fromSpace(body, c, arrival[0], arrival[1], arrival[2], local);
+                return new double[] {local[0] - vmBeforeLocal[0], local[1] - vmBeforeLocal[1], local[2] - vmBeforeLocal[2]};
+            });
+        });
+        shot(200, p + "_space_down");
+        // a volta contínua: vai a 70% da altitude de saída (teleporte parado no espaço) e volta pelo comando
+        gotoSpacePoint(5, mc -> {
+            double[] c = new double[3];
+            body.positionAt(SpaceSun.clock(mc.level), c);
+            vmBefore = new double[] {c[0] + body.planet().radius() + up, c[1], c[2]};
+            return vmBefore;
+        }, name + " 70% da zona");
+        transferWatch(p + "_down", "spacehorizons goto " + name, 30);
+        step(10, mc -> {
+            VenusMercuryDevtest.check(name + "_de_volta_ao_corpo", VenusMercuryDevtest.on(mc, body) && !transferArrivalDimSpace,
+                    "dim=" + mc.level.dimension().identifier());
+            double[] arrivalLocal = transferArrival;
+            // onde o jogador estava, no espaço, no último tick antes da troca (o ponto do teleporte já caiu um pouco em direção ao corpo)
+            double[] expected = new double[3];
+            SpaceDimension.toSpace(transferLast[0], transferLast[1], transferLast[2], expected);
+            // limite de 16 blocos (e não 2 como na ida): o chão anda ~480 blocos/tick em E e a volta sobra 8 a 12 blocos de resíduo em Vênus e Mercúrio
+            // (da ordem de 0,02 tick de relógio); pendência no STATUS.md, a investigar na rodada 2
+            SpaceHorizons.LOGGER.info(TAG + "VENUSMERCURY {} velocidade no espaço antes da troca={} blocos/tick", name, f(transferLastSpeed));
+            VenusMercuryDevtest.checkSeamBodyFixed(name + "_volta_ao_corpo_sem_salto", transferArrivalClock, 3.0, 16.0, c -> {
+                double[] sp = new double[3];
+                SpaceFrame.toSpace(body, c, arrivalLocal[0], arrivalLocal[1], arrivalLocal[2], sp);
+                return new double[] {sp[0] - expected[0], sp[1] - expected[1], sp[2] - expected[2]};
+            });
+        });
+        // fora da zona (1,5 vez a altitude de saída): o espaço mostra o corpo de longe; o comando da volta leva à superfície
+        gotoSpacePoint(10, mc -> {
+            double[] c = new double[3];
+            body.positionAt(SpaceSun.clock(mc.level), c);
+            return new double[] {c[0] + body.planet().radius() + 1.5 * exit, c[1], c[2]};
+        }, name + " fora da zona");
+        // o servidor pode estar atrasado (carregando o mundo): espera a dimensão de espaço por até 1.200 ticks
+        tickerStep(10, new Ticker() {
+            int n;
+
+            @Override
+            public boolean tick(Minecraft mc) {
+                return SpaceDimension.is(mc.level) || ++n >= 1_200;
+            }
+        });
+        step(120, mc -> {
+            VenusMercuryDevtest.check(name + "_espaco_fora_da_zona", SpaceDimension.is(mc.level), "dim=" + mc.level.dimension().identifier());
+            lookInSpace(mc, body);
+        });
+        shot(60, p + "_space_far");
+        cmd(10, "spacehorizons goto " + name);
+        step(300, mc -> {
+            double altitude = mc.player.getY() - sea;
+            VenusMercuryDevtest.check(name + "_fora_da_zona_vai_ao_chao", VenusMercuryDevtest.on(mc, body) && altitude < 400.0,
+                    "dim=" + mc.level.dimension().identifier() + " altitude=" + f(altitude));
+        });
+    }
+
+    /** Relógio (ticks) da tarde do dia 0 em que o sol de {@code planet}, no ponto do jogador, está a {@code altitude} rad do horizonte. */
+    private static long clockForSunHeight(Minecraft mc, com.spacehorizons.planet.PlanetDefinition planet, double altitude) {
+        SolarSystem.Body body = SolarSystem.skyBodyOf(planet);
+        double day = Planets.spec(planet).dayLengthTicks();
+        double target = Math.sin(altitude);
+        double[] sun = new double[3];
+        for (double t = 6_000; t < 6_000 + day / 2; t += Math.max(10.0, day / 2_400.0)) {
+            SunModel.localDirection(body, mc.player.getX(), mc.player.getZ(), t, sun);
+            if (sun[1] <= target) {
+                return Math.round(t);
+            }
+        }
+        return Math.round(6_000 + day / 4);
+    }
+
     // ===================================================================================================================
     // ÂNCORA NO AR (docs/PLANO_NAVE_ATMOSFERA.md, spike S6): -PshOnly=shipanchor. A nave de ~4.000 blocos para a 60 blocos do chão com o jogador a pé no
     // convés, ancora (vira blocos reais no ar), o robô anda, abre o baú e liga a fornalha, desancora, voa 100 blocos e ancora de novo; depois monta pela
@@ -6599,7 +6798,20 @@ public final class AutoTest {
      * {@link MissionDevtest} escreve as verificações (injeção, chegada à esfera, periastro, captura, Δv e tempo contra o {@code Planner}).
      */
     private void venusTripScenario() {
-        planetTripScenario("vt", com.spacehorizons.space.flight.Planner.EARTH_TO_VENUS, "Vênus", VENUS_CLOCK, Double.NaN, Double.NaN);
+        planetTripScenario("vt", com.spacehorizons.space.flight.Planner.EARTH_TO_VENUS, "Vênus", VENUS_CLOCK, Double.NaN, Double.NaN, false);
+    }
+
+    /**
+     * O POUSO EM VÊNUS (F2, rodada 2; {@code -PshOnly=venusland}): a viagem do {@code venustrip} e, depois da captura, a frenagem na órbita, a queda
+     * pela atmosfera densa (densidade 4), o paraquedas e o toque abaixo de 1,0 b/t, tudo com o foguete de verdade e o piloto de teste.
+     */
+    private void venusLandScenario() {
+        planetTripScenario("vl", com.spacehorizons.space.flight.Planner.EARTH_TO_VENUS, "Vênus", VENUS_CLOCK, Double.NaN, Double.NaN, true);
+    }
+
+    /** O POUSO EM MERCÚRIO (F2, rodada 2; {@code -PshOnly=mercuryland}): a viagem do {@code mercurytrip} e o pouso só com o motor (sem ar), como na Lua. */
+    private void mercuryLandScenario() {
+        planetTripScenario("ml", com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, "Mercúrio", MERCURY_CLOCK, MERCURY_PSI_MIN, MERCURY_PSI_MAX, true);
     }
 
     /** Trecho do arco de queima de Mercúrio em que o piloto injeta: o fim do arco (27,5° a 57,5°), onde o Δv de captura é de ~47 a 65 b/t e não de 90. */
@@ -6613,10 +6825,10 @@ public final class AutoTest {
      * de ψ do fim do arco ({@value #MERCURY_PSI_MIN}° a {@value #MERCURY_PSI_MAX}°), onde a captura custa menos.
      */
     private void mercuryTripScenario() {
-        planetTripScenario("mt", com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, "Mercúrio", MERCURY_CLOCK, MERCURY_PSI_MIN, MERCURY_PSI_MAX);
+        planetTripScenario("mt", com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, "Mercúrio", MERCURY_CLOCK, MERCURY_PSI_MIN, MERCURY_PSI_MAX, false);
     }
 
-    private void planetTripScenario(String p, com.spacehorizons.space.flight.Planner planner, String name, int clock, double psiMin, double psiMax) {
+    private void planetTripScenario(String p, com.spacehorizons.space.flight.Planner planner, String name, int clock, double psiMin, double psiMax, boolean land) {
         cmd(5, "gamerule send_command_feedback false");
         cmd(20, "weather clear 1000000");
         cmd(10, "gamemode creative");
@@ -6628,7 +6840,13 @@ public final class AutoTest {
         thirdPerson();
         step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma"));
         shot(40, p + "_01_pad");
-        step(0, mc -> MissionDevtest.goPlanet(mc, planner, VENUS_ORBIT_ALTITUDE, VENUS_ORBIT_WAIT, psiMin, psiMax));
+        step(0, mc -> {
+            if (land) {
+                MissionDevtest.goPlanetLand(mc, planner, VENUS_ORBIT_ALTITUDE, VENUS_ORBIT_WAIT, psiMin, psiMax);
+            } else {
+                MissionDevtest.goPlanet(mc, planner, VENUS_ORBIT_ALTITUDE, VENUS_ORBIT_WAIT, psiMin, psiMax);
+            }
+        });
         marsShot("phase_ASCENT", p + "_02_liftoff", 400);
         marsShot("phase_MARS_LEO_WAIT", p + "_03_leo", 3_000);
         marsShot("phase_MARS_TMI", p + "_04_injection_burn", 40_000);
@@ -6636,13 +6854,149 @@ public final class AutoTest {
         marsShot("phase_MARS_CAPTURE_COAST", p + "_06_dest_soi", 120_000);
         marsShot("phase_MARS_CAPTURE", p + "_07_capture_burn", 30_000);
         marsShot("phase_MARS_ORBIT", p + "_08_dest_orbit", 2_000);
-        marsShot("phase_DONE", p + "_09_dest_orbit_end", 6_000);
+        if (land) {
+            marsShot("phase_MARS_BRAKE", p + "_09_brake_in_orbit", 2_000);
+            marsShot("phase_MARS_DESCENT", p + "_10_descent_start", 4_000);
+            if (com.spacehorizons.planet.Planets.spec(planner.destination().planet()).atmosphere().present()) {
+                marsShot("parachute", p + "_11_parachute_open", 20_000);
+            }
+            marsShot("phase_DONE", p + "_12_landed", 20_000);
+        } else {
+            marsShot("phase_DONE", p + "_09_dest_orbit_end", 6_000);
+        }
         tickerStep(0, waitFor("end", 6_000));
-        step(20, mc -> FlightDevtest.clientCheck(mc, "M em órbita de " + name));
+        step(20, mc -> FlightDevtest.clientCheck(mc, (land ? "M pousado em " : "M em órbita de ") + name));
+        if (land) {
+            shot(20, p + "_13_landed_third_person");
+            step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+            shot(20, p + "_14_landed_first_person");
+        }
         cmd(2, "tick rate 20");
         step(40, mc -> {
+            MissionDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
+        });
+    }
+
+    /**
+     * O TRAJE TÉRMICO (F2, rodada 2; {@code -PshOnly=suitheat}): em Mercúrio, de dia (o sol a pino), o jogador em sobrevivência com o traje espacial
+     * comum leva dano de calor; com o traje térmico completo não leva NENHUM em 20 minutos (24.000 ticks do servidor). O mesmo em Vênus (464 °C o
+     * tempo todo), e a temperatura do ambiente de dia (430 °C) e de noite (-180 °C) em Mercúrio. O oxigênio vem da fonte de teste (isola o calor do vácuo).
+     */
+    private void suitHeatScenario() {
+        cmd(20, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(20, "difficulty normal");
+        cmd(5, "gamerule advance_time false");
+        cmd(5, "gamerule natural_health_regeneration false");
+        cmd(5, "time set 6000");
+        cmd(5, "spacehorizons oxygen supply true");
+        // Mercúrio, de dia (em criativo até o traje estar vestido: sem traje térmico o calor mata em ~10 s)
+        cmd(20, "spacehorizons goto mercury");
+        cmd(300, "time set 6000");
+        step(20, mc -> SuitHeatDevtest.checkAmbient(mc, "mercurio_dia", 430.0, 1.0));
+        suitHeatEquip("space");
+        step(1, mc -> SuitHeatDevtest.checkGear(mc, "mercurio_traje_espacial", 0, 4));
+        step(0, SuitHeatDevtest::start);
+        cmd(1, "gamemode survival");
+        suitHeatWaitHits(2, 3_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            SuitHeatDevtest.checkHurt("mercurio");
+        });
+        // o traje térmico completo, 20 minutos de dia
+        cmd(5, "gamemode creative");
+        suitHeatEquip("thermal");
+        cmd(5, "gamemode survival");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        step(10, mc -> {
+            SuitHeatDevtest.checkGear(mc, "mercurio_traje_termico", 4, 4);
+            mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+        });
+        shot(20, "sh_01_mercury_thermal_suit");
+        step(0, SuitHeatDevtest::start);
+        cmd(1, "tick rate 300");
+        suitHeatWait(SUITHEAT_MINUTES_TICKS, SUITHEAT_MINUTES_TICKS * 4);
+        cmd(1, "tick rate 20");
+        step(5, mc -> {
+            SuitHeatDevtest.stop();
+            SuitHeatDevtest.checkSafe("mercurio_20_minutos_de_dia", SUITHEAT_MINUTES_TICKS);
+        });
+        shot(10, "sh_02_mercury_thermal_after_20min");
+        // a noite de Mercúrio: a temperatura cai para -180 °C (o calor não fere; o frio é do traje, como no vácuo)
+        step(0, mc -> mc.player.connection.sendCommand("time set " + Math.round(6_000 + Planets.spec(SolarSystem.MERCURY.planet()).dayLengthTicks() / 2.0)));
+        step(30, mc -> SuitHeatDevtest.checkAmbient(mc, "mercurio_noite", -180.0, 1.0));
+        cmd(5, "time set 6000");
+        // Vênus: 464 °C o tempo todo
+        cmd(20, "spacehorizons goto venus");
+        cmd(300, "time set 6000");
+        cmd(5, "gamemode survival");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        step(20, mc -> SuitHeatDevtest.checkAmbient(mc, "venus", 464.0, 1.0));
+        step(0, SuitHeatDevtest::start);
+        suitHeatWait(1_200, 6_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            SuitHeatDevtest.checkSafe("venus_1_minuto", 1_200);
+        });
+        shot(10, "sh_03_venus_thermal_suit");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        cmd(5, "gamemode creative");
+        suitHeatEquip("space");
+        step(1, mc -> SuitHeatDevtest.checkGear(mc, "venus_traje_espacial", 0, 4));
+        step(0, SuitHeatDevtest::start);
+        cmd(1, "gamemode survival");
+        suitHeatWaitHits(2, 3_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            SuitHeatDevtest.checkHurt("venus");
+        });
+        cmd(5, "gamemode creative");
+        step(20, mc -> {
+            SuitHeatDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** 20 minutos de jogo em ticks. */
+    private static final int SUITHEAT_MINUTES_TICKS = 24_000;
+
+    private void suitHeatEquip(String kind) {
+        cmd(5, "item replace entity @s armor.head with spacehorizons:" + kind + "_helmet");
+        cmd(5, "item replace entity @s armor.chest with spacehorizons:" + kind + "_chestplate");
+        cmd(5, "item replace entity @s armor.legs with spacehorizons:" + kind + "_leggings");
+        cmd(5, "item replace entity @s armor.feet with spacehorizons:" + kind + "_boots");
+    }
+
+    /** Espera o servidor contar {@code hits} golpes de dano (ou o teto de ticks do cliente). */
+    private void suitHeatWaitHits(int hits, long maxClientTicks) {
+        long[] waited = {0};
+        tickerStep(0, mc -> {
+            if (SuitHeatDevtest.hits() >= hits) {
+                return true;
+            }
+            if (++waited[0] > maxClientTicks) {
+                SpaceHorizons.LOGGER.error(TAG + "tempo esgotado esperando {} golpes de dano (contou {})", hits, SuitHeatDevtest.hits());
+                return true;
+            }
+            return false;
+        });
+    }
+
+    /** Espera o servidor contar {@code serverTicks} ticks de observação do {@link SuitHeatDevtest}, com um teto de {@code maxClientTicks} ticks do cliente (o servidor pode atrasar). */
+    private void suitHeatWait(long serverTicks, long maxClientTicks) {
+        long[] waited = {0};
+        tickerStep(0, mc -> {
+            if (SuitHeatDevtest.ticks() >= serverTicks) {
+                return true;
+            }
+            if (++waited[0] > maxClientTicks) {
+                SpaceHorizons.LOGGER.error(TAG + "tempo esgotado esperando {} ticks do servidor (contou {})", serverTicks, SuitHeatDevtest.ticks());
+                return true;
+            }
+            return false;
         });
     }
 

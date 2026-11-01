@@ -65,7 +65,13 @@ final class BodyRenderer {
     /** Disco menor que isto (em pixels de raio) não vale um draw. */
     static final double MIN_PIXEL_RADIUS = 0.35;
     /** No máximo isto de corpos por frame (um anel de buffers e um halo para cada). */
-    static final int MAX_BODIES = 3;
+    static final int MAX_BODIES = 5;
+    /**
+     * Raio angular (rad) a partir do qual Vênus e Mercúrio deixam de ser o disco liso de {@link PlanetDisc} e viram a esfera como os outros
+     * corpos (a ~5,7° de raio: da Terra, no máximo ~5° em Vênus na conjunção, então do chão da Terra eles seguem discos; de dentro das esferas
+     * deles, esfera). Abaixo disso a esfera deles não é desenhada.
+     */
+    static final double SPHERE_MIN_ANGULAR_RADIUS = 0.1;
     /** Intensidade do halo de um corpo visto de fora (só o limbo; o disco fica sem véu). */
     private static final double FAR_HALO_VISIBILITY = 1.0;
 
@@ -231,6 +237,9 @@ final class BodyRenderer {
             if (apparent.angularRadius() < MIN_PIXEL_RADIUS * pixelAngle) {
                 continue;
             }
+            if (isDiscPlanet(body) && body != home && apparent.angularRadius() < SPHERE_MIN_ANGULAR_RADIUS) {
+                continue; // de longe, Vênus e Mercúrio são o disco de drawPlanetDiscs
+            }
             if (!BodySky.inFrustum(apparent.x(), apparent.y(), apparent.z(), forward.x, forward.y, forward.z,
                     halfDiagonal, apparent.angularRadius())) {
                 continue;
@@ -290,6 +299,10 @@ final class BodyRenderer {
         diagRecord(drawn, camY, home);
     }
 
+    private static boolean isDiscPlanet(SolarSystem.Body body) {
+        return SolarSystem.SKY_PLANETS.contains(body);
+    }
+
     /**
      * Desenha os discos dos planetas de {@link SolarSystem#SKY_PLANETS} (Vênus e Mercúrio na F1): a direção e a luz vêm do observador
      * como as das esferas (eixos locais da câmera, levados à vista com a rotação da câmera), e o tamanho é o raio angular real, com
@@ -311,6 +324,9 @@ final class BodyRenderer {
             BodySky.Apparent a = observer.apparent(planet);
             if (a.distance() <= planet.planet().radius()) {
                 continue;
+            }
+            if (a.angularRadius() >= SPHERE_MIN_ANGULAR_RADIUS) {
+                continue; // perto, a esfera de render() assume
             }
             double angular = Math.max(a.angularRadius(), 1.5 * pixelAngle);
             if (!BodySky.inFrustum(a.x(), a.y(), a.z(), forward.x, forward.y, forward.z, halfDiagonal, angular)) {

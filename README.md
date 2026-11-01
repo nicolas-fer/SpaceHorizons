@@ -177,6 +177,7 @@ no world preset (só mundos criados depois; num mundo antigo `/spacehorizons got
 | --- | --- |
 | `/spacehorizons goto space` | de um planeta, vai ao espaço no mesmo ponto (travessia contínua) |
 | `/spacehorizons goto space x y z` | vai ao ponto (coordenadas da dimensão de espaço, as do F3 de lá), parado |
+| `/spacehorizons goto mars` / `venus` / `mercury` `[x z]` | como `earth` e `moon`: do espaço, dentro da zona do corpo, volta no mesmo ponto; senão teleporta ao chão do ponto (0, 0) ou de (x, z) |
 | `/spacehorizons goto earth` / `moon` | do espaço, dentro da zona do corpo (acima da superfície até 5.000 na Terra e 1.250 na Lua), volta no mesmo ponto; fora dela, teleporta à superfície |
 
 Autoteste: `./gradlew runClientTest -PshOnly=space`. Prefixos
@@ -360,12 +361,21 @@ Detalhes e números em `docs/PLANO_TIERS.md` (seção 11) e `docs/DESIGN_FOGUETE
 Autotestes: `./gradlew runClientTest -PshOnly=marstrip` (viagem completa, ~6 min a 300 ticks/s; prints `mt_01` a `mt_11` e o céu no log) e `-PshOnly=marsorbit` (decolar de Marte,
 órbita e descida de volta, no ritmo normal; prints em sequência e o contador do pisca dos planetas). Sem o jogo: `MarsSimTest` e `MarsLaunchSimTest`.
 
-### Vênus e Mercúrio (planetas distantes, F1)
+### Vênus e Mercúrio (planetas distantes, F1 e F2)
 
 Vênus (órbita de 2.892.000, esfera de influência de 555.500) e Mercúrio (1.548.000, esfera de 101.400) são corpos do sol na física: janela de lançamento, injeção,
-voo com correções de meio de curso e captura em órbita, como em Marte (`space/flight/Planner` é o planejador por par Terra → destino). **Ainda sem pouso**
-(é da F2) e sem atmosfera na física de voo. No céu aparecem como discos com fase (cor chapada, **arte provisória**; `client/space/PlanetDisc`). As esferas
-da Terra e de Vênus se sobrepõem na conjunção; o corpo dominante é o de menor r/SOI, com histerese de 5% (a troca é única em cada sentido).
+voo com correções de meio de curso e captura em órbita, como em Marte (`space/flight/Planner` é o planejador por par Terra → destino). De longe aparecem no céu
+como discos com fase (cor chapada, **arte provisória**; `client/space/PlanetDisc`); a partir de 5,7° de raio angular (de dentro das esferas deles) o `BodyRenderer`
+desenha a esfera, como nos outros corpos. As esferas da Terra e de Vênus se sobrepõem na conjunção; o corpo dominante é o de menor r/SOI, com histerese de 5% (a
+troca é única em cada sentido).
+
+**Superfície (F2, rodada 1)**: os dois são mundos como Marte (`planet/venus.json`, `planet/mercury.json`, dimensões `spacehorizons:venus` e `spacehorizons:mercury`,
+só em mundos novos). Chega-se por `/spacehorizons goto venus|mercury [x z]` (do espaço, dentro da zona do corpo, é a travessia contínua no mesmo ponto). A zona de espaço
+sai a 4.749 de altitude em Vênus e 1.914 em Mercúrio (`5000·R/R_Terra`, entrada a 80%). **Vênus**: gravidade 0,903, ar amarelado sem oxigênio com densidade de
+superfície 4 vezes a da Terra (arrasto, calor e paraquedas: terminal de 0,24 b/t), nuvens, planície basáltica, tesserae e vulcões; 464 °C registrados (o dano é da rodada
+seguinte); o sol anda para trás (dia retrógrado). **Mercúrio**: gravidade 0,377, sem ar, céu preto, o mais craterizado; o sol aparece ~1,6 vez maior; 430 °C de dia e
+−180 °C à noite registrados. Os blocos são do vanilla e as cores, chapadas (**arte provisória**; o minério de tório de Mercúrio cai em `iron_ore` até a arte existir).
+Autoteste: `./gradlew runClientTest -PshOnly=venusmercury` (chão, sol, atmosfera, zona e travessia; prints `autotest_vm_*.png`).
 
 O planejador do painel do foguete tem **destino selecionável**: a tecla **N** (remapeável, "Próximo destino do planejador") passa entre Marte, Vênus e Mercúrio; o
 destino fica salvo no foguete e o painel mostra fase atual/ideal, Δv da injeção, tempo de voo e próxima queima do destino escolhido. A captura de Mercúrio é cara

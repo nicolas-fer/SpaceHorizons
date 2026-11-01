@@ -9,6 +9,7 @@ import com.spacehorizons.survival.fuel.FuelCanisterItem;
 import com.spacehorizons.survival.oxygen.OxygenAmounts;
 import com.spacehorizons.survival.oxygen.OxygenTankItem;
 import com.spacehorizons.survival.suit.SpaceSuit;
+import com.spacehorizons.survival.suit.ThermalSuit;
 
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.equipment.ArmorType;
@@ -60,6 +61,16 @@ public final class ModItems {
             Item::new, props -> props.humanoidArmor(SpaceSuit.material(), ArmorType.LEGGINGS));
     public static final DeferredItem<Item> SPACE_BOOTS = ITEMS.registerItem(ContentIds.SPACE_BOOTS,
             Item::new, props -> props.humanoidArmor(SpaceSuit.material(), ArmorType.BOOTS));
+
+    // Traje térmico: as quatro peças valem como traje espacial e, juntas, isolam do calor (survival.suit.SuitHeat)
+    public static final DeferredItem<Item> THERMAL_HELMET = ITEMS.registerItem(ContentIds.THERMAL_HELMET,
+            Item::new, props -> props.humanoidArmor(ThermalSuit.material(), ArmorType.HELMET));
+    public static final DeferredItem<Item> THERMAL_CHESTPLATE = ITEMS.registerItem(ContentIds.THERMAL_CHESTPLATE,
+            Item::new, props -> props.humanoidArmor(ThermalSuit.material(), ArmorType.CHESTPLATE));
+    public static final DeferredItem<Item> THERMAL_LEGGINGS = ITEMS.registerItem(ContentIds.THERMAL_LEGGINGS,
+            Item::new, props -> props.humanoidArmor(ThermalSuit.material(), ArmorType.LEGGINGS));
+    public static final DeferredItem<Item> THERMAL_BOOTS = ITEMS.registerItem(ContentIds.THERMAL_BOOTS,
+            Item::new, props -> props.humanoidArmor(ThermalSuit.material(), ArmorType.BOOTS));
 
     /**
      * BlockItem do tanque de foguete, com tooltip da carga. Registrado aqui (e não em ModBlocks, que registra os
