@@ -160,6 +160,30 @@ final class PlanetCommands {
     }
 
     /**
+     * Teleporte de dev para a superfície de um planeta fora do SolarSystem (o planeta de teste do cubo-esfera): no chão da coluna
+     * (x, z), sem travessia pelo espaço.
+     */
+    private static int gotoSurface(CommandSourceStack source, PlanetDefinition planet, int x, int z) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        String name = planet.id().getPath();
+        ServerLevel level = TravelTransfers.findLevel(source.getServer(), planet);
+        if (level == null) {
+            source.sendFailure(Component.literal("Este mundo não tem a dimensão de " + name
+                    + ": crie um mundo novo com o tipo \"Space Horizons\""));
+            return 0;
+        }
+        // a barreira polar é do cilindro; o cubo-esfera não tem calota (as faces cobrem toda a esfera)
+        int limit = PlanetGeometries.isCube(planet) ? Integer.MAX_VALUE : planet.maxLatitudeBlocks() - 2;
+        int cz = Math.max(-limit, Math.min(limit, z));
+        int y = PlanetMapService.landingY(level, x, cz);
+        player.teleportTo(level, x + 0.5, y, cz + 0.5, Set.<Relative>of(), player.getYRot(), player.getXRot(), false);
+        Identifier dimension = level.dimension().identifier();
+        source.sendSuccess(() -> Component.literal("Teleportado para a superfície de " + name + " em " + dimension + " ("
+                + x + ", " + y + ", " + cz + ")"), true);
+        return 1;
+    }
+
+    /**
      * Leva o operador à dimensão de espaço aberto. De um planeta e sem coordenadas: a travessia contínua no mesmo ponto do
      * espaço (a posição, a velocidade e o olhar viram os da dimensão de espaço). Com x y z (coordenadas da dimensão de espaço,
      * as do F3 de lá): para esse ponto, parado; do próprio espaço é só um teleporte.
