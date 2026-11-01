@@ -7181,7 +7181,7 @@ public final class AutoTest {
             cmd(250, "time set 6000");
             step(10, CubeFlyDevtest::remember);
             cmd(5, "spacehorizons goto space");
-            step(120, mc -> CubeFlyDevtest.checkSpaceArrival(mc, names[n]));
+            step(8, mc -> CubeFlyDevtest.checkSpaceArrival(mc, names[n]));
         }
         step(20, mc -> {
             CubeFlyDevtest.summary();
