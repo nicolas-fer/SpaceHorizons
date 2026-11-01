@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleFunction;
+import java.util.stream.Stream;
 
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.planet.PlanetDefinition;
@@ -73,6 +74,15 @@ public final class SolarSystem {
 
     /** Dia solar de Mercúrio (ticks): 2 anos de Mercúrio, prógrado. O mesmo valor de {@code day_length_ticks} do {@code venus.json} (um teste confere). */
     public static final double MERCURY_DAY_TICKS = 115_600.0;
+
+    /** Dia de Júpiter (ticks): 9,93 h reais em dias de 24 h do jogo (9.930 ticks). Júpiter não tem dimensão; só gira no céu. */
+    public static final double JUPITER_DAY_TICKS = 9_930.0;
+
+    /**
+     * Parâmetro gravitacional de Júpiter (blocos³/tick²): 5 massas da Terra (D1 dos planetas distantes), 0,0992 do μ do sol. A gravidade de
+     * superfície sai dele com o raio de 3 raios da Terra (D2): 5/3² = 0,556 g.
+     */
+    public static final double JUPITER_MU = 5.0 * EARTH_MU;
 
     private static final double[] IDENTITY = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 
@@ -345,6 +355,35 @@ public final class SolarSystem {
             clock -> planetEarthPose(Heliocentric.MERCURY_ORBIT, MERCURY_DAY_TICKS, clock),
             new Pose(Heliocentric.MERCURY_ORBIT.radius() - Heliocentric.EARTH_ORBIT_RADIUS, 0, 0, IDENTITY));
 
+    /**
+     * Júpiter (F3 dos planetas distantes): 5 massas e 3 raios da Terra (D1 e D2), raio 312.912 (circunferência 1.966.080), gravidade 0,556 g,
+     * esfera de influência de ~8,26 milhões. SÓ no céu e na física (D6): não tem dimensão nem zona de espaço, não está em {@link #BODIES}
+     * (nem tem parâmetros de superfície no catálogo); quem desce abaixo do raio é queimado, como no sol. Pai das quatro luas.
+     */
+    public static final PlanetDefinition JUPITER_PLANET = jupiterPlanet();
+
+    public static final Body JUPITER = new Body(JUPITER_PLANET, SUN, Heliocentric.JUPITER_ORBIT, Frame.HELIOCENTRIC,
+            clock -> orbitPose(Heliocentric.JUPITER_ORBIT, clock),
+            clock -> planetHelioPose(Heliocentric.JUPITER_ORBIT, JUPITER_DAY_TICKS, clock),
+            clock -> planetEarthPose(Heliocentric.JUPITER_ORBIT, JUPITER_DAY_TICKS, clock),
+            new Pose(Heliocentric.JUPITER_ORBIT.radius() - Heliocentric.EARTH_ORBIT_RADIUS, 0, 0, IDENTITY));
+
+    /**
+     * Órbitas das luas de Júpiter em J (comprimidas 5x): raio da tabela 1.1 do plano, período de Kepler com o μ de Júpiter. As fases no
+     * relógio 0 são distintas (nenhuma ressonância); o dia síncrono (D7) é o período, o mesmo valor do {@code day_length_ticks} do JSON de
+     * cada lua (um teste confere).
+     */
+    public static final Heliocentric.SatelliteOrbit IO_ORBIT = satellite(1_381_000.0, 0.0);
+    public static final Heliocentric.SatelliteOrbit EUROPA_ORBIT = satellite(2_197_000.0, 100.0);
+    public static final Heliocentric.SatelliteOrbit GANYMEDE_ORBIT = satellite(3_505_000.0, 200.0);
+    public static final Heliocentric.SatelliteOrbit CALLISTO_ORBIT = satellite(6_165_000.0, 300.0);
+
+    /** As luas de Júpiter: corpos de superfície com dimensão e zona (no preset do cubo), de estado de voo em J (paralelo a H). */
+    public static final Body IO = moon(Planets.IO, IO_ORBIT);
+    public static final Body EUROPA = moon(Planets.EUROPA, EUROPA_ORBIT);
+    public static final Body GANYMEDE = moon(Planets.GANYMEDE, GANYMEDE_ORBIT);
+    public static final Body CALLISTO = moon(Planets.CALLISTO, CALLISTO_ORBIT);
+
     /** Propriedade de sistema que liga o corpo de TESTE do cubo-esfera ({@link #CUBETEST}) ao sistema (só os autotestes {@code cube*}). */
     public static final String CUBETEST_PROPERTY = "spacehorizons.cubetest";
 
@@ -364,19 +403,25 @@ public final class SolarSystem {
 
     /** Os corpos de superfície do sistema (os que têm dimensão, zona e céu): Terra, Lua, Marte, Vênus e Mercúrio. O sol fica de fora. */
     public static final List<Body> BODIES = CUBETEST_ENABLED
-            ? List.of(EARTH, MOON, MARS, VENUS, MERCURY, CUBETEST)
-            : List.of(EARTH, MOON, MARS, VENUS, MERCURY);
+            ? List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CUBETEST)
+            : List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO);
+
+    /** Os gigantes gasosos: corpos da física e do céu SEM dimensão (Júpiter). Fora de {@link #BODIES}. */
+    public static final List<Body> GIANTS = List.of(JUPITER);
+
+    /** Tudo o que o céu pode desenhar como esfera: os corpos de superfície e os gigantes. */
+    public static final List<Body> SKY_BODIES = Stream.concat(BODIES.stream(), GIANTS.stream()).toList();
 
     /**
      * Planetas que, de longe, são um DISCO com fase no céu (F1 dos planetas distantes): Vênus e Mercúrio. Também estão em {@link #BODIES}
      * (têm dimensão e zona desde a F2): o disco vale enquanto o planeta é pequeno na tela e a esfera ({@code BodyRenderer}) assume de perto.
      */
-    public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY);
+    public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO);
 
     /** Os corpos da árvore de esferas exceto o sol (o sol é a raiz). Ver {@link #childrenOf}. */
     private static final List<Body> TREE = CUBETEST_ENABLED
-            ? List.of(EARTH, MOON, MARS, MERCURY, VENUS, CUBETEST)
-            : List.of(EARTH, MOON, MARS, MERCURY, VENUS);
+            ? List.of(EARTH, MOON, MARS, MERCURY, VENUS, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, CUBETEST)
+            : List.of(EARTH, MOON, MARS, MERCURY, VENUS, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO);
 
     /** Filhos de cada corpo da árvore, lidos do {@link Body#parent()} uma vez. */
     private static final Map<Body, List<Body>> CHILDREN = childrenMap();
@@ -443,6 +488,77 @@ public final class SolarSystem {
         double fraction = (clock - 6_000.0) / day;
         fraction -= Math.floor(fraction);
         return 2.0 * Math.PI * SunModel.skyEase(fraction);
+    }
+
+    private static PlanetDefinition jupiterPlanet() {
+        // 3 raios da Terra (D2): circunferência 3 x 655.360; a gravidade sai do mu de 5 massas da Terra (D1): mu = G0 · g · R²
+        int circumference = 3 * 655_360;
+        double radius = circumference / (2.0 * Math.PI);
+        double gravity = JUPITER_MU / (FlightConstants.G0 * radius * radius);
+        return new PlanetDefinition(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "jupiter"), 0L, circumference, 63, 75.0, 0,
+                TerrainStyle.PARAMETRIC, gravity);
+    }
+
+    private static Heliocentric.SatelliteOrbit satellite(double radius, double phaseDegrees) {
+        return new Heliocentric.SatelliteOrbit(radius, Math.toRadians(phaseDegrees), JUPITER_MU);
+    }
+
+    /** Uma lua de Júpiter: estado de voo em J (paralelo a H), pai Júpiter, dia síncrono ({@code day_length_ticks} do JSON). */
+    private static Body moon(PlanetDefinition planet, Heliocentric.SatelliteOrbit orbit) {
+        return new Body(planet, JUPITER, null, Frame.HELIOCENTRIC,
+                clock -> satelliteHelioPose(orbit, clock),
+                clock -> satelliteInertialPose(orbit, Planets.spec(planet).dayLengthTicks(), clock),
+                clock -> satelliteEarthPose(orbit, Planets.spec(planet).dayLengthTicks(), clock),
+                new Pose(orbit.radius(), 0, 0, IDENTITY));
+    }
+
+    /** Posição da lua em H (a de Júpiter mais a relativa a ele), sem giro. */
+    private static void satelliteHelio(Heliocentric.SatelliteOrbit orbit, double clock, double[] out) {
+        double[] j = new double[3];
+        Heliocentric.position(Heliocentric.JUPITER_ORBIT, clock, j);
+        double[] m = new double[3];
+        orbit.position(clock, m);
+        out[0] = j[0] + m[0];
+        out[1] = j[1] + m[1];
+        out[2] = j[2] + m[2];
+    }
+
+    private static Pose satelliteHelioPose(Heliocentric.SatelliteOrbit orbit, double clock) {
+        double[] p = new double[3];
+        satelliteHelio(orbit, clock, p);
+        return new Pose(p[0], p[1], p[2], IDENTITY);
+    }
+
+    /**
+     * Giro de uma lua em H: {@code π − θ − β}, com {@code θ} o ângulo da posição da lua em H (a direção do sol vista dela é −posição, como num
+     * planeta) e {@code β} o sol local do ponto (0, 0) com o dia síncrono {@code day}. O sol local anda uma volta por período orbital (a lua gira
+     * uma vez por órbita), então Júpiter fica quase parado no céu (a libração de até ~13° vem da curva de céu do vanilla, {@link SunModel#skyEase}).
+     */
+    private static double satelliteSpin(Heliocentric.SatelliteOrbit orbit, double day, double clock) {
+        double[] p = new double[3];
+        satelliteHelio(orbit, clock, p);
+        return Math.PI - Math.atan2(p[2], p[0]) - localSunAngle(clock, day);
+    }
+
+    /** Pose da lua em J: a posição relativa a Júpiter e os eixos do corpo. */
+    private static Pose satelliteInertialPose(Heliocentric.SatelliteOrbit orbit, double day, double clock) {
+        double[] m = new double[3];
+        orbit.position(clock, m);
+        return new Pose(m[0], m[1], m[2], InertialFrame.rotationY(satelliteSpin(orbit, day, clock)));
+    }
+
+    /** Pose da lua em E: a posição real relativa à Terra (Terra parada) e os eixos girados por {@code Ry(φ + θ_T)} sobre os de H. */
+    private static Pose satelliteEarthPose(Heliocentric.SatelliteOrbit orbit, double day, double clock) {
+        double[] h = new double[3];
+        satelliteHelio(orbit, clock, h);
+        double[] earth = new double[3];
+        Heliocentric.earthPosition(clock, earth);
+        double[] i = new double[3];
+        Heliocentric.toEarthSystem(clock, h[0] - earth[0], h[1] - earth[1], h[2] - earth[2], i);
+        double[] e = new double[3];
+        InertialFrame.toEarthFixed(clock, i[0], i[1], i[2], e);
+        double total = InertialFrame.angle(clock) + Heliocentric.earthAngle(clock) + satelliteSpin(orbit, day, clock);
+        return new Pose(e[0], e[1], e[2], InertialFrame.rotationY(total));
     }
 
     private static PlanetDefinition sunPlanet() {

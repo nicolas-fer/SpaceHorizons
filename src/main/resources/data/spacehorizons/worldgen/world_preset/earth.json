@@ -112,6 +112,76 @@
         }
       }
     },
+    "spacehorizons:io": {
+      "type": "spacehorizons:io",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:io",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:io",
+          "biomes": {
+            "regolith": "spacehorizons:jovian_moon",
+            "mare": "spacehorizons:jovian_moon",
+            "highland": "spacehorizons:jovian_moon",
+            "crater_floor": "spacehorizons:jovian_moon",
+            "volcanic": "spacehorizons:jovian_moon"
+          }
+        }
+      }
+    },
+    "spacehorizons:europa": {
+      "type": "spacehorizons:europa",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:europa",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:europa",
+          "biomes": {
+            "regolith": "spacehorizons:jovian_moon",
+            "mare": "spacehorizons:jovian_moon",
+            "highland": "spacehorizons:jovian_moon",
+            "crater_floor": "spacehorizons:jovian_moon",
+            "polar_ice": "spacehorizons:jovian_moon"
+          }
+        }
+      }
+    },
+    "spacehorizons:ganymede": {
+      "type": "spacehorizons:ganymede",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:ganymede",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:ganymede",
+          "biomes": {
+            "regolith": "spacehorizons:jovian_moon",
+            "mare": "spacehorizons:jovian_moon",
+            "highland": "spacehorizons:jovian_moon",
+            "crater_floor": "spacehorizons:jovian_moon"
+          }
+        }
+      }
+    },
+    "spacehorizons:callisto": {
+      "type": "spacehorizons:callisto",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:callisto",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:callisto",
+          "biomes": {
+            "regolith": "spacehorizons:jovian_moon",
+            "mare": "spacehorizons:jovian_moon",
+            "highland": "spacehorizons:jovian_moon",
+            "crater_floor": "spacehorizons:jovian_moon"
+          }
+        }
+      }
+    },
     "spacehorizons:space": {
       "type": "spacehorizons:space",
       "generator": {

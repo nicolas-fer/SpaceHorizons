@@ -367,6 +367,14 @@ public final class AutoTest {
             mercuryLandScenario();
             return;
         }
+        if ("jupitertrip".equals(ONLY)) {
+            jupiterTripScenario();
+            return;
+        }
+        if ("moonsland".equals(ONLY)) {
+            moonsLandScenario();
+            return;
+        }
         if ("suitheat".equals(ONLY)) {
             suitHeatScenario();
             return;
@@ -6851,6 +6859,93 @@ public final class AutoTest {
      */
     private void mercuryTripScenario() {
         planetTripScenario("mt", com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, "Mercúrio", MERCURY_CLOCK, MERCURY_PSI_MIN, MERCURY_PSI_MAX, false);
+    }
+
+    /** Trecho do arco de queima de Júpiter em que o piloto injeta: o fim do arco (255° a 272,5°), onde o Δv de captura é menor (53 a 55 b/t pela estimativa). */
+    private static final double JUPITER_PSI_MIN = 264.0;
+    private static final double JUPITER_PSI_MAX = 271.0;
+
+    /**
+     * A VIAGEM A JÚPITER com o foguete de verdade (F3 dos planetas distantes; {@code -PshOnly=jupitertrip}): como o {@code venustrip}, com o
+     * Planner Terra → Júpiter. A primeira janela abre perto do tick 12.000 do relógio (a fase de Júpiter em {@code Heliocentric}). Termina em
+     * órbita de Júpiter (sem pouso: Júpiter não tem superfície, D6) e confere o Δv de captura contra 49,6 b/t (±3).
+     */
+    private void jupiterTripScenario() {
+        planetTripScenario("jt", com.spacehorizons.space.flight.Planner.EARTH_TO_JUPITER, "Júpiter", 0, JUPITER_PSI_MIN, JUPITER_PSI_MAX, false);
+    }
+
+    /** Ticks que o foguete fica em órbita de cada lua antes de frear para descer (curtos: a órbita baixa das luas não é o assunto). */
+    private static final int MOON_ORBIT_WAIT = 600;
+
+    /**
+     * O POUSO NAS LUAS DE JÚPITER (F3; {@code -PshOnly=moonsland}): em Io, Europa, Ganimedes e Calisto, o foguete M monta na plataforma, decola,
+     * circula, espera em órbita, freia, desce e pousa só no motor (sem ar), com o piloto de teste. Mede o toque abaixo de 1,0 b/t, a dimensão e o
+     * combustível. Os marcos e o céu saem no log; a Júpiter vista de cada lua e a lua vista da órbita vão para os prints.
+     */
+    private void moonsLandScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "time set 6000");
+        cmd(5, "gamerule advance_time true");
+        String[] names = {"io", "europa", "ganymede", "callisto"};
+        SolarSystem.Body[] bodies = {SolarSystem.IO, SolarSystem.EUROPA, SolarSystem.GANYMEDE, SolarSystem.CALLISTO};
+        for (int i = 0; i < names.length; i++) {
+            final String name = names[i];
+            final SolarSystem.Body body = bodies[i];
+            final String p = "ml_" + name;
+            step(0, mc -> {
+                for (String marker : new String[] {"built_m", "end", "failed", "parachute", "phase_ASCENT", "phase_COAST_TO_APOAPSIS", "phase_CIRCULARIZE",
+                        "phase_MARS_ORBIT", "phase_MARS_BRAKE", "phase_MARS_DESCENT", "phase_DONE"}) {
+                    FlightDevtest.forget(marker);
+                }
+            });
+            cmd(20, "spacehorizons goto " + name);
+            cmd(200, "time set 6000");
+            fly(10);
+            step(10, mc -> FlightDevtest.build(mc, 'M'));
+            tickerStep(10, waitFor("built_m", 300));
+            thirdPerson();
+            step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma em " + name));
+            shot(40, p + "_01_pad");
+            // Júpiter no céu da superfície (look para cima-leste, onde ele fica no céu da lua síncrona do quadro de teste)
+            step(0, mc -> moonSkyLog(mc, p + "_pad"));
+            step(0, mc -> MissionDevtest.goMoonLaunch(mc, com.spacehorizons.space.flight.Planner.landingOnly(body), MOON_ORBIT_WAIT));
+            marsShot("phase_ASCENT", p + "_02_liftoff", 400);
+            marsShot("phase_MARS_ORBIT", p + "_03_orbit", 4_000);
+            step(0, mc -> moonSkyLog(mc, p + "_orbit"));
+            marsShot("phase_MARS_BRAKE", p + "_04_brake", 2_000);
+            marsShot("phase_MARS_DESCENT", p + "_05_descent", 2_000);
+            marsShot("phase_DONE", p + "_06_landed", 6_000);
+            tickerStep(0, waitFor("end", 6_000));
+            step(20, mc -> FlightDevtest.clientCheck(mc, "M pousado em " + name));
+            cmd(2, "tick rate 20");
+            step(40, mc -> moonSkyLog(mc, p + "_landed"));
+            step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+            shot(20, p + "_07_landed_first_person");
+        }
+        step(40, mc -> {
+            MissionDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** Log do céu de uma lua de Júpiter: o diâmetro aparente de Júpiter e das outras luas (para o print e para a conferência de que Júpiter é visível). */
+    private static void moonSkyLog(Minecraft mc, String label) {
+        if (mc.level == null || mc.player == null) {
+            return;
+        }
+        double clock = SpaceSun.clock(mc.level);
+        java.util.Optional<SkyObserver> observer = SkyObserver.of(mc.level, mc.player.getX(), mc.player.getY(), mc.player.getZ(), clock);
+        if (observer.isEmpty()) {
+            return;
+        }
+        for (SolarSystem.Body body : SolarSystem.SKY_BODIES) {
+            BodySky.Apparent a = observer.get().apparent(body);
+            SpaceHorizons.LOGGER.info("{}CÉU {}: {} a {} blocos, diâmetro aparente {} graus", TAG, label, body.planet().id().getPath(),
+                    String.format(java.util.Locale.ROOT, "%.0f", a.distance()), String.format(java.util.Locale.ROOT, "%.2f", Math.toDegrees(2.0 * a.angularRadius())));
+        }
     }
 
     private void planetTripScenario(String p, com.spacehorizons.space.flight.Planner planner, String name, int clock, double psiMin, double psiMax, boolean land) {

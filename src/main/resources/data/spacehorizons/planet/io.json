@@ -1,0 +1,147 @@
+{
+  "seed": 7010293,
+  "circumference": 187392,
+  "sea_level": 63,
+  "max_latitude": 75.0,
+  "gravity": 0.183,
+  "style": "parametric",
+  "day_length_ticks": 154575,
+  "terrain": {
+    "amplitude": 80,
+    "relief": {
+      "base_height": 62.0,
+      "min_above_sea": 4,
+      "max_height": 312,
+      "lowlands": {
+        "frequency": 1.0,
+        "octaves": 3,
+        "edge0": 0.05,
+        "edge1": 0.26,
+        "strength": 0.3
+      },
+      "highlands": {
+        "frequency": 1.7,
+        "octaves": 4,
+        "edge0": 0.05,
+        "edge1": 0.3,
+        "strength": 0.45
+      },
+      "detail": {
+        "frequency": 16.0,
+        "octaves": 4,
+        "roughness": 0.09,
+        "lowland_smoothing": 0.7,
+        "highland_roughening": 0.5
+      },
+      "polar": {
+        "wall_start": 0.9,
+        "wall_height": 1.5,
+        "cap_start": 0.93,
+        "cap_type": "highland"
+      },
+      "craters": {
+        "scales": [
+          {
+            "frequency": 3.0,
+            "probability": 0.1,
+            "depth": 0.09,
+            "rim": 0.05
+          },
+          {
+            "frequency": 9.0,
+            "probability": 0.15,
+            "depth": 0.11,
+            "rim": 0.04
+          },
+          {
+            "frequency": 27.0,
+            "probability": 0.2,
+            "depth": 0.12,
+            "rim": 0.035
+          }
+        ],
+        "radius_min": 0.2,
+        "radius_span": 0.3,
+        "influence": 2.0,
+        "rim_width": 0.22,
+        "floor_min_radius": 40.0,
+        "max_depth": 36.0,
+        "max_rise": 30.0
+      },
+      "mountains": {
+        "frequency": 4.0,
+        "mask_frequency": 1.1,
+        "mask_edge0": 0.1,
+        "mask_edge1": 0.4,
+        "strength": 0.45,
+        "highland_above": 0.3
+      },
+      "volcanoes": {
+        "frequency": 2.6,
+        "probability": 0.6,
+        "radius_min": 0.16,
+        "radius_span": 0.16,
+        "height": 110.0,
+        "caldera_radius": 0.14,
+        "caldera_depth": 0.25,
+        "type_radius": 0.75
+      }
+    }
+  },
+  "surface": {
+    "subsurface": "minecraft:stone",
+    "types": {
+      "regolith": {
+        "top": "minecraft:sandstone",
+        "filler": "minecraft:sandstone",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#d8c24a"
+      },
+      "mare": {
+        "top": "minecraft:basalt",
+        "filler": "minecraft:blackstone",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#4d4640"
+      },
+      "highland": {
+        "top": "minecraft:yellow_terracotta",
+        "filler": "minecraft:terracotta",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#b58c3e"
+      },
+      "crater_floor": {
+        "top": "minecraft:orange_terracotta",
+        "filler": "minecraft:terracotta",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#a8662e"
+      },
+      "volcanic": {
+        "top": "minecraft:red_terracotta",
+        "filler": "minecraft:basalt",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#c1441e"
+      }
+    }
+  },
+  "water": {
+    "ocean": false
+  },
+  "atmosphere": {
+    "present": false
+  },
+  "ores": [
+    {
+      "block": [
+        "spacehorizons:sulfur_ore",
+        "minecraft:gold_ore"
+      ],
+      "min_y": -50,
+      "max_y": 110,
+      "scale": 22.0,
+      "thickness": 0.04,
+      "gate_scale": 90.0,
+      "gate_threshold": 0.0,
+      "salt": 11
+    }
+  ]
+}

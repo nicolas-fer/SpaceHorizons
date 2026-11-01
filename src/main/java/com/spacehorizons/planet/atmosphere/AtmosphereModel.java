@@ -61,7 +61,8 @@ public record AtmosphereModel(double thickness, double baseAltitude, boolean pre
 
     /** Atmosfera de um planeta, dos parâmetros dele. */
     public static AtmosphereModel of(PlanetDefinition planet) {
-        return Planets.spec(planet).atmosphere().model();
+        // corpos da física fora do catálogo (Júpiter, que não tem dimensão): sem atmosfera na física e no desenho
+        return Planets.hasSpec(planet) ? Planets.spec(planet).atmosphere().model() : NONE;
     }
 
     /**

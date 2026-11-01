@@ -55,6 +55,12 @@ public final class PlanetDisc {
     static {
         RGB.put(SolarSystem.VENUS, 0xF5E6B3);
         RGB.put(SolarSystem.MERCURY, 0xB8B0A2);
+        // provisórias (F3): Júpiter bege-ocre e as luas de Júpiter (a arte final vem da skill minecraft-entity)
+        RGB.put(SolarSystem.JUPITER, 0xC9A27A);
+        RGB.put(SolarSystem.IO, 0xD8C24A);
+        RGB.put(SolarSystem.EUROPA, 0xDDE6EA);
+        RGB.put(SolarSystem.GANYMEDE, 0xB8B4AE);
+        RGB.put(SolarSystem.CALLISTO, 0x6E6A66);
     }
 
     /** Só autoteste: desliga o desenho dos discos para medir o quadro com e sem eles ({@code skydiscs}). */

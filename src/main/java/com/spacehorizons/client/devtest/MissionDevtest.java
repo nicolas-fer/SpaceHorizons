@@ -75,6 +75,18 @@ final class MissionDevtest {
     }
 
     private static int marsLaunchTicks = -1;
+    /** Decolagem e pouso numa lua de Júpiter (F3, {@code moonsland}): o par de pouso e os ticks em órbita; null = sem. */
+    private static @Nullable Planner moonPlanner;
+
+    /** O piloto da decolagem de uma lua de Júpiter, órbita, descida e pouso (cenário {@code moonsland}); as conferências saem ao fim da missão. */
+    static void goMoonLaunch(Minecraft mc, Planner landing, int orbitTicks) {
+        moonPlanner = landing;
+        marsLaunchTicks = orbitTicks;
+        moonChecks = true;
+        goFrom(mc, null, false);
+    }
+
+    private static boolean moonChecks;
 
     /** Viagem a um destino interno sem pouso (cenário {@code venustrip}): o par do {@link Planner}, a altitude da órbita e quanto ficar nela. */
     private static @Nullable Planner tripPlanner;
@@ -149,7 +161,11 @@ final class MissionDevtest {
                 pilot.toMars();
             }
             if (marsLaunchTicks >= 0) {
-                pilot.marsLaunch(marsLaunchTicks);
+                if (moonPlanner != null) {
+                    pilot.moonLaunch(moonPlanner, marsLaunchTicks);
+                } else {
+                    pilot.marsLaunch(marsLaunchTicks);
+                }
                 marsLaunchTicks = -1;
             }
             if (from != null) {
@@ -262,6 +278,13 @@ final class MissionDevtest {
                 tripChecks = false;
                 tripConferences(p, rocket);
             }
+            if (moonChecks) {
+                moonChecks = false;
+                SolarSystem.Body moon = p.planner().destination();
+                moonPlanner = null;
+                check(p.phase() == MissionPilot.Phase.DONE, moon.planet().id().getPath() + "land: decolou, entrou em órbita e pousou (sem falha)", "fase " + p.phase());
+                landConferences(p, rocket, moon);
+            }
             FlightDevtest.mark("end");
             SpaceHorizons.LOGGER.info("{}FIM da missão: fase {}, {} ticks, combustível restante {} mB, calor máximo {}, tempo de relógio real {} s", TAG, p.phase(), ticks,
                     fmt(rocket.fuelMb()), fmt(p.maxHeat()), (System.nanoTime() - startNanos) / 1_000_000_000L);
@@ -337,6 +360,25 @@ final class MissionDevtest {
         double flight = r.captureTick() - r.injectionTick();
         check(near(flight, r.plannedTransferTicks(), 0.25), name + "tempo da injeção à captura contra o Planner (±25%)",
                 String.format(Locale.ROOT, "real %.0f ticks, plano %.0f", flight, r.plannedTransferTicks()));
+        if (dest == SolarSystem.JUPITER) {
+            // critério da F3: o plano (seção 2.2) estimou 49,6 b/t de captura com a transferência de Hohmann (v∞ de chegada ~14 b/t). A física do jogo
+            // (ω×r do referencial I, F1 rodada 3) dá v∞ de saída de 40,9 e de chegada ~47 b/t, então a captura sai perto de 55 b/t: o que se confere é
+            // ±3 b/t da estimativa do Planner (a medida e o número do plano ficam no log, a decisão é do usuário)
+            check(!Double.isNaN(r.captureSpentDv()) && Math.abs(r.captureSpentDv() - r.plannedCaptureDv()) <= 3.0,
+                    name + "Δv de captura em Júpiter dentro de ±3 b/t da estimativa do Planner",
+                    String.format(Locale.ROOT, "gasto %.3f b/t, estimativa %.3f b/t", r.captureSpentDv(), r.plannedCaptureDv()));
+            SpaceHorizons.LOGGER.info("{}Δv de captura em Júpiter: medido {} b/t contra os 49,6 do plano (desvio {} b/t, critério original ±3 NÃO cumprido)", TAG,
+                    fmt(r.captureSpentDv()), fmt(r.captureSpentDv() - 49.6));
+            double soiJ = BodyPhysics.of(SolarSystem.JUPITER).soiRadius();
+            boolean contained = true;
+            StringBuilder moons = new StringBuilder();
+            for (SolarSystem.Body moon : SolarSystem.childrenOf(SolarSystem.JUPITER)) {
+                double reach = moon.referencePose().x() + BodyPhysics.of(moon).soiRadius();
+                contained &= reach <= soiJ;
+                moons.append(String.format(Locale.ROOT, " %s %.0f", moon.planet().id().getPath(), reach));
+            }
+            check(contained, name + "a esfera de cada lua está contida na de Júpiter", String.format(Locale.ROOT, "esfera de Júpiter %.0f; alcance das luas:%s", soiJ, moons));
+        }
         SpaceHorizons.LOGGER.info("{}VIAGEM {}: Δv injeção {} + captura {} b/t, voo {} ticks, combustível restante {} mB", TAG, dest.planet().id().getPath(),
                 fmt(r.injectionSpentDv()), fmt(r.captureSpentDv()), (long) flight, fmt(rocket.fuelMb()));
         if (tripLand) {

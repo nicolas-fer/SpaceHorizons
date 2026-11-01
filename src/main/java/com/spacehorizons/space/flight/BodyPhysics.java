@@ -48,8 +48,11 @@ public record BodyPhysics(SolarSystem.Body body, double mu, double radius, doubl
         if (b == SolarSystem.SUN) {
             return SUN;
         }
-        return build(b);
+        return OTHERS.computeIfAbsent(b, BodyPhysics::build);
     }
+
+    /** Física dos corpos fora das constantes acima (Júpiter e as luas dele), construída uma vez. */
+    private static final java.util.Map<SolarSystem.Body, BodyPhysics> OTHERS = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static double muOf(SolarSystem.Body b) {
         if (b == SolarSystem.SUN) {
@@ -69,8 +72,10 @@ public record BodyPhysics(SolarSystem.Body body, double mu, double radius, doubl
             // planeta do sol: a esfera de Laplace contra o sol, a = raio da órbita (Terra, Marte, Vênus e Mercúrio)
             soi = b.orbit().radius() * Math.pow(mu / Heliocentric.MU_SUN, 0.4);
         } else {
+            // lua: a esfera de Laplace contra o pai (a Lua contra a Terra; Io, Europa, Ganimedes e Calisto contra Júpiter)
             double distance = Math.sqrt(b.x() * b.x() + b.y() * b.y() + b.z() * b.z());
-            soi = distance * Math.pow(mu / muOf(SolarSystem.EARTH), 0.4);
+            // corpo destacado (sem pai): a conta de sempre contra a Terra
+            soi = distance * Math.pow(mu / muOf(b.parent() != null ? b.parent() : SolarSystem.EARTH), 0.4);
         }
         double exit = FlightConstants.EXIT_ALTITUDE_EARTH * radius / SolarSystem.EARTH.planet().radius();
         return new BodyPhysics(b, mu, radius, soi, exit);

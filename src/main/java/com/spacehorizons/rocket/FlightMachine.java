@@ -182,7 +182,10 @@ public final class FlightMachine {
                 : AttitudeMath.changeFrame(state.body().frame(), moved.body().frame(), clockEnd, att.attitude());
         boolean chuteStillWanted = wantsChute && moved.chute() <= 0.0;
         FlightMode mode = moved.chute() > 0.0 ? FlightMode.PARACHUTE : FlightMode.FLIGHT;
-        if (moved.body() == SolarSystem.SUN && moved.r().length() < Heliocentric.SUN_RADIUS) {
+        boolean burnt = moved.body() == SolarSystem.SUN && moved.r().length() < Heliocentric.SUN_RADIUS;
+        // Júpiter não tem dimensão (D6): quem desce abaixo do raio é destruído, como no sol (a gravidade de 0,556 g e o gás não deixam pousar)
+        burnt |= moved.body() == SolarSystem.JUPITER && moved.r().length() < BodyPhysics.of(SolarSystem.JUPITER).radius();
+        if (burnt) {
             // caiu no sol: o foguete é queimado (o chamador o desfaz no ponto de estacionamento)
             Local at = FrameBridge.toSpaceDimension(moved.body(), clockEnd, clockRate, moved.r(), moved.v());
             Snapshot gone = new Snapshot(FlightMode.LANDED, null, new Quaterniond(), V3.ZERO, sas, 0.0, false, null, 0.0);
@@ -290,12 +293,20 @@ public final class FlightMachine {
         }
         double[] from = new double[3];
         double[] fromV = new double[3];
-        s.body().inertialPositionAt(clock, from);
-        s.body().inertialVelocityAt(clock, fromV);
         double[] dest = new double[3];
         double[] destV = new double[3];
-        to.inertialPositionAt(clock, dest);
-        to.inertialVelocityAt(clock, destV);
+        if (to.frame() == SolarSystem.Frame.HELIOCENTRIC) {
+            // sol, planetas e luas de Júpiter (estado em J, paralelo a H): os centros são os absolutos em H
+            s.body().heliocentricPositionAt(clock, from);
+            s.body().heliocentricVelocityAt(clock, fromV);
+            to.heliocentricPositionAt(clock, dest);
+            to.heliocentricVelocityAt(clock, destV);
+        } else {
+            s.body().inertialPositionAt(clock, from);
+            s.body().inertialVelocityAt(clock, fromV);
+            to.inertialPositionAt(clock, dest);
+            to.inertialVelocityAt(clock, destV);
+        }
         V3 absolute = s.r().plus(V3.of(from));
         V3 absoluteV = s.v().plus(V3.of(fromV).times(clockRate));
         return s.withBody(to, absolute.minus(V3.of(dest)), absoluteV.minus(V3.of(destV).times(clockRate)));

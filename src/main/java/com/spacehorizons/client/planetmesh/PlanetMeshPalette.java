@@ -31,7 +31,24 @@ public final class PlanetMeshPalette {
         return CACHE.computeIfAbsent(planet.id(), id -> create(planet));
     }
 
+    /** Cores PROVISÓRIAS de Júpiter (bandas bege, ocre, marrom e ferrugem), por papel; a arte final é de outra etapa. */
+    private static PlanetMeshGeometry.Palette giant() {
+        SurfaceType[] types = SurfaceType.values();
+        int[] land = new int[types.length];
+        for (SurfaceType type : types) {
+            land[type.ordinal()] = SurfaceColors.of(type);
+        }
+        land[SurfaceType.HIGHLAND.ordinal()] = 0xE3D3B4;
+        land[SurfaceType.REGOLITH.ordinal()] = 0xC9A27A;
+        land[SurfaceType.MARE.ordinal()] = 0x8F5E40;
+        land[SurfaceType.CRATER_FLOOR.ordinal()] = 0xB5693F;
+        return new PlanetMeshGeometry.Palette(land, 0x000000, 0x000000);
+    }
+
     private static PlanetMeshGeometry.Palette create(PlanetDefinition planet) {
+        if (!Planets.hasSpec(planet)) {
+            return giant();
+        }
         SurfacePalette surface = SurfacePalette.of(planet);
         SurfaceType[] types = SurfaceType.values();
         int[] land = new int[types.length];
