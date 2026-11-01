@@ -357,7 +357,8 @@ final class CubeFlyDevtest {
         for (int i = 1; i < samples.size(); i++) {
             Sample a = samples.get(i - 1);
             Sample b = samples.get(i);
-            if (a.mode() != FlightMode.FLIGHT || b.mode() != FlightMode.FLIGHT || a.y() < hop().cruiseY - 3.0) {
+            // só o cruzeiro em altura constante (a decolagem e a troca para o cruzeiro têm o passo e a atitude do empuxo)
+            if (a.mode() != FlightMode.FLIGHT || b.mode() != FlightMode.FLIGHT || Math.abs(a.y() - hop().cruiseY) > 0.05 || Math.abs(b.y() - hop().cruiseY) > 0.05) {
                 continue;
             }
             double step = Math.sqrt(sq(b.bodyFixed()[0] - a.bodyFixed()[0]) + sq(b.bodyFixed()[1] - a.bodyFixed()[1]) + sq(b.bodyFixed()[2] - a.bodyFixed()[2]));
@@ -430,11 +431,12 @@ final class CubeFlyDevtest {
             return finished;
         }
         double clock = com.spacehorizons.client.space.PilotSky.clock(SpaceSun.clock(mc.level));
-        SkyObserver observer = SkyObserver.forPlanet(BODY, clock, rocket.getX(), rocket.getY(), rocket.getZ());
+        // a pose do quadro que o casco, a câmera e o céu do piloto usam (posição e atitude da MESMA linha do tempo, ver PilotSky)
+        com.spacehorizons.ship.deck.DeckFrame frame = rocket.deckFrameAt(0.0F);
+        SkyObserver observer = SkyObserver.forPlanet(BODY, clock, frame.cx(), frame.cy(), frame.cz());
         double[] sun = new double[3];
         observer.sun(sun);
-        Quaternionf q = new Quaternionf();
-        rocket.orientation(0.0F, q);
+        Quaternionf q = new Quaternionf(frame.attitude());
         q.invert();
         Vector3f v = new Vector3f((float) sun[0], (float) sun[1], (float) sun[2]);
         q.transform(v);
