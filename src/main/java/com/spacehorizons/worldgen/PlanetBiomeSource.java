@@ -9,6 +9,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.spacehorizons.planet.PlanetDefinition;
+import com.spacehorizons.planet.geometry.WorldShape;
 import com.spacehorizons.planet.PlanetTerrain;
 import com.spacehorizons.planet.PlanetTerrains;
 import com.spacehorizons.planet.Planets;
@@ -30,10 +31,12 @@ import net.minecraft.world.level.biome.Climate;
 public final class PlanetBiomeSource extends BiomeSource {
     public static final MapCodec<PlanetBiomeSource> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Identifier.CODEC.fieldOf("planet").forGetter(s -> s.planet.id()),
+            WorldShape.CODEC.optionalFieldOf("geometry", WorldShape.CYLINDER).forGetter(s -> s.shape),
             Codec.unboundedMap(SurfaceType.CODEC, Biome.CODEC).fieldOf("biomes").forGetter(s -> s.biomes))
-            .apply(instance, (id, biomes) -> new PlanetBiomeSource(PlanetChunkGenerator.planetOf(id), biomes)));
+            .apply(instance, (id, shape, biomes) -> new PlanetBiomeSource(PlanetChunkGenerator.planetOf(id), biomes, shape)));
 
     private final PlanetDefinition planet;
+    private final WorldShape shape;
     private final PlanetTerrain terrain;
     private final Map<SurfaceType, Holder<Biome>> biomes;
     /**
@@ -44,8 +47,13 @@ public final class PlanetBiomeSource extends BiomeSource {
     private static final int MAX_CACHED_COLUMNS = 1 << 16;
 
     public PlanetBiomeSource(PlanetDefinition planet, Map<SurfaceType, Holder<Biome>> biomes) {
+        this(planet, biomes, WorldShape.CYLINDER);
+    }
+
+    public PlanetBiomeSource(PlanetDefinition planet, Map<SurfaceType, Holder<Biome>> biomes, WorldShape shape) {
         this.planet = planet;
-        this.terrain = PlanetTerrains.analytic(planet);
+        this.shape = shape;
+        this.terrain = PlanetTerrains.analytic(planet, shape);
         EnumMap<SurfaceType, Holder<Biome>> copy = new EnumMap<>(SurfaceType.class);
         copy.putAll(biomes);
         // os papéis da paleta do planeta precisam de bioma (o terreno só produz papéis que a paleta tem)

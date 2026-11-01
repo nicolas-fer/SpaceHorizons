@@ -3,10 +3,13 @@ package com.spacehorizons.worldgen;
 import java.util.Set;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.Planets;
+import com.spacehorizons.planet.geometry.CubeGeometry;
 import com.spacehorizons.planet.geometry.PlanetGeometries;
 import com.spacehorizons.planet.map.PlanetMapService;
 import com.spacehorizons.space.SolarSystem;
@@ -48,28 +51,11 @@ final class PlanetCommands {
         dispatcher.register(Commands.literal("spacehorizons")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("goto")
-                        .then(Commands.literal("earth")
-                                .executes(ctx -> gotoBody(ctx.getSource(), SolarSystem.EARTH)))
-                        .then(Commands.literal("moon")
-                                .executes(ctx -> gotoBody(ctx.getSource(), SolarSystem.MOON)))
-                        .then(Commands.literal("mars")
-                                .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.MARS, 0, 0))
-                                .then(Commands.argument("x", IntegerArgumentType.integer())
-                                        .then(Commands.argument("z", IntegerArgumentType.integer())
-                                                .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.MARS,
-                                                        IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "z"))))))
-                        .then(Commands.literal("venus")
-                                .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.VENUS, 0, 0))
-                                .then(Commands.argument("x", IntegerArgumentType.integer())
-                                        .then(Commands.argument("z", IntegerArgumentType.integer())
-                                                .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.VENUS,
-                                                        IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "z"))))))
-                        .then(Commands.literal("mercury")
-                                .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.MERCURY, 0, 0))
-                                .then(Commands.argument("x", IntegerArgumentType.integer())
-                                        .then(Commands.argument("z", IntegerArgumentType.integer())
-                                                .executes(ctx -> gotoSurface(ctx.getSource(), SolarSystem.MERCURY,
-                                                        IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "z"))))))
+                        .then(bodyNode("earth", SolarSystem.EARTH, true))
+                        .then(bodyNode("moon", SolarSystem.MOON, true))
+                        .then(bodyNode("mars", SolarSystem.MARS, false))
+                        .then(bodyNode("venus", SolarSystem.VENUS, false))
+                        .then(bodyNode("mercury", SolarSystem.MERCURY, false))
                         .then(Commands.literal("cubetest")
                                 .executes(ctx -> gotoSurface(ctx.getSource(), Planets.CUBETEST, 0, 0))
                                 .then(Commands.argument("x", IntegerArgumentType.integer())
@@ -93,6 +79,69 @@ final class PlanetCommands {
                                 .executes(ctx -> fly(ctx.getSource(), SolarSystem.MOON)))
                         .then(Commands.literal("stop")
                                 .executes(ctx -> stopFlying(ctx.getSource())))));
+    }
+
+    /**
+     * {@code /spacehorizons goto <corpo>}: sem argumentos (Terra e Lua: o ponto voltado para o outro corpo; os demais: o (0, 0)),
+     * {@code <x> <z>} (coluna do plano da dimensão), e as formas do cubo-esfera {@code face <0..5> [u v]} (face e coordenadas
+     * locais a partir do centro dela), {@code pole north|south} e {@code latlon <lat> <lon>} (graus; vale também no cilindro).
+     */
+    private static LiteralArgumentBuilder<CommandSourceStack> bodyNode(String name, SolarSystem.Body body, boolean facing) {
+        LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal(name)
+                .executes(ctx -> facing ? gotoBody(ctx.getSource(), body) : gotoSurface(ctx.getSource(), body, 0, 0))
+                .then(Commands.argument("x", IntegerArgumentType.integer())
+                        .then(Commands.argument("z", IntegerArgumentType.integer())
+                                .executes(ctx -> gotoSurface(ctx.getSource(), body,
+                                        IntegerArgumentType.getInteger(ctx, "x"), IntegerArgumentType.getInteger(ctx, "z")))));
+        node.then(Commands.literal("face")
+                .then(Commands.argument("face", IntegerArgumentType.integer(0, 5))
+                        .executes(ctx -> gotoFace(ctx.getSource(), body, IntegerArgumentType.getInteger(ctx, "face"), 0, 0))
+                        .then(Commands.argument("u", IntegerArgumentType.integer())
+                                .then(Commands.argument("v", IntegerArgumentType.integer())
+                                        .executes(ctx -> gotoFace(ctx.getSource(), body, IntegerArgumentType.getInteger(ctx, "face"),
+                                                IntegerArgumentType.getInteger(ctx, "u"), IntegerArgumentType.getInteger(ctx, "v")))))));
+        node.then(Commands.literal("pole")
+                .then(Commands.literal("north").executes(ctx -> gotoLatLon(ctx.getSource(), body, 90.0, 0.0)))
+                .then(Commands.literal("south").executes(ctx -> gotoLatLon(ctx.getSource(), body, -90.0, 0.0))));
+        node.then(Commands.literal("latlon")
+                .then(Commands.argument("lat", DoubleArgumentType.doubleArg(-90.0, 90.0))
+                        .then(Commands.argument("lon", DoubleArgumentType.doubleArg(-360.0, 360.0))
+                                .executes(ctx -> gotoLatLon(ctx.getSource(), body, DoubleArgumentType.getDouble(ctx, "lat"),
+                                        DoubleArgumentType.getDouble(ctx, "lon"))))));
+        return node;
+    }
+
+    /** O ponto (x, z) do plano de uma face do cubo-esfera a (u, v) blocos do centro dela; {@code null} fora do cubo. */
+    static double @Nullable [] facePoint(PlanetDefinition planet, int face, double u, double v) {
+        CubeGeometry cube = PlanetGeometries.cubeOf(planet);
+        if (cube == null) {
+            return null;
+        }
+        return new double[] {cube.centerX(face) + u, cube.centerZ(face) + v};
+    }
+
+    /** O ponto (x, z) do plano de uma latitude e longitude (graus; norte +Y, longitude 0 em +X, leste +Z). */
+    static double[] latLonPoint(PlanetDefinition planet, double latitude, double longitude) {
+        double lat = Math.toRadians(latitude);
+        double lon = Math.toRadians(longitude);
+        double[] out = new double[3];
+        PlanetGeometries.of(planet).fromDirection(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon), out);
+        return new double[] {out[1], out[2]};
+    }
+
+    private static int gotoFace(CommandSourceStack source, SolarSystem.Body body, int face, int u, int v) throws CommandSyntaxException {
+        double[] p = facePoint(body.planet(), face, u, v);
+        if (p == null) {
+            source.sendFailure(Component.literal("Este mundo é um cilindro (legado): não tem faces; use x z, pole ou latlon"));
+            return 0;
+        }
+        return gotoSurface(source, body, (int) Math.floor(p[0]), (int) Math.floor(p[1]));
+    }
+
+    private static int gotoLatLon(CommandSourceStack source, SolarSystem.Body body, double latitude, double longitude)
+            throws CommandSyntaxException {
+        double[] p = latLonPoint(body.planet(), latitude, longitude);
+        return gotoSurface(source, body, (int) Math.floor(p[0]), (int) Math.floor(p[1]));
     }
 
     /**

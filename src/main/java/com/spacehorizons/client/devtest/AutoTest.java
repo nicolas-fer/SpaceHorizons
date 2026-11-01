@@ -101,6 +101,11 @@ public final class AutoTest {
     private final List<Step> steps = new ArrayList<>();
     /** Com -PshOnly=NOME roda só um trecho do roteiro (hoje: clouds). */
     private static final String ONLY = System.getProperty("spacehorizons.autotest.only");
+    /**
+     * World preset do mundo novo: {@code earth} (cilindro, legado; o padrão dos trechos) ou {@code cube} (cubo-esfera, F4 do plano do
+     * cubo). {@code -PshPreset=cube} roda qualquer trecho no cubo; o {@code cubeworld} sempre usa o cubo.
+     */
+    private static final String PRESET = "cubeworld".equals(ONLY) ? "cube" : System.getProperty("spacehorizons.autotest.preset", "earth");
     private boolean freshRequested;
     private boolean windowPrepared;
     private int menuTicks;
@@ -312,6 +317,10 @@ public final class AutoTest {
         }
         if ("cubeseam".equals(ONLY)) {
             cubeSeamScenario();
+            return;
+        }
+        if ("cubeworld".equals(ONLY)) {
+            cubeWorldScenario();
             return;
         }
         if ("mercurytrip".equals(ONLY)) {
@@ -3685,9 +3694,9 @@ public final class AutoTest {
     }
 
     private static void createFreshWorld(Minecraft mc) {
-        SpaceHorizons.LOGGER.info(TAG + "criando mundo novo '{}' com o tipo spacehorizons:earth", FRESH_WORLD);
+        SpaceHorizons.LOGGER.info(TAG + "criando mundo novo '{}' com o tipo spacehorizons:{}", FRESH_WORLD, PRESET);
         ResourceKey<net.minecraft.world.level.levelgen.presets.WorldPreset> preset = ResourceKey.create(
-                Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "earth"));
+                Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, PRESET));
         LevelSettings settings = new LevelSettings(FRESH_WORLD, GameType.CREATIVE,
                 new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true,
                 WorldDataConfiguration.DEFAULT);
@@ -7224,6 +7233,57 @@ public final class AutoTest {
         }
         step(20, mc -> {
             CubeSeamDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * Corpos reais no cubo-esfera (F4): o preset "cubo" cria o mundo e gera cada corpo ({@link CubeWorldDevtest}). Mede no servidor
+     * (forma, tipos de dimensão, geradores, 20 amostras por corpo contra {@code terrain(dir)}) e só teleporta o jogador: aos dois polos de
+     * cada corpo (prints dos da Terra, da Lua e de Marte) e a uma aresta da Terra real (print e travessia pela zona fantasma). No fim fecha
+     * e reabre o mundo para conferir que forma e geradores vêm do que foi salvo.
+     */
+    private void cubeWorldScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(5, mc -> mc.options.renderDistance().set(8));
+        step(60, CubeWorldDevtest::worldShape);
+        step(5, CubeWorldDevtest::samples);
+        for (SolarSystem.Body body : CubeWorldDevtest.BODIES) {
+            String name = CubeWorldDevtest.name(body);
+            boolean printed = body == SolarSystem.EARTH || body == SolarSystem.MOON || body == SolarSystem.MARS;
+            for (boolean north : new boolean[] {true, false}) {
+                String pole = north ? "norte" : "sul";
+                step(5, mc -> mc.player.connection.sendCommand(CubeWorldDevtest.poleCommand(body, north)));
+                step(body == SolarSystem.EARTH ? 240 : 140, mc -> CubeWorldDevtest.poleArrival(mc, body, north));
+                if (printed && (north || body == SolarSystem.EARTH)) {
+                    step(5, mc -> mc.player.connection.sendCommand(CubeWorldDevtest.lookAtSunCommand(mc, body)));
+                    step(40, mc -> {
+                        logPos(mc, "polo " + pole + " de " + name + " (" + CubeWorldDevtest.describe(mc, body) + ")");
+                        grab(mc, "cubeworld_polo_" + pole + "_" + name);
+                    });
+                }
+            }
+        }
+        // uma aresta da Terra real: print 60 blocos antes e a travessia pela zona fantasma
+        step(5, mc -> mc.player.connection.sendCommand("spacehorizons goto earth"));
+        step(40, mc -> mc.player.connection.sendCommand(CubeWorldDevtest.edgeCommand(mc)));
+        step(240, mc -> {
+            CubeWorldDevtest.edgeBefore(mc);
+            grab(mc, "cubeworld_aresta_antes");
+        });
+        step(5, mc -> mc.player.connection.sendCommand(CubeWorldDevtest.ghostCommand(mc)));
+        step(100, mc -> {
+            CubeWorldDevtest.edgeCrossed(mc);
+            grab(mc, "cubeworld_aresta_depois");
+        });
+        // fecha e reabre o mundo: a forma e os geradores vêm do que foi salvo
+        step(10, mc -> ShipDevtest.startReload(mc, FRESH_WORLD));
+        step(400, mc -> CubeWorldDevtest.afterReload(mc));
+        step(20, mc -> {
+            CubeWorldDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });

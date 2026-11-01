@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.network.PlanetMapNetwork;
 import com.spacehorizons.planet.PlanetDefinition;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
 import com.spacehorizons.planet.PlanetTerrains;
 import com.spacehorizons.planet.Planets;
 import com.spacehorizons.planet.TerrainStyle;
@@ -66,6 +67,11 @@ public final class PlanetMapService {
         }
         PlanetDefinition planet = Planets.forLevel(level).orElse(null);
         if (planet == null || planet.style() != TerrainStyle.EARTH || STARTED.putIfAbsent(planet, Boolean.TRUE) != null) {
+            return;
+        }
+        if (PlanetGeometries.isCube(planet) && PlanetGeometries.isRealBody(planet)) {
+            // F4 do cubo: o mapa global é equirretangular (cilindro); o mapa por face vem na F5. Até lá a vista de longe usa o terreno de reserva.
+            SpaceHorizons.LOGGER.info("Mapa de {}: mundo em cubo-esfera, sem mapa global (mapa por face na F5 do plano do cubo)", planet.id());
             return;
         }
         start(level, planet);

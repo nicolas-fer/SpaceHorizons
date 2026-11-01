@@ -7,6 +7,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.geometry.CubeGeometry;
 import com.spacehorizons.planet.geometry.PlanetGeometries;
+import com.spacehorizons.planet.geometry.WorldShape;
 import com.spacehorizons.worldgen.density.SeamMath;
 
 import net.minecraft.core.BlockPos;
@@ -43,15 +44,29 @@ public final class PlanetNoiseChunkGenerator extends NoiseBasedChunkGenerator {
 
     public static final MapCodec<PlanetNoiseChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Identifier.CODEC.fieldOf("planet").forGetter(g -> g.planet.id()),
+            WorldShape.CODEC.optionalFieldOf("geometry", WorldShape.CYLINDER).forGetter(g -> g.shape),
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(ChunkGenerator::getBiomeSource),
             NoiseGeneratorSettings.CODEC.fieldOf("settings").forGetter(NoiseBasedChunkGenerator::generatorSettings))
-            .apply(instance, (id, source, settings) -> new PlanetNoiseChunkGenerator(PlanetChunkGenerator.planetOf(id), source, settings)));
+            .apply(instance, (id, shape, source, settings) -> new PlanetNoiseChunkGenerator(PlanetChunkGenerator.planetOf(id), source,
+                    settings, shape)));
 
     private final PlanetDefinition planet;
+    /** Forma do mundo (cilindro ou cubo-esfera), do JSON do gerador. */
+    private final WorldShape shape;
 
     public PlanetNoiseChunkGenerator(PlanetDefinition planet, BiomeSource biomeSource, Holder<NoiseGeneratorSettings> settings) {
+        this(planet, biomeSource, settings, WorldShape.CYLINDER);
+    }
+
+    public PlanetNoiseChunkGenerator(PlanetDefinition planet, BiomeSource biomeSource, Holder<NoiseGeneratorSettings> settings,
+            WorldShape shape) {
         super(biomeSource, settings);
         this.planet = planet;
+        this.shape = shape;
+    }
+
+    public WorldShape shape() {
+        return this.shape;
     }
 
     public PlanetDefinition planet() {
@@ -66,7 +81,7 @@ public final class PlanetNoiseChunkGenerator extends NoiseBasedChunkGenerator {
     @Override
     public void createStructures(RegistryAccess registryAccess, ChunkGeneratorStructureState state, StructureManager structureManager,
             ChunkAccess centerChunk, StructureTemplateManager structureTemplateManager, ResourceKey<Level> level) {
-        if (structuresBlocked(this.planet, centerChunk.getPos().getMiddleBlockX(), centerChunk.getPos().getMiddleBlockZ())) {
+        if (structuresBlocked(this.planet, this.shape, centerChunk.getPos().getMiddleBlockX(), centerChunk.getPos().getMiddleBlockZ())) {
             return;
         }
         super.createStructures(registryAccess, state, structureManager, centerChunk, structureTemplateManager, level);
@@ -78,7 +93,12 @@ public final class PlanetNoiseChunkGenerator extends NoiseBasedChunkGenerator {
      * faces, e uma caixa que cruzasse a aresta sairia cortada.
      */
     public static boolean structuresBlocked(PlanetDefinition planet, int chunkCenterX, int chunkCenterZ) {
-        CubeGeometry cube = PlanetGeometries.cubeOf(planet);
+        return structuresBlocked(planet, WorldShape.current(), chunkCenterX, chunkCenterZ);
+    }
+
+    /** Como {@link #structuresBlocked(PlanetDefinition, int, int)}, para um mundo da forma dada. */
+    public static boolean structuresBlocked(PlanetDefinition planet, WorldShape shape, int chunkCenterX, int chunkCenterZ) {
+        CubeGeometry cube = PlanetGeometries.cubeOf(planet, shape);
         if (cube != null) {
             return cube.edgeDistance(chunkCenterX, chunkCenterZ) < STRUCTURE_SEAM_MARGIN;
         }
@@ -88,7 +108,7 @@ public final class PlanetNoiseChunkGenerator extends NoiseBasedChunkGenerator {
     @Override
     public void addDebugScreenInfo(List<String> result, RandomState randomState, BlockPos feetPos, SamplerContext samplerContext) {
         super.addDebugScreenInfo(result, randomState, feetPos, samplerContext);
-        CubeGeometry cube = PlanetGeometries.cubeOf(this.planet);
+        CubeGeometry cube = PlanetGeometries.cubeOf(this.planet, this.shape);
         if (cube != null) {
             result.add("SpaceHorizons planeta: " + this.planet.id() + " (face " + cube.faceOf(feetPos.getX(), feetPos.getZ())
                     + ", aresta a " + (int) cube.edgeDistance(feetPos.getX(), feetPos.getZ()) + " blocos)");

@@ -7,6 +7,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.spacehorizons.planet.PlanetTerrain;
 import com.spacehorizons.planet.PlanetTerrains;
 import com.spacehorizons.planet.Planets;
+import com.spacehorizons.planet.geometry.CubeGeometry;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
+import com.spacehorizons.planet.geometry.WorldShape;
 import com.spacehorizons.story.StoryEntry.Site;
 
 /**
@@ -65,7 +68,17 @@ public final class StorySites {
         }
     }
 
-    private static final Map<Site, Placement> CACHE = new ConcurrentHashMap<>();
+    /** Cubo-esfera: o ponto voltado para a Terra é o centro da face 2 (−X, longitude 180°); os lugares ficam a este/norte dele, como no cilindro. */
+    public static final int CUBE_FACING_FACE = 2;
+    private static final int BASE_OFFSET_U = 449;
+    private static final int BASE_OFFSET_V = 320;
+    private static final int PROBE_OFFSET_U = 817;
+    private static final int PROBE_OFFSET_V = 784;
+
+    private record Key(Site site, WorldShape shape) {
+    }
+
+    private static final Map<Key, Placement> CACHE = new ConcurrentHashMap<>();
 
     private StorySites() {
     }
@@ -78,7 +91,7 @@ public final class StorySites {
         if (!site.onMoon()) {
             throw new IllegalArgumentException("a estação da Terra não tem posição fixa: " + site);
         }
-        return CACHE.computeIfAbsent(site, StorySites::computeMoon);
+        return CACHE.computeIfAbsent(new Key(site, WorldShape.current()), key -> computeMoon(key.site(), key.shape()));
     }
 
     /** Os lugares da Lua cuja pegada toca o chunk. */
@@ -86,11 +99,26 @@ public final class StorySites {
         return MOON_SITES.stream().map(StorySites::moon).filter(p -> p.intersectsChunk(chunkX, chunkZ)).toList();
     }
 
-    private static Placement computeMoon(Site site) {
-        PlanetTerrain terrain = PlanetTerrains.analytic(Planets.MOON);
+    /**
+     * O ponto nominal do lugar no plano da Lua: no cilindro, (x, z) fixos perto da costura; no cubo, o mesmo deslocamento
+     * (este/norte) a partir do centro da face voltada para a Terra, ou seja, (face, u, v) = (2, 449, 320) e (2, 817, 784).
+     */
+    public static int[] moonNominal(Site site, WorldShape shape) {
+        CubeGeometry cube = PlanetGeometries.cubeOf(Planets.MOON, shape);
+        boolean base = site == Site.MOON_BASE;
+        if (cube == null) {
+            return new int[] {base ? MOON_BASE_NOMINAL_X : MOON_PROBE_NOMINAL_X, base ? MOON_BASE_NOMINAL_Z : MOON_PROBE_NOMINAL_Z};
+        }
+        return new int[] {(int) cube.centerX(CUBE_FACING_FACE) + (base ? BASE_OFFSET_U : PROBE_OFFSET_U),
+                (int) cube.centerZ(CUBE_FACING_FACE) + (base ? BASE_OFFSET_V : PROBE_OFFSET_V)};
+    }
+
+    private static Placement computeMoon(Site site, WorldShape shape) {
+        PlanetTerrain terrain = PlanetTerrains.analytic(Planets.MOON, shape);
         SiteLayout layout = SiteLayouts.of(site);
-        int nominalX = site == Site.MOON_BASE ? MOON_BASE_NOMINAL_X : MOON_PROBE_NOMINAL_X;
-        int nominalZ = site == Site.MOON_BASE ? MOON_BASE_NOMINAL_Z : MOON_PROBE_NOMINAL_Z;
+        int[] nominal = moonNominal(site, shape);
+        int nominalX = nominal[0];
+        int nominalZ = nominal[1];
         int nominalChunkX = Math.floorDiv(nominalX, 16);
         int nominalChunkZ = Math.floorDiv(nominalZ, 16);
         Placement best = null;

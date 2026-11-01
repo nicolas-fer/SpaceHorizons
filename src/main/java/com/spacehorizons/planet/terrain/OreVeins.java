@@ -5,6 +5,9 @@ import java.util.List;
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.PlanetMath;
 import com.spacehorizons.planet.SurfaceType;
+import com.spacehorizons.planet.geometry.CubeGeometry;
+import com.spacehorizons.planet.geometry.PlanetGeometries;
+import com.spacehorizons.planet.geometry.WorldShape;
 import com.spacehorizons.planet.spec.OreVeinSpec;
 
 /**
@@ -24,12 +27,19 @@ public final class OreVeins {
 
     private final PlanetDefinition planet;
     private final Vein[] veins;
+    /** Cubo-esfera do mundo, ou null no cilindro: no cubo não há wrap em X e a latitude vem da direção na esfera. */
+    private final CubeGeometry cube;
 
     private record Vein(OreVeinSpec spec, GradientNoise3D a, GradientNoise3D b, GradientNoise3D gate) {
     }
 
     public OreVeins(PlanetDefinition planet, List<OreVeinSpec> specs) {
+        this(planet, specs, WorldShape.current());
+    }
+
+    public OreVeins(PlanetDefinition planet, List<OreVeinSpec> specs, WorldShape shape) {
         this.planet = planet;
+        this.cube = PlanetGeometries.cubeOf(planet, shape);
         this.veins = new Vein[specs.size()];
         for (int i = 0; i < specs.size(); i++) {
             OreVeinSpec spec = specs.get(i);
@@ -71,8 +81,8 @@ public final class OreVeins {
 
     /** Como {@link #veinAt(int, int, int)}, mas só aceita os veios cujo {@code surface_types} inclui {@code surface} (ou é vazio). */
     public int veinAt(int x, int y, int z, SurfaceType surface) {
-        long wx = PlanetMath.wrapX(planet, x);
-        double latitude = Math.abs(Math.toDegrees(PlanetMath.latitudeRadians(planet, z)));
+        long wx = cube != null ? x : PlanetMath.wrapX(planet, x);
+        double latitude = latitudeDegrees(x, z);
         for (int i = 0; i < veins.length; i++) {
             Vein v = veins[i];
             OreVeinSpec s = v.spec;
@@ -99,5 +109,15 @@ public final class OreVeins {
             return i;
         }
         return -1;
+    }
+
+    /** Latitude absoluta em graus: pela direção na esfera no cubo (latitude real), por z no cilindro. */
+    private double latitudeDegrees(int x, int z) {
+        if (cube != null) {
+            double[] dir = new double[3];
+            cube.toDirection(x, z, dir);
+            return Math.abs(Math.toDegrees(Math.asin(Math.max(-1.0, Math.min(1.0, dir[1])))));
+        }
+        return Math.abs(Math.toDegrees(PlanetMath.latitudeRadians(planet, z)));
     }
 }

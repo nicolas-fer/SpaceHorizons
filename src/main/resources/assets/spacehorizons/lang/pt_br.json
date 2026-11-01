@@ -1,5 +1,6 @@
 {
-  "generator.spacehorizons.earth": "Space Horizons (Terra curva)",
+  "generator.spacehorizons.cube": "Space Horizons (cubo-esfera)",
+  "generator.spacehorizons.earth": "Space Horizons (Terra curva, cilindro legado)",
   "biome.spacehorizons.lunar": "Superfície lunar",
   "dimension.spacehorizons.moon": "A Lua",
   "itemGroup.spacehorizons.main": "Space Horizons",

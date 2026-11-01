@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.spacehorizons.SpaceHorizons;
+import com.spacehorizons.planet.geometry.WorldShape;
 import com.spacehorizons.planet.spec.PlanetSpec;
 
 import net.minecraft.resources.Identifier;
@@ -100,6 +101,19 @@ public final class Planets {
      * então servidor e cliente chegam à mesma resposta sem pacote extra.
      */
     public static Optional<PlanetDefinition> forLevel(Level level) {
-        return level.dimensionTypeRegistration().unwrapKey().flatMap(key -> byId(key.identifier()));
+        return level.dimensionTypeRegistration().unwrapKey().flatMap(key -> byDimensionType(key.identifier()));
+    }
+
+    /**
+     * Planeta de um tipo de dimensão. Os tipos do cubo-esfera ({@code spacehorizons:earth_cube}, ...) apontam para o MESMO
+     * planeta (mesmo JSON) do tipo do cilindro: só a forma muda ({@link WorldShape#ofDimensionType}).
+     */
+    public static Optional<PlanetDefinition> byDimensionType(Identifier type) {
+        Optional<PlanetDefinition> exact = byId(type);
+        if (exact.isPresent() || !type.getPath().endsWith(WorldShape.CUBE_SUFFIX)) {
+            return exact;
+        }
+        String base = type.getPath().substring(0, type.getPath().length() - WorldShape.CUBE_SUFFIX.length());
+        return byId(Identifier.fromNamespaceAndPath(type.getNamespace(), base));
     }
 }

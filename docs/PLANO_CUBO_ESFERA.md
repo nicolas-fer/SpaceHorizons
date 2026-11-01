@@ -625,3 +625,49 @@ cruzamento 0,016°), sol e luz contínuos, passageiro junto (distância máxima 
   com o foguete no ar ficaram em conta pura (JUnit); em jogo o `cubefly` voa por cima da aresta dentro da dimensão, que é onde a troca de face acontece. A órbita real vira teste de verdade na F4, com Terra, Lua e Marte em cubo.
 - O cruzeiro do `cubefly` mantém velocidade e rumo (reposição do estado a cada tick, como o cruzeiro do `pilotsky`), sem empuxo; a decolagem junto da aresta usa o motor de verdade.
 - A pose do `DeckPoseTimeline` agora salta (sem interpolar) acima de 512 blocos por tick; no cilindro isso só vale na costura em X (antes interpolava o vão inteiro da circunferência).
+
+---
+
+## 13. F4 do cubo: resultado (01/11/2026)
+
+Corpos reais no cubo-esfera: Terra, Lua, Marte, Vênus e Mercúrio, em mundos novos criados pelo preset "Space Horizons (cubo-esfera)". O preset
+"Space Horizons (Terra curva, cilindro legado)" é o `spacehorizons:earth` de sempre e saiu igual. Decisões do usuário aplicadas: D5 (só mundos novos) e D7 (polos jogáveis e frios).
+
+**O que mudou no código e nos dados**
+
+| Peça | Mudança |
+|---|---|
+| `planet/geometry/WorldShape` (novo) | forma do mundo, `CYLINDER` ou `CUBE`. `WorldShape.current()` é o estado da sessão: o servidor o define no `ServerAboutToStartEvent` (tipo de dimensão do Overworld no registro de dimensões, antes de gerar o spawn), manda ao cliente no login (`WorldShapePayload`, `WorldShapeNetwork`, `WorldShapeClient`) e volta ao cilindro ao parar/sair. Testes que não definem nada ficam no cilindro. |
+| `PlanetGeometries`, `PlanetTerrains` | passam a ser indexados por (planeta, forma). Os planetas de teste (`cubetest`, `cubetest_earth`) seguem sempre cubo; Terra, Lua, Marte, Vênus e Mercúrio são cubo só na forma `CUBE` (`isRealBody`). |
+| `Planets.byDimensionType` / `forLevel` | `spacehorizons:<corpo>_cube` aponta para o mesmo planeta (mesmo JSON) do tipo do cilindro. |
+| Geradores (`PlanetChunkGenerator`, `PlanetBiomeSource`, `PlanetNoiseChunkGenerator`) | campo opcional `"geometry": "cube"` no JSON do gerador (padrão cilindro). Eles geram antes de o servidor anunciar o início, então carregam a forma no próprio JSON (também salva no `level.dat`). `LatitudeCoolingFunction` ganhou o mesmo campo; `FaceBlendFunction` é sempre cubo. |
+| Terreno | `ParametricTerrain`, `SphericalTerrain` (reserva da Terra) e `OreVeins` com a forma explícita; `ParametricTerrain.heightAtDirection/typeAtDirection` = `terrain(dir)` analítico, sem passar pela carta das faces. A latitude (calota e veios de gelo) é a real. |
+| Dados | tipos de dimensão `earth_cube`, `moon_cube`, `mars_cube`, `venus_cube`, `mercury_cube`; world preset `cube` (tag `normal`: cubo primeiro, legado depois, nomes em en/pt-BR); `noise_settings` e `material_rule` `earth_cube` agora são da Terra real (planeta `earth`, 163.840 por face); os de teste foram renomeados para `cubetest_earth`. |
+| `PlanetSpec` | valida `circumference % 64 == 0` (a face C/4 alinha a chunks). |
+| `StorySites` | no cubo os lugares da Lua ficam no centro da face 2 (voltada para a Terra) + (449, 320) e (817, 784): (face, u, v) = (2, 449, 320) e (2, 817, 784); o cilindro mantém (x, z) fixos. |
+| `PlanetCommands` | `goto <corpo> face <0..5> [u v]`, `goto <corpo> pole north|south`, `goto <corpo> latlon <lat> <lon>` (os dois últimos valem também no cilindro), além do `x z` de sempre, para Terra, Lua, Marte, Vênus e Mercúrio. |
+| `PlanetMapService` | sem mapa global equirretangular nos corpos reais do cubo (o mapa por face é da F5); a vista de longe usa o terreno de reserva. |
+| Autoteste | `cubeworld` (`CubeWorldDevtest`), em `regressionSuites`; `-PshPreset=cube` roda qualquer trecho no cubo. Testes unitários: `WorldShapeTest`, `GotoPointsTest`, `PlanetSpecTest` (circunferência). |
+
+**Resultados** (um cliente por vez, 01/11/2026)
+
+| Autoteste | Resultado |
+|---|---|
+| `cubeworld` (cubo) | 61 passaram, 0 falharam, 3 min 46 s: forma, tipos `*_cube`, geradores e S = C/4 dos 5 corpos; 20 amostras por corpo nas 6 faces (e num canto), altura do servidor (chunk gerado) igual a `terrain(dir)` nos 4 corpos paramétricos (diferença máxima 0) e, na Terra, igual à do ruído do gerador (com gelo, neve e árvores acima do ruído) e à do mesmo ponto visto da face vizinha; os 10 polos (norte e sul de cada corpo): face 4/5, arco ≤ 0,71 bloco do polo, chão sob o pé, calota no tipo certo (bioma frio na Terra), luz do céu ≥ 10, sol calculável; aresta 0 → 1 da Terra real (print e travessia pela zona fantasma, arco 0,00 bloco); fecha e reabre o mundo e confere a forma e os geradores salvos |
+| `mars` no cubo / no legado | 10/0 / 10/0 |
+| `moonbase` no cubo / no legado | 24/0 / 24/0 |
+| `story` no cubo / no legado | 45/0 / 45/0 |
+| regressão curta (legado) | `cubecross` 65/0, `cubeseam` 19/0, `cubefly` 13/0, `venustrip` 9/0, `skydiscs` 8/1 (pixel solto fora do disco, ver achados) |
+
+`./gradlew test build` verde.
+
+**Prints** (`run-test/cubeworld/screenshots/`): `autotest_cubeworld_polo_norte_earth.png`, `autotest_cubeworld_polo_sul_earth.png`, `..._polo_norte_moon.png`, `..._polo_norte_mars.png`, `autotest_cubeworld_aresta_antes.png` (60 blocos antes da aresta 0 → 1 da Terra) e `autotest_cubeworld_aresta_depois.png`. Nos polos da Terra o chão é oceano congelado com icebergs, e o sol fica no horizonte.
+
+**Achados e limites**
+
+- Sol nos polos: o modelo não tem inclinação do eixo (a rotação é em Y e a órbita no plano XZ), então no polo o sol fica sempre sobre o horizonte (altura ~0; até 5° na Lua, cuja órbita é inclinada). É o que a matemática dá, sem salto nem singularidade; um "dia polar" com altura variável exigiria obliquidade (decisão para o usuário).
+- Calota: `cap_start` é fração de 90° de latitude real (como a seção 2.1): a calota de Marte começa a 77° (no cilindro era 0,86 × 75° = 64,5°).
+- A vista de longe de um mundo em cubo (malha orbital, esfera vista de outro corpo, mapa global, DH) ainda usa o desenho do cilindro: é a F5. Até lá o planeta visto do espaço num mundo em cubo não tem os continentes no lugar certo.
+- Veios de minério são função do plano (x, y, z): não casam pelas arestas, debaixo da terra (a mesma limitação da costura em X).
+- `skydiscs` 8/1 nas duas execuções no legado: em `a1_venus_terra_entardecer` o disco está certo (2.009 pixels, centro a 0,5 px), mas um pixel solto em (1315, 664) muda entre o quadro com e sem discos e alarga a caixa 3,5 px além do alcance; no `main` o mesmo trecho deu 9/0. Não foi achada relação com a F4 (o legado não mudou); é a medição por caixa de pixels que precisa ignorar pixel isolado.
+- A subida real até a órbita e a descida de 2.000 de altitude em jogo (pendência da F3) agora são possíveis nos corpos reais; não foram feitas nesta rodada (só conta pura e o `cubefly`).

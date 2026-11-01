@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.LongAdder;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.spacehorizons.planet.PlanetDefinition;
+import com.spacehorizons.planet.geometry.WorldShape;
 import com.spacehorizons.planet.PlanetTerrain;
 import com.spacehorizons.planet.PlanetTerrains;
 import com.spacehorizons.planet.Planets;
@@ -48,23 +49,35 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
 
     public static final MapCodec<PlanetChunkGenerator> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
             Identifier.CODEC.fieldOf("planet").forGetter(g -> g.planet.id()),
+            WorldShape.CODEC.optionalFieldOf("geometry", WorldShape.CYLINDER).forGetter(g -> g.shape),
             BiomeSource.CODEC.fieldOf("biome_source").forGetter(ChunkGenerator::getBiomeSource))
-            .apply(instance, (id, source) -> new PlanetChunkGenerator(planetOf(id), source)));
+            .apply(instance, (id, shape, source) -> new PlanetChunkGenerator(planetOf(id), source, shape)));
 
     /** Tempo de geração de terreno por planeta (autoteste e diagnóstico): {chunks, nanossegundos}. */
     private static final Map<net.minecraft.resources.Identifier, LongAdder[]> STATS = new ConcurrentHashMap<>();
 
     private final PlanetDefinition planet;
+    /** Forma do mundo (cilindro ou cubo-esfera), do JSON do gerador: gera antes de o servidor anunciar o início. */
+    private final WorldShape shape;
     private final PlanetTerrain terrain;
     private final OreVeins ores;
     /** Blocos dos veios, resolvidos no primeiro chunk (depois do registro). */
     private volatile BlockState[] oreBlockCache;
 
     public PlanetChunkGenerator(PlanetDefinition planet, BiomeSource biomeSource) {
+        this(planet, biomeSource, WorldShape.CYLINDER);
+    }
+
+    public PlanetChunkGenerator(PlanetDefinition planet, BiomeSource biomeSource, WorldShape shape) {
         super(biomeSource);
         this.planet = planet;
-        this.terrain = PlanetTerrains.analytic(planet);
-        this.ores = new OreVeins(planet, Planets.spec(planet).ores());
+        this.shape = shape;
+        this.terrain = PlanetTerrains.analytic(planet, shape);
+        this.ores = new OreVeins(planet, Planets.spec(planet).ores(), shape);
+    }
+
+    public WorldShape shape() {
+        return shape;
     }
 
     /** Chunks gerados e tempo médio de buildTerrain (ms) do planeta desde que o jogo abriu: {chunks, ms por chunk}. */
