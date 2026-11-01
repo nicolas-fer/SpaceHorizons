@@ -31,7 +31,8 @@ class DeckPoseTimelineTest {
         assertFalse(t.active(13.0), "duas amostras não bastam");
         t.record(12, 0, 1200, 0, attitude(12), 14.0);
         assertTrue(t.active(14.0));
-        assertFalse(t.active(14.0 + 11.0), "sem pacote há mais de 10 ticks está velha");
+        assertTrue(t.active(14.0 + 30.0), "um engasgo do servidor de 30 ticks segura a última pose");
+        assertFalse(t.active(14.0 + 41.0), "sem pacote há mais de 40 ticks está velha");
         assertNull(new DeckPoseTimeline().sample(5.0, PIVOT));
     }
 
@@ -121,6 +122,51 @@ class DeckPoseTimelineTest {
             }
             previous = q;
         }
+    }
+
+    @Test
+    void ceuDoPilotoAndaNaMesmaLinhaDoTempoDaAtitude() {
+        // posição virtual e relógio do céu marcados em cada tick do servidor: o céu lido no instante mostrado é o do mesmo tick da atitude, qualquer que
+        // seja a chegada dos pacotes (o relógio do mundo do cliente é corrigido para trás e para a frente; este não)
+        Random random = new Random(7);
+        DeckPoseTimeline t = new DeckPoseTimeline();
+        int next = 100;
+        for (double client = 100.0; client < 300.0; client += 0.17) {
+            while (next + 2.0 + random.nextDouble() * 1.5 <= client) {
+                t.record(next, 0, 0, 0, attitude(next), client, 10.0 * next, 2.0 * next, -3.0 * next, 5000.0 + next);
+                next++;
+            }
+            if (!t.active(client) || client < 130.0) {
+                continue;
+            }
+            double server = t.serverTimeAt(client);
+            double[] sky = t.sampleSky(client);
+            assertNotNull(sky);
+            assertEquals(10.0 * server, sky[0], 1.0E-6, "posição x do céu no tick mostrado");
+            assertEquals(-3.0 * server, sky[2], 1.0E-6, "posição z do céu no tick mostrado");
+            assertEquals(5000.0 + server, sky[3], 1.0E-6, "relógio do céu no tick mostrado");
+            // a atitude desenhada é a do mesmo tick: guinada de 1 grau por tick no relógio (5000 + k)
+            Quaterniond q = t.sampleAttitude(client);
+            Quaternionf expected = attitude(0).rotateY((float) Math.toRadians(server));
+            assertEquals(1.0, Math.abs(q.dot(new Quaterniond(expected.x, expected.y, expected.z, expected.w))), 1.0E-5);
+        }
+    }
+
+    @Test
+    void ceuSemRelogioDoServidorNaoValeEForaDoEspacoTemPosicaoNaN() {
+        DeckPoseTimeline t = new DeckPoseTimeline();
+        for (int k = 100; k <= 104; k++) {
+            t.record(k, 0, 0, 0, attitude(k), k + 2.0);
+        }
+        assertNull(t.sampleSky(110.0), "sem relógio do servidor o céu fica com o do mundo");
+        DeckPoseTimeline u = new DeckPoseTimeline();
+        for (int k = 100; k <= 104; k++) {
+            u.record(k, 0, 0, 0, attitude(k), k + 2.0, Double.NaN, Double.NaN, Double.NaN, 777.0 + k);
+        }
+        double[] sky = u.sampleSky(102.5 + 2.0 + DeckPoseTimeline.DELAY_TICKS);   // deslocamento 2: mostra o tick 102,5 do servidor
+        assertNotNull(sky);
+        assertTrue(Double.isNaN(sky[0]), "fora do espaço não há posição virtual");
+        assertEquals(777.0 + 102.5, sky[3], 1.0E-9);
     }
 
     @Test

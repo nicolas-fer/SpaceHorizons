@@ -69,6 +69,12 @@ abstract class CameraMixin {
             this.setPosition(eye);
             return;
         }
+        Vec3 pivotShift = RocketCamera.thirdPersonShift(partialTick);
+        if (pivotShift != null) {
+            // sentado em terceira pessoa: o pivô é o assento da pose do casco do quadro; a câmera inteira (já recuada pelo vanilla) acompanha
+            this.setPosition(self.position().add(pivotShift));
+            return;
+        }
         Vec3 deckEye = DeckClient.eyeWorld(partialTick);
         if (deckEye != null) {
             this.setPosition(deckEye);

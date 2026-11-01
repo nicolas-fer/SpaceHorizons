@@ -246,6 +246,30 @@ public final class DeckCrew {
     }
 
     /**
+     * Marca a pose deste tick com o tick do servidor e o relógio do céu (a linha do tempo do cliente: o casco, a câmera, o céu e os tripulantes são
+     * desenhados no mesmo instante do servidor, qualquer que seja a chegada dos pacotes).
+     */
+    private static void stampPose(RocketEntity rocket, ServerLevel level) {
+        double clock = rocket.flight().poseClock();
+        rocket.stampPose((int) level.getGameTime(), Double.isNaN(clock) ? com.spacehorizons.space.SpaceClock.ticks(level) : clock);
+    }
+
+    /** Só autoteste ({@code SH_NOPILOTLINE=1}): volta ao comportamento de antes de 31/10/2026 (sem a linha do tempo para quem está sentado), para o {@code pilotsky} provar que pega o bug. */
+    private static final boolean NO_SEATED_TIMELINE = System.getenv("SH_NOPILOTLINE") != null;
+
+    /**
+     * Sem tripulação a pé: com alguém sentado na nave (o piloto, um passageiro) a pose segue marcada, porque ele vê o casco, a câmera e o céu da
+     * mesma linha do tempo; sem ninguém, o cliente volta ao vanilla.
+     */
+    private static void stampOrClear(RocketEntity rocket) {
+        if (!NO_SEATED_TIMELINE && rocket.isVehicle() && rocket.level() instanceof ServerLevel level) {
+            stampPose(rocket, level);
+        } else {
+            rocket.clearPoseStamp();
+        }
+    }
+
+    /**
      * Depois do tick da nave no servidor: confere o último estado local de cada tripulante, aceita ou recusa, e põe o jogador no mundo pela pose
      * que a nave tem agora. A conferência e a derivação ficam juntas porque a posição do mundo só vale para esta pose.
      */
@@ -254,7 +278,7 @@ public final class DeckCrew {
             autoBoard(here, rocket);
         }
         if (MEMBERS.isEmpty()) {
-            rocket.clearPoseStamp();
+            stampOrClear(rocket);
             return;
         }
         List<Member> mine = null;
@@ -268,13 +292,13 @@ public final class DeckCrew {
         }
         if (mine == null || !(rocket.level() instanceof ServerLevel level)) {
             if (mine == null) {
-                // ninguém a pé nesta nave: o cliente deixa a linha do tempo da pose e volta ao vanilla, misturando (fase 2g)
-                rocket.clearPoseStamp();
+                // ninguém a pé nesta nave: sem ninguém sentado também, o cliente deixa a linha do tempo da pose e volta ao vanilla, misturando (fase 2g)
+                stampOrClear(rocket);
             }
             return;
         }
         // a pose deste tick vai marcada com o tick do servidor (o cliente dos tripulantes desenha a nave nessa linha do tempo)
-        rocket.stampPose((int) level.getGameTime());
+        stampPose(rocket, level);
         for (Member m : mine) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(m.player);
             if (player == null || player.isRemoved()) {
