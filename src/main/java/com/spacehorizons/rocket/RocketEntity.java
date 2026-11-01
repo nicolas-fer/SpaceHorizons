@@ -203,7 +203,7 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         return this.stats;
     }
 
-    /** O destino do planejador interplanetário do painel (índice em {@code Planner.DESTINATIONS}: Marte, Vênus, Mercúrio); só o servidor o guarda. */
+    /** O destino do planejador interplanetário do painel (índice em {@code Planner.ROUTES}: Marte, Vênus, Mercúrio, Júpiter, Ceres e as luas de Júpiter); só o servidor o guarda. */
     private int destination;
 
     public int destination() {
@@ -214,7 +214,7 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         this.destination = Math.floorMod(index, com.spacehorizons.space.flight.Planner.DESTINATIONS.size());
     }
 
-    /** A tecla de destino do painel: passa para o próximo (Marte, Vênus, Mercúrio, Marte...). */
+    /** A tecla de destino do painel: passa para o próximo (Marte, Vênus, Mercúrio, Júpiter, Ceres, Io, Europa, Ganimedes, Calisto, Marte...). */
     public void cycleDestination() {
         this.setDestination(this.destination + 1);
     }

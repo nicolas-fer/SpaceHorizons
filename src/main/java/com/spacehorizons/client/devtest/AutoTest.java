@@ -383,6 +383,10 @@ public final class AutoTest {
             jupiterMoonScenario();
             return;
         }
+        if ("paineldest".equals(ONLY)) {
+            panelDestScenario();
+            return;
+        }
         if ("suitheat".equals(ONLY)) {
             suitHeatScenario();
             return;
@@ -7139,6 +7143,79 @@ public final class AutoTest {
         cmd(2, "tick rate 20");
         step(40, mc -> {
             MissionDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * O PAINEL com Ceres e as luas de Júpiter como destinos ({@code -PshOnly=paineldest}, F5 parte A): o foguete M é posto em órbita baixa da Terra (teleporte:
+     * a subida é de outros trechos) e a tecla de destino (a borda do pacote de controle, tratada no servidor) percorre as nove rotas; para cada uma o cliente
+     * confere a telemetria (índice, corpo mostrado, plano do primeiro trecho, linha "via Júpiter" nas luas). Com a lua Io escolhida no painel, o cruzeiro
+     * Júpiter → Io é voado com o segundo trecho DA ROTA do painel (a ida Terra → Júpiter já é o {@code jupitertrip}, por isso parte de teleporte em órbita
+     * de Júpiter). Curto: ~2 min.
+     */
+    private void panelDestScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "time set 6000");
+        cmd(5, "gamerule advance_time true");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma"));
+        step(0, mc -> MissionDevtest.parkInOrbit(mc, SolarSystem.EARTH, 5_600.0));
+        step(80, mc -> FlightDevtest.clientCheck(mc, "M em órbita baixa da Terra"));
+        int count = com.spacehorizons.space.flight.Planner.ROUTES.size();
+        step(10, mc -> PanelDestDevtest.checkDestination(mc, 0));
+        shot(5, "pd_00_marte");
+        for (int i = 1; i < count; i++) {
+            final int index = i;
+            step(0, PanelDestDevtest::pressNextDestination);
+            step(24, mc -> {
+                PanelDestDevtest.checkDestination(mc, index);
+                PanelDestDevtest.checkServerDestination(mc, index);
+            });
+            if (i == 4 || i == 5) {
+                shot(5, "pd_" + String.format("%02d", i));
+            }
+        }
+        // a tecla depois da última rota volta a Marte
+        step(0, PanelDestDevtest::pressNextDestination);
+        step(24, mc -> PanelDestDevtest.checkDestination(mc, 0));
+        // até Io (índice 5) e o cruzeiro Júpiter → Io pela rota do painel
+        for (int i = 0; i < 5; i++) {
+            step(0, PanelDestDevtest::pressNextDestination);
+            step(8, mc -> { });
+        }
+        step(20, mc -> PanelDestDevtest.checkDestination(mc, 5));
+        step(0, mc -> {
+            for (String marker : new String[] {"end", "failed", "phase_MARS_TMI", "phase_MARS_COAST", "phase_MARS_CAPTURE_COAST", "phase_MARS_CAPTURE",
+                    "phase_MARS_ORBIT", "phase_DONE"}) {
+                FlightDevtest.forget(marker);
+            }
+            com.spacehorizons.space.flight.Planner moon = PanelDestDevtest.moonLegOfPanel();
+            PanelDestDevtest.check("rota_do_painel_tem_trecho_de_lua", moon != null && moon.destination() == SolarSystem.IO,
+                    moon == null ? "sem lua" : moon.destination().planet().id().getPath());
+            if (moon != null) {
+                MissionDevtest.goMoonCruise(mc, moon, MOON_CRUISE_ORBIT_WAIT);
+            }
+        });
+        step(80, mc -> FlightDevtest.clientCheck(mc, "pd_io em órbita de Júpiter"));
+        shot(5, "pd_io_01_jupiter_orbit");
+        cmd(1, "tick rate " + MARS_RATE);
+        marsShot("phase_MARS_TMI", "pd_io_02_injection_burn", 60_000);
+        marsShot("phase_MARS_CAPTURE_COAST", "pd_io_03_moon_soi", 120_000);
+        marsShot("phase_MARS_ORBIT", "pd_io_04_moon_orbit", 30_000);
+        tickerStep(0, waitFor("end", 6_000));
+        cmd(2, "tick rate 20");
+        step(20, mc -> FlightDevtest.clientCheck(mc, "pd_io capturado"));
+        step(40, mc -> {
+            MissionDevtest.summary();
+            PanelDestDevtest.check("cruzeiro_pela_rota_do_painel_sem_falha", !FlightDevtest.reached("failed"), "marco failed " + FlightDevtest.reached("failed"));
+            PanelDestDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });

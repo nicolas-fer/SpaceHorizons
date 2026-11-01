@@ -243,6 +243,7 @@
   "hud.spacehorizons.rocket.mars.flight": "Tempo de voo",
   "hud.spacehorizons.rocket.mars.next": "Próxima queima em",
   "hud.spacehorizons.rocket.mars.hint": "%s: trocar destino",
+"hud.spacehorizons.rocket.mars.via_jupiter": "Primeiro trecho: Júpiter (depois o cruzeiro à lua)",
   "hud.spacehorizons.rocket.planner.title": "Planejador da Lua",
   "hud.spacehorizons.rocket.planner.phase": "Fase atual / ideal",
   "hud.spacehorizons.rocket.planner.tli": "Δv da TLI",

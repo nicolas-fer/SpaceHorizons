@@ -90,12 +90,58 @@ public final class Planner {
     /** Arco de queima de Júpiter (ψ em I, graus) em que o solver acerta o periastro em toda a janela. */
     static final double JUPITER_ARC_START = 255.0;
     static final double JUPITER_ARC_END = 272.5;
-    /** Os destinos do painel do foguete, na ordem em que a tecla de destino os percorre: Marte, Vênus, Mercúrio, Júpiter. */
-    public static final List<Planner> DESTINATIONS = List.of(EARTH_TO_MARS, EARTH_TO_VENUS, EARTH_TO_MERCURY, EARTH_TO_JUPITER);
+    /**
+     * Ceres (F5 dos planetas distantes): destino externo como Marte (margem de injeção fixa), a 2,77 UA. O arco de queima (ψ, em I) foi medido
+     * varrendo o solver com a fase ideal e a ±2°: de 140° a 210° há solução em quase toda a janela; o arco guardado (150° a 205°) é o que acerta o
+     * periastro (3.400 de altitude, tolerância de 5%) em toda a janela de ±2°, com voo de 118.000 a 162.000 ticks e injeção de 30,64 b/t.
+     */
+    public static final Planner EARTH_TO_CERES = new Planner(SolarSystem.EARTH, SolarSystem.CERES, 150.0, 205.0, false, 400_000.0);
 
-    /** O planejador do destino de índice {@code index} (módulo o número de destinos, então qualquer byte vale). */
+    /**
+     * Um destino do painel: o corpo final, o trecho Terra → planeta do sol ({@code first}, o que a tabela de janelas e a telemetria mostram) e, só
+     * para as luas de Júpiter, o cruzeiro planeta → lua ({@code moon}). Com destino numa lua a missão ENCADEIA Terra → Júpiter → lua: o piloto voa
+     * {@link #legs} em ordem.
+     */
+    public record Route(SolarSystem.Body target, Planner first, @Nullable Planner moon) {
+        /** Os trechos da missão, em ordem: o do sol e, se o destino é uma lua, o do planeta até ela. */
+        public List<Planner> legs() {
+            return moon == null ? List.of(first) : List.of(first, moon);
+        }
+
+        /** O destino é uma lua de outro planeta (a missão passa por esse planeta)? */
+        public boolean viaPlanet() {
+            return moon != null;
+        }
+    }
+
+    /**
+     * As rotas do painel do foguete, na ordem em que a tecla de destino as percorre: Marte, Vênus, Mercúrio, Júpiter, Ceres e as luas de Júpiter
+     * (Io, Europa, Ganimedes, Calisto).
+     */
+    public static final List<Route> ROUTES = List.of(
+            new Route(SolarSystem.MARS, EARTH_TO_MARS, null),
+            new Route(SolarSystem.VENUS, EARTH_TO_VENUS, null),
+            new Route(SolarSystem.MERCURY, EARTH_TO_MERCURY, null),
+            new Route(SolarSystem.JUPITER, EARTH_TO_JUPITER, null),
+            new Route(SolarSystem.CERES, EARTH_TO_CERES, null),
+            new Route(SolarSystem.IO, EARTH_TO_JUPITER, moonLeg(SolarSystem.IO)),
+            new Route(SolarSystem.EUROPA, EARTH_TO_JUPITER, moonLeg(SolarSystem.EUROPA)),
+            new Route(SolarSystem.GANYMEDE, EARTH_TO_JUPITER, moonLeg(SolarSystem.GANYMEDE)),
+            new Route(SolarSystem.CALLISTO, EARTH_TO_JUPITER, moonLeg(SolarSystem.CALLISTO)));
+    /**
+     * O primeiro trecho de cada rota do painel (o planejador da Terra ao planeta do sol): os campos {@code mars*} da telemetria são os dele. Para
+     * uma lua é o de Júpiter; o destino final está em {@link #ROUTES}.
+     */
+    public static final List<Planner> DESTINATIONS = ROUTES.stream().map(Route::first).toList();
+
+    /** O planejador (primeiro trecho) do destino de índice {@code index} (módulo o número de destinos, então qualquer byte vale). */
     public static Planner destinationAt(int index) {
         return DESTINATIONS.get(Math.floorMod(index, DESTINATIONS.size()));
+    }
+
+    /** A rota (corpo final e trechos) do destino de índice {@code index} (módulo o número de destinos). */
+    public static Route routeAt(int index) {
+        return ROUTES.get(Math.floorMod(index, ROUTES.size()));
     }
 
     private final SolarSystem.Body origin;
