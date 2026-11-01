@@ -420,8 +420,8 @@ final class ShipFlightDevtest {
         ShipCensusResult scanned = ShipCensusService.scanNow(server, ship);
         ShipDevtest.check("censo por paleta (lotes) igual à contagem célula a célula", scanned.census().sameCounts(manual), scanned.census() + " contra " + manual);
         ShipDevtest.check("o voo usa esse censo", live.census().sameCounts(manual), live.census() + " contra " + manual);
-        ShipDevtest.check("a nave tem 1 ponte, 4 motores, 8 tanques, 3 assentos e 4 eclusas", manual.bridges() == 1 && manual.engines() == 4 && manual.tanks() == 8
-                && manual.seats() == 3 && manual.airlocks() == 4, manual.toString());
+        ShipDevtest.check("a nave tem 1 ponte, 4 motores, 8 tanques, 3 assentos e 8 eclusas (2 de 2x2: anteparo e saída da EVA)", manual.bridges() == 1 && manual.engines() == 4 && manual.tanks() == 8
+                && manual.seats() == 3 && manual.airlocks() == ShipBuilder.FLIGHT_AIRLOCKS, manual.toString());
         before0Fuel = live.state().fuelMb();
         ShipDevtest.check("combustível inicial = 8 tanques de 4.000 mB", Math.abs(before0Fuel - 32_000.0) < 1.0e-9 && scanned.tankFuelMb() == 32_000L,
                 "voo=" + before0Fuel + " tanques=" + scanned.tankFuelMb());

@@ -172,7 +172,8 @@ public final class ShipBuilder {
     public static final int FLIGHT_ENGINES = 4;
     public static final int FLIGHT_TANKS = 8;
     public static final int FLIGHT_SEATS = 3;
-    public static final int FLIGHT_AIRLOCKS = 4;
+    /** 8 blocos de eclusa: o 2x2 do anteparo e o 2x2 da eclusa externa da EVA (fase 2c); antes da 2c eram só os 4 do anteparo. */
+    public static final int FLIGHT_AIRLOCKS = 8;
     /** Z (a partir da caixa) da eclusa externa da nave de voo, na parede de bombordo (fase 2c): a EVA sai por ali. */
     public static final int FLIGHT_OUTER_AIRLOCK_Z = 46;
     /** De quantos em quantos blocos há uma lanterna no piso da nave de voo. */

@@ -6768,8 +6768,8 @@ public final class AutoTest {
      * certo da órbita (docs/PLANO_TIERS.md, seção 11).
      */
     private static final int MARS_CLOCK = 20_000;
-    /** Ticks por segundo da viagem a Marte (o voo interplanetário leva ~70.000 ticks entre a injeção e a esfera de Marte). */
-    private static final int MARS_RATE = 300;
+    /** Ticks por segundo da viagem a Marte (o voo interplanetário leva ~70.000 ticks entre a injeção e a esfera de Marte). F6 do cubo: 300 -> 1.000; o servidor gasta ~0,3 ms por tick no cruzeiro, então 300 deixava a máquina parada (mercurytrip 12,3 min). */
+    private static final int MARS_RATE = 1000;
 
     /**
      * A VIAGEM A MARTE com o foguete de verdade (ver {@link MissionDevtest#goMars}): Terra, órbita baixa, janela e injeção, voo interplanetário
@@ -7331,6 +7331,17 @@ public final class AutoTest {
             logPos(mc, "print cubemap lua 5000");
             grab(mc, "cubemap_lua_5000");
         });
+        // Vênus e Mercúrio em cubo, a 5.000 de altitude do centro da face 2 (F6: a pendência de print da F5)
+        for (com.spacehorizons.planet.PlanetDefinition far : new com.spacehorizons.planet.PlanetDefinition[] {Planets.VENUS, Planets.MERCURY}) {
+            String farName = far.id().getPath();
+            step(5, mc -> mc.player.connection.sendCommand("spacehorizons goto " + farName + " face 2"));
+            step(160, mc -> mc.player.connection.sendCommand(String.format(java.util.Locale.ROOT, "tp @s ~ %d ~ -90 45", far.seaLevel() + 5_000)));
+            fly(5);
+            step(300, mc -> {
+                logPos(mc, "print cubemap " + farName + " 5000");
+                grab(mc, "cubemap_" + farName + "_5000");
+            });
+        }
         // a Terra vista do espaço: de cima do polo norte e ao lado do equador
         cmd(10, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + 30_000.0 + SpaceDimension.Y_BIAS));
         step(300, mc -> SkyDiscDevtest.aim(mc, SolarSystem.EARTH));

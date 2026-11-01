@@ -69,6 +69,24 @@ limitada a `[sea_level + min_above_sea, max_height]` (`max_height` ≤ 315).
 | `mountains` (opcional) | Ridged (1−\|ruído\|)² de `frequency`, sob a máscara smoothstep(`mask_edge0`, `mask_edge1`) de fBm de `mask_frequency`; `strength`·amplitude; acima de `highland_above`·amplitude vira `highland` |
 | `volcanoes` (opcional) | Grade de `frequency`, chance `probability` por célula, raio `[radius_min, radius_min + radius_span]` células (≤ 0,5), `height` blocos, caldeira de `caldera_radius` do raio e `caldera_depth` da altura; até `type_radius` do raio é `volcanic` |
 
+## Forma do mundo: cubo (padrão) e cilindro (legado)
+
+O mesmo JSON do planeta serve às duas formas (`docs/PLANO_CUBO_ESFERA.md`). Quem escolhe é o world preset, pelo campo `geometry` do gerador e da
+fonte de biomas (`"cube"` ou ausente = cilindro) e pelo tipo de dimensão (`<id>_cube` no preset `spacehorizons:cube`, `<id>` no `spacehorizons:earth`).
+No cubo, a `circumference` do JSON define o raio (R = C / 2π) e o lado da face `S` sai da tabela 1.1 do plano (múltiplo de 16); o relevo é função
+da DIREÇÃO do ponto na esfera (`ParametricTerrain` com o caminho do cubo), então planícies, crateras, cordilheiras e vulcões não mudam de
+tamanho de um preset para o outro. Diferenças a lembrar ao escrever um planeta novo:
+
+- **Polos**: no cubo não há parede polar nem `max_latitude` como barreira (a latitude é real; os polos são jogáveis e frios). A calota (`polar`)
+  usa a latitude real da direção.
+- **Tipo de dimensão extra**: um planeta novo precisa também de `<id>_cube.json` (mesma altura, cores e nuvens) e de uma entrada no world preset
+  `cube.json`; o `PlanetResourcesTest` confere os dois.
+- **Veios de minério e aquíferos** do gerador vanilla da Terra são indexados pelo plano da face, não pela direção: um veio que cruza a aresta é cortado
+  (limitação das arestas, README, "Planetas em cubo").
+- **Mundos antigos** seguem no cilindro; o preset legado continua no seletor ("Space Horizons (Terra curva, cilindro legado)") para quem quiser o mundo de antes.
+- As dimensões de teste `cubetest` e `cubetest_earth` existem só no preset legado (`earth.json`); os autotestes `cubecross`, `cubecorner`, `cubeseam`,
+  `cubefly` e `cubetransfer` rodam nele, e `cubeworld` e `cubemap` rodam no cubo (`-PshPreset=cube`).
+
 ## Estruturas da história
 
 O gerador paramétrico (`PlanetChunkGenerator`) não tem estruturas do vanilla. Os lugares da trama da Lua (base e sonda) são desenhados por ele mesmo, em posições fixas, depois da decoração de cada chunk (`StoryWorldgen.stampMoon`); só a Lua tem lugares hoje. A Terra usa a estrutura do vanilla `spacehorizons:story_site`. Detalhes em `docs/PLANO_SOBREVIVENCIA.md`, "Etapa 5: a trama".
