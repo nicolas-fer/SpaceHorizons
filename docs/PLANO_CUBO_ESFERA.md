@@ -1,0 +1,418 @@
+# Planetas em cubo-esfera (6 faces, polos de verdade)
+
+Escrito em 31/10/2026, no branch `cubo-esfera` (de `main` em d34a7d6). Só plano: nenhum código de jogo, nenhum JSON, nenhum
+cliente de teste rodado. Os números de geometria (seção 1) foram calculados numericamente para este plano (script em Python,
+fórmula da projeção equiangular); os de custo e de tempo de jogo são estimativas e estão marcados. Todo número medido em jogo
+nas fases prevalece sobre esta tabela (a regra dos outros planos).
+
+Referência de técnica: o mod "No Mine's Sky" (NMS), que já faz cubo-esfera no Overworld (`Cubo`, `CuboConformal`, `Costura`,
+`VoltaAoMundo`). Aqui só a técnica serve de guia; nenhum código foi copiado, e o que o Space Horizons já tem (mistura de ruído na
+costura em X, supressão de estruturas, chunks espelhados) é generalizado em vez de reescrito.
+
+## Resumo
+
+- **Hoje** o planeta é um cilindro: `x` dá a volta (período `C`), `z` é a latitude, e a calota além de `max_latitude` (70° na
+  Terra, 75° na Lua e em Marte) é uma parede intransponível. O mapeamento para o espaço (`SpaceFrame.toBodyFixed`) já é uma
+  esfera exata em direção, mas é equirretangular: o bloco vale `cos(lat)` do arco em x (0,34 a 70°), e há singularidade nos polos.
+- **Proposta**: cada corpo vira um cubo-esfera. Seis faces quadradas, de lado `S = C/4` (a circunferência de hoje vira a volta de
+  quatro faces no equador, então o raio `R` e toda a física orbital ficam idênticos). Projeção equiangular (`tan`), com
+  `dir = normalize(1, tan α, tan β)`, `α = u/R`. As faces ficam numa só dimensão por corpo, num plano de blocos, **separadas por
+  lacunas**; ao sair de uma face o jogador é teletransportado para a vizinha (12 arestas, 8 cantos).
+- **Distorção** (equiangular): 1 bloco vale de 0,707 a 1,000 do arco real (média 0,849; razão máxima/mínima de área 1,41; ângulo da
+  grade 90° nos eixos e 120° nos cantos). Contra o cilindro (0,34 a 70°, infinito no polo) é uma melhora.
+- **O que o jogador sente**: no meio de uma aresta, nada além de uma recarga de chunks; perto de um canto, um giro de até 30° no
+  rumo e um deslocamento do horizonte distante de até 30° no momento do salto (tabela 1.3). A pé na Terra o centro da face fica a
+  4 h de corrida da aresta; de foguete, avião ou voo criativo as arestas são rotina, e o voo é todo no referencial do espaço,
+  então o céu e a física não percebem.
+- **Terra (gerador vanilla)** é o trabalho difícil: o ruído do Overworld é plano, então nas arestas o ruído é amostrado dos dois
+  lados e misturado (generalização do `periodic_x` atual para qualquer par de faces, com mistura de 3 faces nos cantos).
+  **Corpos paramétricos (Lua, Marte, Vênus, Mercúrio, luas, Ceres)** são função do ponto da esfera, então o cubo é quase de graça:
+  a vizinhança da aresta é exata, sem mistura.
+- **Mundos existentes não quebram**: o cubo é opção de criação do mundo (preset novo, tipos de dimensão novos); o cilindro fica
+  como legado, intocado. Sem migração automática (decisão D5).
+- **Ordem**: F0 (matemática pura) e F1 (spike numa dimensão de teste) antes de qualquer decisão pesada; só depois de F1 verde o
+  resto entra. A conversão dos corpos reais (F4) espera a F2 dos planetas distantes fechar, e vem antes de Júpiter, luas e Ceres.
+
+---
+
+## 1. A geometria
+
+### 1.1 Faces, lado e disposição no plano
+
+Corpo-fixo (inalterado): origem no centro, longitude 0 em +X, norte em +Y, leste em +Z (`SpaceFrame`). Faces, pelo eixo que sai do
+centro dela:
+
+| Face | Eixo (corpo-fixo) | Papel |
+|---|---|---|
+| 0 | +X (lon 0°) | **centro do plano = (0, 0)**: o spawn de hoje continua no meio da face 0 |
+| 1 | +Z (lon 90° leste) | cinturão equatorial |
+| 2 | −X (lon 180°) | cinturão |
+| 3 | −Z (lon 270°) | cinturão |
+| 4 | +Y | polo norte |
+| 5 | −Y | polo sul |
+
+Cada face tem coordenadas locais `(u, v)` em blocos, com `|u|, |v| ≤ S/2` (u cresce para leste, v para o norte, como o `x` e o `z`
+de hoje no cinturão). No plano da dimensão o centro da face `f` fica em `(cx_f, cz_f)`, com passo `P = S + G` entre vizinhos de
+grade (cinturão em `z = 0`: faces 3, 0, 1, 2 em `x = −P, 0, P, 2P`; polo norte em `(0, +P)`, sul em `(0, −P)`).
+
+**Lacunas.** Entre qualquer par de faces fica uma lacuna `G = 2·Gh`. A metade `Gh` é a **zona fantasma** da face mais próxima: chunks
+reais, gerados, mas onde nada se quebra, coloca, nasce ou constrói (o terreno é o da vizinha, visto no quadro desta face). Sem
+lacuna, a zona fantasma de uma face cairia em cima dos chunks reais da vizinha no plano (o que o NMS evita deixando o lado
+vazio e só emendando o cinturão). A lacuna uniforme faz as 12 arestas idênticas em código e em teste (decisão D4). O tamanho é
+`Gh = clamp(S/8, 1.024, 8.192)` arredondado para múltiplo de 16 (cobre de longe a distância de visão do servidor, 192 a 512
+blocos, e o alcance padrão do Distant Horizons, 4.096; ver risco R4).
+
+**Lado e arredondamento.** `S = C/4` precisa ser múltiplo de 16 (alinha a chunks); então `C` precisa ser múltiplo de 64. Terra,
+Lua, Marte, Vênus, Mercúrio e Calisto já são; os planejados Io, Europa, Ganimedes e Ceres precisam subir para o múltiplo de 64
+mais próximo (a razão real muda menos de 0,02%; ver coluna "C ajustada"). O raio passa a ser `R = 2S/π` (idêntico ao de hoje
+quando `C` já é múltiplo de 64).
+
+| Corpo | C (hoje/plano) | C ajustada | R | Lado S | Gh | Lacuna G | Plano (largura × altura) | Aresta→centro, correndo (5,6 b/s) |
+|---|---|---|---|---|---|---|---|---|
+| Terra | 655.360 | 655.360 | 104.304 | 163.840 | 8.192 | 16.384 | 704.512 × 524.288 | 4,1 h |
+| Lua | 163.840 | 163.840 | 26.076 | 40.960 | 5.120 | 10.240 | 194.560 × 143.360 | 1,0 h |
+| Marte | 348.160 | 348.160 | 55.411 | 87.040 | 8.192 | 16.384 | 397.312 × 293.888 | 2,2 h |
+| Vênus | 622.528 | 622.528 | 99.078 | 155.632 | 8.192 | 16.384 | 671.680 × 499.664 | 3,9 h |
+| Mercúrio | 250.944 | 250.944 | 39.939 | 62.736 | 7.840 | 15.680 | 297.984 × 219.568 | 1,6 h |
+| Io | 187.376 | 187.392 | 29.824 | 46.848 | 5.856 | 11.712 | 222.528 × 163.968 | 1,2 h |
+| Europa | 160.560 | 160.576 | 25.556 | 40.144 | 5.008 | 10.016 | 190.624 × 140.464 | 1,0 h |
+| Ganimedes | 270.944 | 270.976 | 43.127 | 67.744 | 8.192 | 16.384 | 320.128 × 236.000 | 1,7 h |
+| Calisto | 247.936 | 247.936 | 39.460 | 61.984 | 7.744 | 15.488 | 294.400 × 216.928 | 1,5 h |
+| Ceres | 48.304 | 48.320 | 7.690 | 12.080 | 1.504 | 3.008 | 57.344 × 42.256 | 0,3 h |
+
+Júpiter e Saturno não têm dimensão (só céu e física): não entram. O plano mais largo (Terra, 704.512) cabe com folga no limite do
+mundo do Minecraft (±29.999.984). A área jogável (6·S²) é de 1,61e11 blocos² na Terra, contra 1,67e11 do cilindro útil de hoje
+(2·70°·R × C): praticamente o mesmo mundo, agora fechado e com polos. Quase 15% dos blocos do plano são a "folga" da projeção
+(a esfera de verdade tem 0,849 da área do cubo planificado).
+
+**Corpo de teste (spike).** Dimensão `spacehorizons:cubetest`: S = 4.096 (R = 2.608), Gh = 1.024, G = 2.048. Do centro à aresta são
+2.048 blocos (6 min correndo): o autoteste anda de verdade, sem teletransporte inicial para perto.
+
+### 1.2 Projeção e distorção
+
+**Recomendação: equiangular (`tan`).** `α = u/R`, `β = v/R`, `|α|, |β| ≤ π/4`; direção `normalize(1, tan α, tan β)` nos eixos da
+face; inverso por `atan`. Propriedades que importam:
+
+- Os eixos centrais da face (`v = 0` e `u = 0`) e o cinturão equatorial são **exatos**: 1 bloco = 1 bloco de arco. A volta de
+  quatro faces no equador mede `4S = C`, igual à circunferência de hoje.
+- A extensão fora do quadrado (`|α| > π/4`) é suave: é a projeção da própria face prolongada, que é a zona fantasma.
+- Custo: 2 `tan` + 1 `sqrt` por coluna, menos que os 4 senos/cossenos de `PlanetMath.unitSphere` hoje.
+
+Escala (arco real por bloco), ângulo entre as linhas da grade e fator de área `J` em pontos típicos da face (calculado):
+
+| Ponto da face | Ao longo de u | Ao longo de v | Ângulo da grade | Área J |
+|---|---|---|---|---|
+| Centro | 1,000 | 1,000 | 90,0° | 1,000 |
+| Meio de um eixo (α = π/8, β = 0) | 1,000 | 0,924 | 90,0° | 0,924 |
+| Meio da diagonal (π/8, π/8) | 0,944 | 0,944 | 98,4° | 0,882 |
+| Meio da aresta (π/4, 0) | 1,000 (perpendicular à aresta) | 0,707 (ao longo da aresta) | 90,0° | 0,707 |
+| **Canto** (π/4, π/4) | 0,943 | 0,943 | **120,0°** | 0,770 |
+
+Média de J na face 0,849 (= área da esfera / área do cubo: confere); razão máxima/mínima de área 1,41. Leitura: perto do meio de
+uma aresta, um acidente de 1.000 blocos de arco real ocupa 1.414 blocos ao longo da aresta e 1.000 na perpendicular; no canto, a
+grade é inclinada (120° em vez de 90°). O cilindro de hoje a 70° de latitude comprime x para 0,34.
+
+**Alternativas avaliadas**
+
+| Projeção | Cruzamento de aresta | Escala | Veredito |
+|---|---|---|---|
+| Gnomônica pura (u = R·tan α, sem reescala) | giro igual ao equiangular | área mais desigual que a equiangular (não calculada aqui; é o resultado conhecido) | descartada |
+| **Equiangular (`tan`, recomendada)** | giro 0° a 30° (1.3) | 0,707 a 1,000, suave | **padrão** |
+| Conformal (tabela do NMS, `CuboConformal`) | sem giro nas arestas (ângulos preservados) | vai a zero nos 8 cantos (a grade encolhe) | só medir na F0 (D2); não implementar |
+| Área igual (Lambert) | giro e cisalhamento maiores | área constante | descartada |
+
+O conformal elimina o giro nas arestas à custa de uma escala que despenca perto dos cantos: um canto vira uma "lente" que
+amplia o terreno. Não foi medido aqui (exige um solucionador numérico); a F0 mede a escala e o giro dele só para a tabela e a
+decisão D2 poder ser revista com número. A recomendação é equiangular.
+
+### 1.3 O que o jogador sente: aresta e canto
+
+**Cruzar uma aresta.** O jogador corre para a borda; o terreno continua (zona fantasma, que é o terreno da vizinha visto neste
+quadro); ao passar da linha da aresta (`dentro < 0`) o servidor o teletransporta, no mesmo tick, para o ponto da esfera
+correspondente na face vizinha, 2,5 blocos para dentro (histerese), com velocidade e olhar girados. Os chunks do destino já
+estavam carregados por ticket (pré-carga a 800 blocos da aresta, na direção do movimento). O cliente recebe os chunks da
+face nova e descarta os do lado velho: como no wrap em X de hoje (chunks espelhados), há uma recarga curta.
+
+O que **não** muda: a escala (a mesma dos dois lados, `su` e `sv` batem na aresta), a altura do chão (mistura de ruído) e o céu
+(o quadro local é recalculado e o yaw compensa). O que muda, em função de onde na aresta se cruza (`t` = fração da meia-aresta
+a partir do meio; calculado com a projeção equiangular):
+
+| Posição na aresta | Curva da grade (rumo do plano vs esfera) | Giro de yaw que mantém o céu contínuo | Deslocamento do terreno distante no instante do salto |
+|---|---|---|---|
+| Meio da aresta (t = 0%) | 0° | 0° | 0° |
+| t = 25% | 16° | 9° | 7° |
+| t = 50% | 32° | 18° | 14° |
+| t = 75% | 47° | 25° | 21° |
+| Canto (t = 100%) | 60° | 30° | 30° |
+
+(O "giro de yaw" usa o quadro ortonormal mais próximo da grade, fatorização polar do Jacobiano; a grade é inclinada, então o chão e
+o céu não podem coincidir os dois: o plano escolhe o céu contínuo e deixa o terreno distante saltar a diferença. Alternativas na
+decisão D3.) Em jogo isso é um salto do horizonte distante durante a recarga de chunks, não uma rotação da tela.
+
+**Cruzar um canto.** Três faces se encontram, e cada par tem 120° de grade. Com a histerese de 2,5 blocos, um jogador que passe a menos de uns 5 blocos do canto pode cruzar duas arestas em poucos ticks
+(A→B e logo B→C); o cruzamento tem de aguentar isso. O percurso fechado em volta do canto (A→B→C→A)
+é a prova: a posição volta ao início ±1 bloco e o vetor de olhar, no corpo-fixo, volta igual (±0,3°), porque a esfera é lisa ali:
+só a grade tem o cone. Nenhum jogador precisa passar por isso a pé na Terra (4 h até a aresta), mas na Lua e em Ceres (0,3 h) sim.
+
+### 1.4 Como chão → espaço passa a ser uma esfera exata
+
+Hoje `toBodyFixed` já devolve um ponto da esfera `r·(cos lat cos lon, sin lat, cos lat sin lon)`, mas pela carta equirretangular:
+fora do equador cada bloco vale menos arco em x, e os polos (±90°) ficam fora do mundo. No cubo:
+
+`P_corpo(x, y, z) = (R + y − seaLevel) · dir_f(u, v)`, com `f = face(x, z)` (a célula do centro mais próximo, em norma do máximo),
+`(u, v) = (x − cx_f, z − cz_f)` e `dir_f` a projeção equiangular da face. É uma esfera fechada, sem emenda e sem singularidade:
+
+- o inverso `fromBodyFixed` escolhe a face pelo maior componente de `dir` e devolve `(x, z)` por `atan`: o erro de ida e volta
+  é de ponto flutuante (meta do teste: ≤ 1e-3 bloco na Terra);
+- a altitude `r − R` é a mesma de hoje (o `y` do mundo continua sendo altitude sobre o nível do mar);
+- na zona fantasma `|u| > S/2` a mesma fórmula continua válida (até `α ≈ π/4 + Gh/R`, no máximo 0,2 rad no corpo mais
+  pequeno), então o terreno fantasma é função de uma direção de verdade.
+
+A base local (leste, cima, norte) deixa de ser `(−sin lon, 0, cos lon)` etc. e passa a ser o quadro ortonormal da face:
+`Q = J (JᵀJ)^(−1/2)` (fatorização polar das colunas `∂P/∂u`, `∂P/∂v`), com `up = dir`. Nos eixos da face, `Q` coincide com a grade;
+a divergência máxima é 15° no canto. É contínua dentro da face e salta entre faces só pelo giro da tabela acima.
+
+---
+
+## 2. O que muda, sistema por sistema
+
+Princípio de desenho: **uma interface `PlanetGeometry`** (pacote novo `planet/geometry`) com duas implementações, `CylinderGeometry`
+(o código de hoje, movido sem alterar o comportamento) e `CubeGeometry`. Operações: `toDirection(x, z)`, `fromDirection(dir)`
+(devolve face, x, z), `jacobian`/`frame(x, z)` (quadro ortonormal), `normalize(x, z)` (a emenda: X embrulhado no cilindro;
+mapeamento para a face certa no cubo), `edgeDistance(x, z)`, `crossing(x, z, heading)` (destino + giro) e `isGhost(x, z)`.
+Nenhum chamador testa `instanceof`; todos passam pela interface.
+
+**Como o código escolhe a geometria.** `Planets.forLevel` já resolve o planeta pelo **tipo de dimensão** (cliente e servidor
+chegam à mesma resposta sem pacote). O cubo usa tipos novos (`spacehorizons:earth_cube`, `moon_cube`, `mars_cube`, ...) que apontam
+para o mesmo planeta (mesmo JSON) mas pedem a geometria cubo. Uma sessão tem uma geometria só (`WorldShape.current()`, estática,
+definida no `ServerStartingEvent` pelo tipo de dimensão do Overworld e no login do cliente pelo tipo da dimensão atual; testes
+passam explícita). As chamadas sem nível (`SpaceFrame.toSpace(body, ...)`) leem `WorldShape.current().of(body)`. Alternativa (passar a
+geometria como argumento por toda a cadeia `BodyTransfer`/`FrameBridge`/`SkyObserver`) é mais limpa e mais trabalhosa; fica como
+plano B se o estado estático der problema na F3.
+
+### 2.1 Planeta e dados
+
+| Arquivo | Mudança |
+|---|---|
+| `planet/PlanetDefinition` | ganha `faceBlocks()` (= C/4) e `geometry()`; `radius()` continua `C/(2π)`; `maxLatitudeBlocks` fica só no cilindro. `circumferenceBlocks` continua (a volta do cinturão). |
+| `planet/spec/PlanetSpec`, JSON | validação nova (cubo): `circumference % 64 == 0`. Nenhum JSON existente muda de valor. `max_latitude` só vale no cilindro. O bloco `terrain.relief.polar` (parede e calota) é reinterpretado no cubo: `cap_start` vira fração de 90° de latitude real e a parede (`wall_height`) é ignorada. |
+| `planet/Planets` | catálogo igual; `forLevel` entende os tipos `*_cube`. |
+| `planet/PlanetMath` | `wrapX`/`unitSphere` ficam como estão (cilindro); os chamadores passam pela geometria. |
+| `planet/CurvatureMath`, `client/curvature/*`, shaders `curvature.glsl`, mixins de curvatura (`Camera`, `TerrainTransform`, `DynamicTransform`, `CloudRenderer`), `compat/SodiumCurvature` | **ficam**. A curvatura é azimutal em torno da câmera com o raio `R`; não depende da carta. Nas arestas o chão é isotrópico em blocos, e a curvatura real ao longo de uma aresta difere até 2× em queda do horizonte; invisível, e anotada como limitação. |
+
+### 2.2 Geração de chunks
+
+| Arquivo | Mudança |
+|---|---|
+| `planet/terrain/ParametricTerrain`, `SphericalTerrain`, `OreVeins`, `planet/map/PlanetMapTerrain` | trocam `wrapX + unitSphere(x, z)` por `geometry.toDirection(x, z)`. Como são função do ponto da esfera, **não há costura nem mistura**: o cubo é exato, inclusive na zona fantasma. `lat` (parede polar, clima, classificação) sai de `asin(dir.y)`. A parede polar e a calota intransponível não existem no cubo (D7): a calota de gelo passa a ser só `polar_ice` por latitude real. |
+| `worldgen/PlanetChunkGenerator`, `PlanetBiomeSource` | usam o terreno acima; sem outra mudança. O bioma por coluna passa a usar `toDirection`. |
+| `worldgen/PlanetNoiseChunkGenerator` (Terra, gerador vanilla) | `createStructures`: a margem de 640 blocos passa a valer para **qualquer aresta** (`edgeDistance < 640`) e para toda a zona fantasma. |
+| `worldgen/density/PeriodicXFunction`, `PeriodicXLeaf`, `PeriodicXSampler`, `SeamRewrite`, `SeamMath` | **ficam** para o cilindro. Para o cubo entra a família `FaceBlend*` (mesma ideia, mesma árvore de reescrita): cada folha que lê x ou z é avaliada nas coordenadas de plano dos pontos correspondentes das faces próximas e misturada por `cos·a + sin·b` (a mistura que preserva variância, `SeamMath.mix`). Diferença: o deslocamento deixa de ser uma translação por `C`; é o ponto vizinho calculado por `geometry.crossing`, avaliado ponto a ponto (sem o caminho de volume com células deslocadas). O custo extra só vale na faixa. Nos **cantos** a mistura é de 3 faces (seção 2.2.1). |
+| `worldgen/density/LatitudeClimate`, `LatitudeCoolingFunction` | latitude real (`asin(dir.y)`) em vez de `|z|/maxLat`; `t = |lat|/90°` (ver D7 para o ajuste da curva para o polo ser de fato frio). |
+| `worldgen/PlanetWrap` | **fica** no cilindro. No cubo é substituído por `FaceCrossing` (seção 3): jogadores, veículos, entidades soltas e o foguete; tickets de pré-carga (`MIRROR`) viram "ticket do destino a 800 blocos". |
+| `worldgen/PlanetCommands` | `goto <corpo> x z` mantém o significado (coordenadas do plano); ganha `goto <corpo> <face|polo> [u v]` e `goto <corpo> lat <graus> lon <graus>`. |
+| `story/StorySites`, `StoryWorldgen` | os lugares fixos da Lua (base e sonda) são convertidos de (x, z) para (face, u, v) por latitude/longitude desejada, uma vez, no JSON de dados do cubo. |
+| `data/.../dimension_type/*_cube.json`, `worldgen/world_preset/*` | tipos de dimensão e presets novos (seção 4). |
+
+**2.2.1 Mistura nas arestas e nos cantos (Terra).** Para um ponto da esfera `p` perto de uma aresta, cada face `f` com
+`m_f(p) = (π/4 − max(|α_f|, |β_f|))·R > −W` entra na mistura (`W` = meia-faixa; hoje a faixa da costura em X é 1.024). O peso
+é `ω_f = smoothstep((m_f + W)/(2W))`. O valor é `Σ ω_f·f_f(p_f) / √Σ ω_f²`, onde `p_f` é a coordenada de plano de `p` na face `f`.
+Nas duas faces de uma aresta a conta é a mesma (`ω` simétrico na aresta, 0,5 cada), então é contínua e periódica por construção.
+Nos cantos as três faces entram e o resultado também é simétrico; o NMS usa só a aresta mais próxima, o que deixa um degrau na
+bissetriz do canto. A faixa vale ~2,5% da área da Terra (12 arestas × 2.048 × 163.840 / 1,61e11) e esse é o único trecho
+mais caro (cerca de 2× o ruído); `W` é decisão D8.
+
+### 2.3 Espaço, referenciais e céu
+
+| Arquivo | Mudança |
+|---|---|
+| `space/SpaceFrame` | `toBodyFixed`, `fromBodyFixed` e `localBasis` viram chamadas à geometria (o resto, `toSpace`, `fromSpace`, `groundVelocity`, `meshToLocal`, tudo por cima delas, **fica**). |
+| `space/SolarSystem`, `InertialFrame`, `Heliocentric`, `SunModel`, `SpaceClock`, `SpaceDimension` | **ficam**. As poses são rotações em Y do corpo-fixo, e o cubo vive no mesmo corpo-fixo. `SunModel` azimute e hora local saem do quadro local (ver `localBasis`). |
+| `space/flight/FrameBridge` | a velocidade local métrica ↔ taxa de variação das coordenadas (`Local.coordinateVelocity`) deixa de usar `R/(r cos φ)`; usa o Jacobiano inverso. Some a singularidade perto dos polos (órbitas polares passam a valer). |
+| `space/flight/AttitudeMath`, `HorizontalBurn`, `Zones`, `BodyPhysics`, `Planner`, `LunarPlanner`, `TransferPlanner` | **ficam** (dependem do raio, da gravidade e do quadro `Q`). |
+| `space/travel/TravelMath` (`normalizeX`), `FlightGuide`, `FlightPlan`, `Autopilot` | `normalizeX` vira `geometry.normalize`; o piloto automático/criativo ganha o destino por (face, u, v) ou lat/lon. |
+| `space/travel/BodyTransfer`, `TravelTransfers`, `TravelServer` | só mudam por usarem `SpaceFrame`; a entrada vinda do espaço cai na face certa. Testes ganham os casos de aresta e canto. |
+| `client/space/SkyObserver`, `BodySky`, `SkyAttitude`, `SpaceSun`, `SunDisc`, `PlanetDisc` | usam `SpaceFrame.localBasis`/`spaceToLocal`; **ficam**, trocando apenas a base local. `BodySky` tem comentário sobre "lat = z/R" que muda. |
+| `client/space/BodyMeshGeometry`, `BodyMeshCache`, `BodyRenderer` | a esfera vista de outro corpo hoje é uma grade lat/lon (polos colapsados, células finas demais). No cubo vira **6 grades** de N×N na própria projeção equiangular (uniforme, sem polo). O renderer só recebe outro layout de vértices (mesma matriz, mesmo shader `body`). |
+| `client/planetmesh/PlanetMeshGeometry`, `PlanetMeshProjection`, `PlanetMeshRenderer`, `PlanetMeshBuilder`, shader `planet_mesh.vsh` | a malha orbital já é uma grade polar em torno do nadir (isso fica). Mudam: a carta "lat/lon fixa" (peso `weight`) passa a ser a carta do cubo (`direção → face, x, z`); o quadro de construção `MeshFrame` do shader deixa de ser `sin/cos lat/lon` e passa a ser a base 3×3 do nadir. O deslizamento "continentes nadando" entre a carta azimutal e a fixa passa a ser de no máximo 29% da distância (o cilindro chega a 66% a 70°); `ALTITUDE_START/FULL` e `RAMP_FRACTION` são recalibrados na F5. |
+| `planet/map/PlanetMap`, `PlanetMapBaker`, `PlanetMapService`, `BiomeColors` | o mapa global equirretangular (2048×798, célula 320, bake ~139 s) vira **6 mapas de face** de 512×512 (mesma célula e ~1,57 milhão de nós no total, então o bake fica no mesmo tempo). A impressão digital do cache inclui a geometria. |
+| `dh/DhCurvatureModel`, `DhCurvatureConfig`, `DhFogConfig` | **ficam** (dependem do raio). |
+
+### 2.4 Foguete, nave, pouso, DH
+
+| Arquivo | Mudança |
+|---|---|
+| `rocket/RocketEntity` | o wrap próprio em X vira `FaceCrossing`: o estado de voo é inercial, então o que muda é onde o corpo é colocado no plano. O passageiro vai junto (já vai no wrap de hoje). |
+| `rocket/RocketFlightController`, `rocket/ChunkGate`, `rocket/LandingPreloadDriver`, `rocket/ImpactPredictor` | o corredor de chunks hoje extrapola `x + vx·t` e embrulha por `circumference`. No cubo cada ponto previsto vem do **espaço** (`ImpactPredictor` já prevê no referencial do corpo) e é mapeado para a face por `geometry.fromDirection`; o chunk de destino pode estar em outra face. `ChunkGate.wrapChunk/normalize` ficam como o ramo do cilindro. |
+| `ship/*` (`ShipFlight`, `ShipDescent`, `ShipSpots`, `VesselSetup/Sync`, `deck/DeckCrew`, `DeckStand`, `ShipYard`) | usam raio e `SpaceFrame`; **ficam**. A nave entra na dimensão do estaleiro (sem planeta), então o cubo não toca nela. |
+| `space/vessel/VesselPose`, `VesselHull`, `VesselSelector` | usam `SpaceFrame.localToSpace`; **ficam**. |
+| `dh/DhIntegration`, `dh/PlanetLodGenerator` | `PlanetLodGenerator` (Lua, Marte, e depois os outros paramétricos) troca `wrapX/unitSphere` pela geometria; a zona fantasma é só mais terreno. Terra continua pelo gerador do mundo. Ver pendência (b) (gerador vazio nas dimensões de espaço) e risco R4. |
+| `mixin/*`, `client/curvature/*`, `compat/*` | **ficam** (raio, não carta). |
+
+### 2.5 O que pode ficar como está (resumo)
+
+Física orbital inteira (`Planner`, `Heliocentric`, `SoiTracker`, `FlightIntegrator`), rotação e poses dos corpos, `InertialFrame`,
+curvatura (shader e mixins), atmosfera (`AtmosphereModel`, limbo), naves e estaleiro, convés, EVA, base lunar (salas e energia),
+sobrevivência, receitas, itens, multiblocos, plantas holográficas. Nenhum desses lê `x`/`z` como latitude/longitude.
+
+---
+
+## 3. Física orbital e travessias
+
+**Referencial E, rotação e poses.** Não mudam. E (preso à Terra) e I (inercial) diferem por uma rotação em Y; as poses dos corpos
+são rotações em Y do corpo-fixo. O cubo mora no corpo-fixo, então gira junto com o corpo: as seis faces são fixas na superfície.
+`groundVelocity` (`ω × r` por diferença central da pose) e `inertialGroundVelocity` são calculadas no corpo-fixo e continuam
+valendo sem alteração. O meridiano de 180° (hoje a costura em X) deixa de ser especial: é o centro da face 2.
+
+**O que muda é só o par "(x, z) da dimensão" ↔ "ponto do corpo-fixo".** Posição no chão: `toBodyFixed` (seção 1.4). Velocidade
+local métrica (leste, cima, norte do quadro `Q`): igual à de hoje na definição (inercial menos `ω × r`), com a conversão para taxa
+de variação de coordenadas pelo Jacobiano (sem o `1/cos φ`). Olhar: `Q` em vez da base lat/lon.
+
+**Travessias chão ↔ espaço.** `BodyTransfer.compute/toSpace/fromSpace` já convertem ponto, velocidade e olhar passando pelo espaço;
+só as pontas mudam (`pointFromSpace` devolve o plano da face certa, `normalizeX` some). O ponto de entrada vindo do espaço cai
+sempre dentro de uma face (a face de maior componente), nunca na zona fantasma. Altitudes de saída (`exitAltitude`, 5.000 na
+Terra) e zonas de espaço não mudam.
+
+**Travessia de aresta com o foguete no ar.** O estado de voo é inercial; a posição no plano vem do espaço a cada tick. Quando o
+ponto cruza a face, a entidade é recolocada (sem interpolação), com o giro de yaw do quadro; o piloto sente o céu contínuo. Critério
+de aceite na F3: o disco da Terra/Lua e o sol ficam a ≤ 6 px do esperado (como em `skydiscs`) no tick do cruzamento, e a posição
+no espaço salta menos de 1 tick de velocidade.
+
+**A costura atual (em X).** No modo cubo, `PlanetWrap`, `periodic_x` (+ `SeamMath`, `SeamRewrite`, `PeriodicX*`), a margem de
+640 blocos em x, o `wrapChunk` do `ChunkGate` e o wrap do `RocketEntity` não são usados. No modo cilindro seguem iguais. A
+decoração fora do roteador (árvores, cavernas, minérios por chunk) continua não periódica nas arestas: o mesmo limite documentado
+hoje na costura em X.
+
+**Polos.** Voos e órbitas polares ficam válidos (hoje a calota de 70° e a singularidade de `cos φ` os impedem). O sol e o limbo
+nos polos usam o quadro `Q`, sem singularidade. O "norte" do HUD, se houver, passa a ser a direção do eixo de rotação do corpo projetada no plano local
+(uma seta), não mais o eixo +z.
+
+---
+
+## 4. Mundos existentes
+
+Eles **não quebram**, e **não são convertidos**.
+
+- Um mundo criado antes do cubo tem os tipos de dimensão `spacehorizons:earth`, `moon`, `mars`: `Planets.forLevel` os resolve
+  para a geometria cilindro e todo o caminho antigo roda, bit a bit (`MoonTerrainTest.matchesTheOriginalMoonTerrainExactly`
+  continua verde). A regra do README ("mundos antigos são incompatíveis, crie um novo") já foi aceita antes (Terra 10×).
+- O cubo só vale em mundos novos criados com o preset novo (tipos `*_cube`). A criação do mundo oferece **dois tipos de mundo**:
+  "Space Horizons (cubo-esfera)" (padrão) e "Space Horizons (cilindro, legado)". É o mecanismo que o mod já usa para escolher o
+  mundo; sem tela nova.
+- **Por que não migrar.** As casas do jogador na Terra estão em (x, z) do cilindro; o terreno em cada (x, z) muda (perto do spawn o
+  ruído do Overworld é o mesmo, longe dele, não). Recompor chunks por reprojeção em massa destruiria construções e bases. Uma
+  migração só dos corpos fora da Terra (Lua, Marte...: apagar a dimensão e regerar, avisando que bases se perdem) é possível e fica
+  como ideia futura (`/spacehorizons convert <corpo>`), fora desta etapa.
+- Salvamentos de foguete estacionado guardam a posição virtual em I (independe da geometria); a posição da entidade no chão é
+  (x, z) do plano e só tem sentido no mundo onde foi criada.
+
+Custo de manter os dois caminhos: `CylinderGeometry` é o código de hoje movido de lugar, com os mesmos testes. Quando o cilindro
+sair de circulação, a remoção é uma etapa à parte (D5 deixa a regra).
+
+---
+
+## 5. Riscos
+
+| # | Risco | Efeito | Mitigação |
+|---|---|---|---|
+| R1 | **Desempenho do gerador** | A faixa de mistura avalia o ruído 2× (3× nos cantos); `tan`/`atan` por coluna. | A faixa é ~2,5% da Terra; o `tan` custa menos que o `unitSphere` de hoje. Meta (F2): chunk na faixa ≤ 2,0× um chunk interior; medir. Paramétricos: sem custo extra. |
+| R2 | **Salto na aresta** | Recarga de chunks no cruzamento, horizonte distante saltando 0° a 30°, yaw girando. | Pré-carga a 800 blocos; histerese de 2,5 blocos; yaw que mantém o céu contínuo (D3). Medir a janela de chunks no destino (F1). |
+| R3 | **Zona fantasma** | O jogador, um projétil ou uma entidade solta pode ficar nela; lavas e fluidos fluem; um mob nasce ou foge. | Quebrar, colocar, nascer e estruturas cancelados nela (eventos como no NMS); entidades soltas movidas a cada segundo; mundo só tem 1 tick de jogador lá. |
+| R4 | **Distant Horizons** | O LOD do DH (padrão 4.096, até 16.384+ blocos) alcança além da lacuna e mostra a face vizinha no lugar errado (conteúdo de outra face a `G` da borda). O terreno fantasma até `Gh` está certo. | O horizonte da curvatura limita a visão (a 1.000 de altitude o horizonte é ~14.400 na Terra); medir na F5 e, se preciso, limitar o raio do LOD do DH perto das arestas ao `Gh`; o `PlanetLodGenerator` (paramétricos) já gera a zona fantasma sem mistura. Terra pelo gerador do mundo, como hoje. |
+| R5 | **Estruturas do vanilla** | Uma estrutura que cruza a aresta sai cortada; o sorteio por região não conhece as faces. | Nenhuma estrutura começa a menos de 640 blocos de uma aresta nem na zona fantasma (já é o que a costura em X faz). `locate` não encontra o que foi cancelado. |
+| R6 | **Arredondamento nas arestas e nos cantos** | `fromDirection`/`face` com erros de ponto flutuante nas arestas e nos cantos (caindo na face errada). | Testes de ida e volta nas 12 arestas e 8 cantos (F0); regras de desempate determinísticas (a face de menor índice). |
+| R7 | **Bases e pousos já salvos** | Nenhum, no modo legado (cilindro). | O cubo só em mundos novos (D5). |
+| R8 | **Autotestes que mudam** | Os que dependem de lat/lon, costura, polo ou coordenadas absolutas. | Lista abaixo; o spawn (0, 0) é o centro da face 0, então quase todos seguem iguais. |
+| R9 | **Mapa e malha orbital** | Seis mapas no lugar de um; o `PlanetMeshProjection` e o shader mudam; deslizamento entre cartas até 29%. | F5 própria, com `skydiscs` e prints; o cilindro tem 66% hoje a 70°. |
+| R10 | **Estado estático da geometria** | `WorldShape.current()` global pode errar em teste ou na troca de mundo. | Resetar no `ServerStopped`/logout; testes passam explícito; plano B de passar a geometria como argumento. |
+| R11 | **Quadro `Q` vs grade** | No canto o céu e o chão divergem até 15° (o chão é inclinado); tudo que mira com o quadro `Q` (SAS, HUD, trajetória) usa o céu. | Documentado; a mira de pouso usa a direção real, não a grade. |
+| R12 | **Coordenadas planetárias do vanilla** | Strongholds, `/locate`, mapas e o ícone de bússola usam (x, z) plano. | Só valem dentro de uma face; documentado. |
+
+**Autotestes que mudam.** O spawn (0, 0) é o centro da face 0 e, na Terra, o ruído do Overworld é o mesmo de hoje ali (a mistura só
+vale a menos de 1.024 da aresta), então ficam iguais no cubo: `ship`, `shipflight`, `shipconvert`, `shipground`, `shipascent`,
+`shipdescent`, `shipdeckreal`, `shipdeckuse`, `shipseam`, `shipanchor`, `shipanchor2`, `shipsee`, `shipsky`, `multiblock`, `blueprint`,
+`tier2` (e as corridas de física pura: `venustrip`, `mercurytrip`, `marstrip`, `overlap`, `skydiscs`, que só usam o espaço). Mudam:
+(i) o trecho `b_*` do `AutoTest` (costura em x = ±327.600) e os `d_*` do polo e da malha: reescritos para arestas e para o polo norte;
+(ii) `mars` (calota polar, soma de controle do terreno) e `moonbase` (gelo em crateras polares perto de 75°); (iii) `story` (as
+posições dos lugares da Lua); (iv) `marsorbit` e `moon*` conforme o ponto de pouso (no centro da face 0 não muda). Testes unitários
+que mudam: `PlanetMapTest`, `PlanetMeshProjectionTest`/`GeometryTest`, `BodyMeshGeometryTest`, `SphericalTerrainTest`,
+`MoonTerrainTest`/`MarsTerrainTest` (somas de controle do cubo; as do cilindro ficam), `LatitudeClimateTest`, `ChunkGateTest`,
+`SpaceFrameTest`, `BodyTransferTest`, `SpaceTransferTest`, `TravelMathTest`, `PlanetSpecTest`. Novos: `CubeGeometryTest` e testes de
+cruzamento.
+
+---
+
+## 6. Fases pequenas e verificáveis
+
+Estilo dos outros planos: cada fase tem entrega, critério de pronto e autoteste. Nenhuma toca no cilindro (legado) além de mover
+o código para `CylinderGeometry`, e o `./gradlew regression` de hoje tem de seguir verde em cada merge.
+
+| Fase | Entrega | Critério de pronto | Autoteste |
+|---|---|---|---|
+| **F0** | Matemática pura, sem jogo: `PlanetGeometry`, `CubeGeometry` (projeção equiangular, face por norma do máximo, `fromDirection`, Jacobiano, quadro `Q`, `crossing`, `edgeDistance`, zona fantasma, tamanhos da tabela 1.1). O conformal é só medido (escala e giro) para a tabela. `CylinderGeometry` = código de hoje movido. | `./gradlew test` verde: ida e volta (x, z → direção → x, z) ≤ 1e-3 bloco em 1e6 pontos de cada corpo, incluindo zona fantasma; direção idêntica dos dois lados das 12 arestas e 8 cantos; Jacobiano numérico = analítico (1e-6); tabela 1.2/1.3 reproduzida (±0,005 na escala, ±0,5° no giro); `crossing` é involutivo (ida e volta = ponto ±0,01 e yaw ±0,1°); `S` múltiplo de 16 para todos os corpos; ≤ 200 ns por conversão; testes do cilindro iguais aos de hoje (bit a bit). | `CubeGeometryTest`, `CylinderGeometryTest` (unitários) |
+| **F1** | **Spike numa dimensão de teste** (`spacehorizons:cubetest`, S = 4.096, terreno paramétrico, preset de teste): dimensão, zona fantasma, `FaceCrossing` para jogadores, pré-carga do destino, bloqueio de quebrar/colocar/nascer na zona fantasma. Sem Terra, sem céu novo. | o jogador anda de verdade até a aresta e atravessa em 3 posições (meio, 50%, 95% da meia-aresta) e num canto: posição contínua na esfera (≤ speed·1,05 + 0,5 bloco por tick); yaw igual ao previsto (±1°); vetor de olhar no corpo-fixo constante (±0,3°); chunks do destino prontos antes do cruzamento e visíveis ≤ 40 ticks depois; sem queda (y ≥ chão − 1 após 5 ticks); no máximo 2 ticks na zona fantasma; percurso A→B→C→A em torno do canto volta ao início ±1 bloco; cada tick de cruzamento imprime o log `CRUZAMENTO face a → b`. Resultados e prints em `run-test/cubecross/`. | `cubecross`, `cubecorner` |
+| **F2** | **Gerador vanilla no cubo** (Terra, na dimensão de teste `cubetest_earth`, S = 8.192): `FaceBlend*` (mistura de 2 faces nas arestas e de 3 nos cantos), clima por latitude real, margem de estruturas nas arestas, zona fantasma da Terra. `W` medido (D8). | `|Δh|` entre colunas vizinhas através da aresta ≤ 3 blocos e ≤ 1,5× o mesmo máximo no interior (6 posições + 4 cantos); mesmo bioma ±1 faixa nos 5 pontos de cada lado; nenhuma estrutura a menos de 640 blocos; quebrar/colocar na zona fantasma recusado; tempo por chunk na faixa ≤ 2,0× um chunk interior; spawn (centro da face 0) com o terreno de hoje (altura idêntica em 1.000 colunas a menos de 800 do centro). | `cubeseam` |
+| **F3** | **Espaço e voo no cubo**: `SpaceFrame`/`FrameBridge`/`BodyTransfer`/`FlightGuide`/`FlightPlan`/`Autopilot` pela geometria; quadro `Q` no céu; `RocketEntity` e `ChunkGate`/`LandingPreloadDriver` pelo cubo; `FaceCrossing` para foguete e veículos. Ainda na dimensão de teste. | foguete decola perto de uma aresta, entra em órbita e os elementos orbitais batem com os do cilindro (±0,5%); descida cruzando uma aresta a 2.000 de altitude: sem salto de posição no espaço (< 1 tick de velocidade), céu a ≤ 6 px do esperado no tick do cruzamento; travessia chão ↔ espaço nas 6 faces e nos 8 cantos: posição ±0,01 bloco, velocidade ±1e-6; polar: órbita de 90° de inclinação sem erro. | `cubefly`, `cubetransfer` |
+| **F4** | **Corpos reais**: tipos `*_cube` de Terra, Lua e Marte (e Vênus/Mercúrio se a F2 dos planetas distantes já fechou), presets "cubo" e "cilindro (legado)", `PlanetSpec` validado, `StorySites` em (face, u, v), calotas por latitude real, `PlanetCommands` com `goto` por face/lat/lon, `WorldShape`. | o preset novo abre, cria mundo e gera cada corpo; 20 amostras por corpo: altura do servidor = `terrain(dir)` analítico; o polo norte e o polo sul são alcançáveis, com sol, céu e terreno; `mars` 10/0, `moonbase` 24/0 e `story` 45/0 no cubo; o preset legado passa a regressão de hoje inalterada. | `cubeworld`, e `mars`, `moonbase`, `story` rodados no cubo |
+| **F5** | **Vista de longe e DH**: `PlanetMap` por face, `PlanetMeshGeometry`/`Projection`/`Renderer` e shader com o quadro do nadir, `BodyMeshGeometry` em 6 grades, `PlanetLodGenerator` com a geometria, limite do LOD do DH perto das arestas se a medição pedir, gerador vazio do DH nas dimensões próprias (pendência b). | prints a 1.000, 5.000 e 15.000 de altitude sobre o centro da face 0, o meio de uma aresta, um canto e o polo norte: sem vão entre a malha e os chunks/LOD (≤ 2 blocos), deslizamento medido ≤ 29% do alcance; `skydiscs` 9/0 e `overlap` 11/0 no cubo; bake dos 6 mapas ≤ 1,2× o de hoje (~139 s). | `cubemap`, `skydiscs`, `overlap` |
+| **F6** | **Regressão, docs e padrão**: regressão completa nos dois presets, README, `GERADOR_PLANETAS.md`, `STATUS.md`; o preset cubo vira o padrão. | `./gradlew regression` verde no cubo (os 19 trechos + os 6 novos) e no cilindro legado; README com "Planetas em cubo" e a limitação das arestas. | regressão inteira |
+
+Ordem e dependências: F0 antes de tudo; F1 depende de F0; F2 e F3 podem andar em paralelo depois da F1 (F2 só do gerador, F3 só
+do espaço); F4 depende de F2 e F3; F5 depende de F4. Tempo de sessão estimado (a confirmar): F0 1 rodada, F1 e F2 1 a 2 cada, F3 2,
+F4 2, F5 2 a 3, F6 1. A regressão ganha 6 trechos de 1 a 2 minutos (~10 min) e fica perto de 34 min.
+
+Coordenação com `PLANO_PLANETAS_DISTANTES.md` (D10): a F2 dele (pouso em Vênus e Mercúrio) está em andamento e cria JSON e
+dimensões em modo cilindro. Para não duplicar, os JSON de Vênus e Mercúrio já têm `circumference` múltiplo de 64 e não precisam
+mudar; a conversão deles para o cubo entra na F4 do cubo, depois do merge da F2 dele. Io, Europa, Ganimedes, Ceres (F3 e F4 do
+plano dele) devem nascer direto em cubo, com a `circumference` ajustada da tabela 1.1.
+
+---
+
+## 7. Decisões para o usuário
+
+| # | Decisão | Opções | Recomendação |
+|---|---|---|---|
+| **D1** | Fazer o cubo-esfera? | Sim, para mundos novos / não / só a Terra | **Sim**, com F0 e F1 como spike: se o `cubecross` não passar, o plano para ali. |
+| **D2** | Projeção | equiangular (`tan`) / conformal / outra | **Equiangular**. A F0 mede o conformal só para a tabela. |
+| **D3** | Giro na aresta | manter o céu contínuo / manter o terreno contínuo / meio-termo (cada um com metade) | **Céu contínuo** (o céu é a referência grande; o terreno perto recarrega de qualquer jeito). Sem suavização da câmera no cliente. |
+| **D4** | Disposição das faces | lacuna uniforme e 12 arestas por teletransporte / faixa contígua do cinturão (NMS), com 7 arestas | **Lacuna uniforme**: um só mecanismo, uma só rotina de teste. Custo: a pé o cinturão também teletransporta. |
+| **D5** | Mundos existentes | só mundos novos (preset) / migração automática / migrar só os corpos fora da Terra | **Só mundos novos**; cilindro como "legado" no mesmo seletor. Migração por corpo fica como ideia. |
+| **D6** | Tamanho da face | `S = C/4` arredondado a múltiplo de 16 (raio idêntico) / `S` livre | **`S = C/4`** e ajustar Io, Europa, Ganimedes e Ceres para `C` múltiplo de 64 (tabela 1.1). |
+| **D7** | Polos | sem calota intransponível e `max_latitude` só no legado, clima por latitude real / manter uma calota | **Sem calota** no cubo: polos jogáveis, órbitas polares, `polar_ice` por latitude. A curva do clima é ajustada para o polo ser frio (gelo e neve). |
+| **D8** | Largura da faixa de mistura da Terra | 256 (NMS) / 512 / 1.024 (hoje na costura em X) | **512**, medido no `cubeseam`; subir se `|Δh|` exceder 3. |
+| **D9** | Alcance do LOD do DH perto das arestas | aceitar / limitar ao `Gh` quando o jogador está a menos de `Gh` da aresta | **Aceitar** e medir na F5; limitar só se o print mostrar a face vizinha no lugar errado. |
+| **D10** | Ordem com os planetas distantes | cubo antes / depois / em paralelo | **Em paralelo**: F0 a F3 do cubo agora; F4 do cubo depois da F2 de Vênus/Mercúrio fechar e antes de Júpiter, luas e Ceres. |
+| **D11** | Presets | um mundo "Space Horizons" cubo (padrão) e um legado, dois itens no seletor / um item com opção | **Dois itens** (sem interface nova). |
+| **D12** | Zona fantasma | bloquear quebrar, colocar, nascer e estruturas (como o NMS) / deixar editar | **Bloquear**. Editável deixaria o jogador construir onde a face vizinha jamais veria. |
+
+---
+
+## 8. Pendências que o plano deixa registradas (análise do No Mine's Sky)
+
+Entram também no `STATUS.md`.
+
+- **(a) Costura com mistura de ruído dos dois lados, cancelamento de estruturas perto da emenda e pré-carga do destino.** O Space
+  Horizons já faz isso em X (`periodic_x`, margem de 640 blocos, chunks espelhados). O cubo generaliza para 12 arestas e 8 cantos
+  (seção 2.2.1, fases F1 e F2). O NMS mistura com `smoothstep` numa faixa de 256 blocos, embrulhando as funções do `NoiseRouter` por
+  mixin; aqui a reescrita já está na árvore de densidade (`DfRewriteRule`), sem mixin.
+- **(b) Gerador vazio do Distant Horizons nas dimensões próprias (espaço etc.).** Registrar por `DhApi.worldGenOverrides` um gerador
+  que devolve colunas vazias nas dimensões `space` e `shipyard` (e em qualquer dimensão sem planeta), para o DH não gerar LOD nelas.
+  Hoje `DhIntegration` só trata planetas e deixa o gerador padrão rodar no resto. O NMS faz o mesmo (`EspacoVazio`). Entra na F5.
+- **(c) LOD do planeta visto da órbita com relevo real.** Uma esfera de blocos de terreno com níveis de detalhe, montados fora da
+  thread principal. O cubo-esfera favorece: seis quadtrees por face (cada folha é uma grade regular de colunas amostradas por
+  `terrain(dir)`), sem o colapso de polo da grade lat/lon e com a vizinhança entre faces conhecida. Substitui, por etapas, a malha
+  orbital e o mapa de 320 blocos; ver `docs/PLANO_LOD_PLANETA.md`. Fora desta etapa.
+
+---
+
+## 9. Verificação deste plano
+
+- Leitura de `CLAUDE.md`, `STATUS.md`, `README.md`, `docs/GERADOR_PLANETAS.md`, `docs/PLANO_LOD_PLANETA.md`,
+  `docs/PLANO_PLANETAS_DISTANTES.md` e, no código, `SpaceFrame`, `PlanetMath`, `PlanetDefinition`, `PlanetWrap`, `Planets`,
+  `BodyTransfer`, `TravelMath`, `FrameBridge`, `SphericalTerrain`, `ParametricTerrain`, `PlanetNoiseChunkGenerator`,
+  `PeriodicXFunction/Leaf/Rewrite`, `SeamMath`, `PlanetBiomeSource`, `PlanetMap`, `PlanetMeshGeometry/Projection`, `BodyMeshGeometry`,
+  `DhIntegration`, `PlanetLodGenerator` e o shader `planet_mesh.vsh`.
+- Referência do NMS lida: `Cubo`, `CuboConformal` (só a estrutura), `Costura`, `VoltaAoMundo`, `EspacoVazio`.
+- Números das seções 1.2 e 1.3 e o fator de área (média 0,8488; razão máxima/mínima 1,413) calculados numericamente; a escala,
+  o ângulo e a curva da grade do canto (0,943; 120°; 60°) batem com a geometria do cubo (ângulo da aresta 70,53°).
+- Nenhum cliente foi rodado; nenhum arquivo de código foi alterado.
