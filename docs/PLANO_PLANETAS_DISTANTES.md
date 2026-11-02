@@ -49,7 +49,7 @@ de transferência real sai do planejador em jogo e prevalece sobre esta tabela.
 | D22 | Ceres: **piso de 0,05 g para o jogador a pé**; o foguete usa a gravidade real (0,029 g) | evita o jogador pairando pela regra do vanilla que zera velocidades abaixo de 0,003 b/t |
 | D23 | **Teto de salto de 7 blocos** em todo corpo de gravidade baixa (Lua, Ceres, Europa, Ganimedes, Calisto) | substitui a parte "salto com teto" da D14 |
 | D24 | **Radiação da F5 fica como está** (02/11/2026): Calisto 1, Ganimedes 2, Io e Europa 3, órbita de Júpiter 4; blindagem do traje espacial 1, traje de radiação 3, sala selada 2. |
-| D25 | **Gerador geotérmico fica como está** (02/11/2026): 16 UE/t em Io, até 2× com lava ou magma encostado, nada fora de Io. |
+| D25 | **Gerador geotérmico fica como está** (02/11/2026): 16 FE/t em Io, até 2× com lava ou magma encostado, nada fora de Io. |
 | D26 | **Teto de 300% no painel solar** (02/11/2026): o rendimento segue `(r_Terra / r)²` até 3 vezes o da Terra; Mercúrio (~667%) fica em 300%. `SolarYield.MAX`. |
 | D27 | **Receitas da F5 e do traje térmico aceitas** (02/11/2026): traje de radiação, placa de radiação, bobina de nióbio, barra de tório, gerador geotérmico, pólvora e farinha de osso; traje térmico com 1 peça + 2 placas de titânio. |
 
@@ -1097,8 +1097,8 @@ supercondutora** (`superconductor_coil_from_niobium`, 2 por receita, no lugar do
 
 - **Painel solar com rendimento pela distância ao sol**: `(raio da Terra / raio da órbita)²` — Vênus **~193%**, Marte ~43%, **Ceres ~13%**,
   **Júpiter e luas ~3,7%**, Mercúrio ~667%, com teto de 300% (D26); uma lua vale o planeta que orbita. Antes todo painel dava o mesmo (só dependia da altura do sol). A
-  fração que não cabe num tick fica guardada no bloco e soma ao seguinte (em Júpiter, 1 UE a cada ~3 ticks).
-- **Gerador geotérmico** (`geothermal_generator`): produtor como o painel (a adjacência leva a energia), **16 UE/t** com calor 1 (o dobro do painel
+  fração que não cabe num tick fica guardada no bloco e soma ao seguinte (em Júpiter, 1 FE a cada ~3 ticks).
+- **Gerador geotérmico** (`geothermal_generator`): produtor como o painel (a adjacência leva a energia), **16 FE/t** com calor 1 (o dobro do painel
   a pino), sem depender do sol. O calor é o `"geothermal"` do JSON do planeta (**Io = 1**, tidal) mais 1 se há lava ou bloco de magma encostado;
   máximo 2.
 - **Coletor de hélio-3 em órbita de Júpiter (D12)**: opcional, **não feito** (pendência).
@@ -1113,15 +1113,15 @@ foi escrito** e fica como pendência (nenhuma lore inventada).
 
 Receitas e itens (registro, 17 receitas simuladas no servidor com o gerenciador de verdade, fundição de nióbio no forno e no alto-forno); radiação
 na órbita de Júpiter com o traje de radiação (11 golpes em 929 ticks, esperado ~11,6); em cada corpo novo (`goto`): dimensão, temperatura, nível
-de radiação e a conquista de primeiro pouso concedida; Ceres: gerador geotérmico sem calor (0 UE/t) e painel solar com ~13% da Terra; Io: gerador
-geotérmico a 16 UE/t e o dano de radiação com o traje espacial (um golpe a cada 40 ticks) e nenhum em 1.200 ticks com o traje de radiação.
+de radiação e a conquista de primeiro pouso concedida; Ceres: gerador geotérmico sem calor (0 FE/t) e painel solar com ~13% da Terra; Io: gerador
+geotérmico a 16 FE/t e o dano de radiação com o traje espacial (um golpe a cada 40 ticks) e nenhum em 1.200 ticks com o traje de radiação.
 
 ### Decisões provisórias (registradas em "Decisões em aberto" do `STATUS.md`)
 
 - Escala e pesos da radiação (níveis 1 a 4, blindagem 1/3/2, dano de meio coração a cada 80/sobra ticks, cinturão de Júpiter 4 até 1.500.000).
 - Receitas do traje de radiação, da placa de radiação, da bobina de nióbio (2 por receita), da barra de tório (4 de terras raras), do gerador
   geotérmico, da pólvora e da farinha de osso.
-- Gerador geotérmico a 16 UE/t (dobro do painel); `geothermal` 1 em Io.
+- Gerador geotérmico a 16 FE/t (dobro do painel); `geothermal` 1 em Io.
 - Temperaturas dos corpos frios (as da tabela 3.9, iguais de dia e de noite).
 - A receita do traje térmico (1 peça do traje + 2 placas de titânio) segue provisória.
 

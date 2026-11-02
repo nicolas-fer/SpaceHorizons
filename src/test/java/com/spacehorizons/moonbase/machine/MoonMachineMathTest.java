@@ -90,7 +90,7 @@ class MoonMachineMathTest {
 
     @Test
     void panelsNeededForTheMachinesAtNoon() {
-        // a 8 UE/t por painel
+        // a 8 FE/t por painel
         assertEquals(3, (int) Math.ceil(MoonMachineMath.ELECTROLYSIS_POWER / (double) EnergyMath.PANEL_OUTPUT_PER_TICK));
         assertEquals(4, (int) Math.ceil(MoonMachineMath.REFINERY_POWER / (double) EnergyMath.PANEL_OUTPUT_PER_TICK));
         assertEquals(2, (int) Math.ceil(MoonMachineMath.EXTRACTOR_POWER / (double) EnergyMath.PANEL_OUTPUT_PER_TICK));

@@ -5,6 +5,7 @@ import com.spacehorizons.content.ModItems;
 import com.spacehorizons.moonbase.MoonTriggers;
 import com.spacehorizons.moonbase.energy.EnergyMath;
 import com.spacehorizons.moonbase.energy.EnergyMath.Role;
+import com.spacehorizons.moonbase.energy.MoonEnergyHandler;
 import com.spacehorizons.moonbase.energy.SolarYield;
 import com.spacehorizons.moonbase.room.PressurizedRooms;
 import com.spacehorizons.moonbase.room.RoomPressure;
@@ -43,6 +44,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -85,7 +89,7 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
 
     // transitórios (não salvos)
     private int generation;
-    /** A fração de UE que o painel solar não pôde somar ainda (rendimento baixo, longe do sol). */
+    /** A fração de FE que o painel solar não pôde somar ainda (rendimento baixo, longe do sol). */
     private double solarCarry;
     private double sunUp;
     private boolean sunKnown;
@@ -152,7 +156,7 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
         return status;
     }
 
-    /** UE gerados no último tick (painel). */
+    /** FE gerados no último tick (painel). */
     public int generation() {
         return generation;
     }
@@ -277,9 +281,68 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
                     other.energy += amount;
                     moved = true;
                 }
+            } else {
+                moved |= pushToForeign(level, pos.relative(direction), direction.getOpposite());
             }
         }
         return moved;
+    }
+
+    /**
+     * Empurra FE para um vizinho de OUTRO mod que expõe a capability de energia. Só sai o que o vizinho aceitou (a transação só é confirmada se
+     * ele aceitou algo), então a energia se conserva. {@code face} é a face do vizinho voltada para este bloco.
+     */
+    private boolean pushToForeign(ServerLevel level, BlockPos neighbourPos, Direction face) {
+        EnergyHandler other = level.getCapability(Capabilities.Energy.BLOCK, neighbourPos, face);
+        if (other == null) {
+            return false;
+        }
+        try (Transaction tx = Transaction.openRoot()) {
+            int accepted = other.insert(Math.min(EnergyMath.TRANSFER_PER_TICK, energy), tx);
+            if (accepted <= 0 || accepted > energy) {
+                return false;
+            }
+            tx.commit();
+            energy -= accepted;
+            return true;
+        }
+    }
+
+    // ---- capability de energia (FE) ----
+
+    private @Nullable MoonEnergyHandler energyHandler;
+
+    /** A visão de FE deste bloco, para a capability {@code Capabilities.Energy.BLOCK} (a mesma para todas as faces). */
+    public EnergyHandler energyHandler() {
+        if (energyHandler == null) {
+            energyHandler = new MoonEnergyHandler(new MoonEnergyHandler.Store() {
+                @Override
+                public int energy() {
+                    return energy;
+                }
+
+                @Override
+                public void setEnergyRaw(int value) {
+                    energy = Math.max(0, Math.min(kind.capacity(), value));
+                }
+
+                @Override
+                public int capacity() {
+                    return kind.capacity();
+                }
+
+                @Override
+                public Role role() {
+                    return kind.role();
+                }
+
+                @Override
+                public void energyChanged() {
+                    setChanged();
+                }
+            });
+        }
+        return energyHandler;
     }
 
     // ---- painel solar ----

@@ -25,7 +25,7 @@ import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 
 /**
  * Tela das máquinas da base lunar: fundo da fornalha do vanilla com os slots que o tipo não usa escondidos, seta de progresso, barra
- * de energia à esquerda (passar o mouse mostra os UE) e, à direita, a situação e os números do tipo (pressão e oxigênio do gerador,
+ * de energia à esquerda (passar o mouse mostra os FE) e, à direita, a situação e os números do tipo (pressão e oxigênio do gerador,
  * hidrogênio e oxigênio do eletrolisador, combustível da refinaria). Provisória, como as outras telas de máquina do mod.
  */
 @EventBusSubscriber(modid = SpaceHorizons.MODID, value = Dist.CLIENT)

@@ -23,6 +23,8 @@ public final class MoonbaseSetup {
     @SubscribeEvent
     static void onRegisterCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.Item.BLOCK, ModBlockEntities.MOON.get(), WorldlyContainerWrapper::new);
+        // energia (FE): o mesmo número de FE que o bloco guarda; papéis e limites em MoonEnergyHandler
+        event.registerBlockEntity(Capabilities.Energy.BLOCK, ModBlockEntities.MOON.get(), (be, side) -> be.energyHandler());
     }
 
     @SubscribeEvent

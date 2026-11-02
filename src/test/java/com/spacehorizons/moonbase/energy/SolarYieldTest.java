@@ -26,7 +26,7 @@ class SolarYieldTest {
     @Test
     void oPainelLongeDoSolGeraFracaoEOCarryAcumula() {
         double perTick = EnergyMath.solarEnergy(1.0, true, SolarYield.forBody(SolarSystem.JUPITER));
-        assertEquals(0.3, perTick, 0.02, "8 UE/t x 3,7% = ~0,3 UE/t");
+        assertEquals(0.3, perTick, 0.02, "8 FE/t x 3,7% = ~0,3 FE/t");
         assertEquals(8.0, EnergyMath.solarEnergy(1.0, true, 1.0), 1.0e-9, "na Terra, o de sempre");
         assertEquals(0.0, EnergyMath.solarEnergy(1.0, false, 1.0), "coberto");
         assertEquals(0.0, EnergyMath.solarEnergy(0.01, true, 1.0), "sol no horizonte");

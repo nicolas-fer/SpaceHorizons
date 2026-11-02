@@ -4,13 +4,13 @@ package com.spacehorizons.moonbase.machine;
  * Números e conversões puros das máquinas da base lunar (sem Minecraft). Tudo o que balanceia a produção fica aqui.
  *
  * <pre>
- *  gelo lunar (1 item) ──eletrolisador──▶ 500 mB de hidrogênio + 1.200 de oxigênio (100 ticks, 20 UE/t = 2.000 UE)
- *  gelo lunar (1 item) ──refinaria lunar─▶ 400 mB de combustível químico do Tier 1 (120 ticks, 30 UE/t = 3.600 UE)
+ *  gelo lunar (1 item) ──eletrolisador──▶ 500 mB de hidrogênio + 1.200 de oxigênio (100 ticks, 20 FE/t = 2.000 FE)
+ *  gelo lunar (1 item) ──refinaria lunar─▶ 400 mB de combustível químico do Tier 1 (120 ticks, 30 FE/t = 3.600 FE)
  *  gelo lunar (1 item) ──gerador de O2 ──▶ 1.200 de oxigênio no reservatório da sala
- *  regolito (1 bloco)  ──extrator de He-3▶ 250 mB de hélio-3 (40 ticks, 10 UE/t = 400 UE); o clique do galão dá 125
+ *  regolito (1 bloco)  ──extrator de He-3▶ 250 mB de hélio-3 (40 ticks, 10 FE/t = 400 FE); o clique do galão dá 125
  * </pre>
  * Um tanque de foguete cheio (4.000 mB de combustível) pede 10 gelos; o oxigênio de um gelo é 1 minuto de respiração de um jogador
- * (ou 3,3 min de uma sala de 75 células). Painel solar: 8 UE/t com o sol a pino, então o eletrolisador pede 2,5 painéis ao meio-dia.
+ * (ou 3,3 min de uma sala de 75 células). Painel solar: 8 FE/t com o sol a pino, então o eletrolisador pede 2,5 painéis ao meio-dia.
  */
 public final class MoonMachineMath {
     // --- eletrólise (eletrolisador) ---
@@ -82,12 +82,12 @@ public final class MoonMachineMath {
         return (mb + REFINERY_FUEL_PER_ICE_MB - 1) / REFINERY_FUEL_PER_ICE_MB;
     }
 
-    /** UE gastos para refinar um gelo. */
+    /** FE gastos para refinar um gelo. */
     public static int energyPerRefinedIce() {
         return REFINERY_TICKS * REFINERY_POWER;
     }
 
-    /** UE gastos para eletrolisar um gelo. */
+    /** FE gastos para eletrolisar um gelo. */
     public static int energyPerElectrolyzedIce() {
         return ELECTROLYSIS_TICKS * ELECTROLYSIS_POWER;
     }

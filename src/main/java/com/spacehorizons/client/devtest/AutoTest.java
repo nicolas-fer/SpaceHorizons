@@ -7229,7 +7229,7 @@ public final class AutoTest {
      * O CONTEÚDO da F5 ({@code -PshOnly=planetcontent}): receitas e itens novos (simulados no servidor), a radiação na órbita de Júpiter (foguete,
      * teleporte: a ida é do {@code jupitertrip}) com o traje de radiação, e depois, em cada corpo novo (por {@code goto}): temperatura, nível de
      * radiação e a conquista de primeiro pouso. Em Ceres o gerador geotérmico não gera (sem calor) e o painel solar rende ~13%; em Io o gerador
-     * geotérmico gera 16 UE/t e o jogador em sobrevivência leva dano de radiação com o traje espacial e nenhum com o de radiação.
+     * geotérmico gera 16 FE/t e o jogador em sobrevivência leva dano de radiação com o traje espacial e nenhum com o de radiação.
      */
     private void planetContentScenario() {
         cmd(20, "gamerule send_command_feedback false");
@@ -7294,7 +7294,7 @@ public final class AutoTest {
         planetContentBody("ganymede", -160.0, 2.0);
         planetContentBody("callisto", -190.0, 1.0);
         planetContentBody("io", -150.0, 3.0);
-        // Io: o gerador geotérmico (16 UE/t com o calor do planeta)
+        // Io: o gerador geotérmico (16 FE/t com o calor do planeta)
         step(0, mc -> PlanetContentDevtest.placeGenerator(mc, com.spacehorizons.content.ModBlocks.GEOTHERMAL_GENERATOR.get()));
         step(0, SuitHeatDevtest::start);
         suitHeatWait(120, 3_000);

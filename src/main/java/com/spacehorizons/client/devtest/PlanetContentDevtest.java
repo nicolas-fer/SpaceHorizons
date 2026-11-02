@@ -227,7 +227,7 @@ final class PlanetContentDevtest {
         }).join();
     }
 
-    /** O gerador colocado por {@link #placeGenerator} gera {@code expected} UE por tick e a bateria encostada recebeu a energia. */
+    /** O gerador colocado por {@link #placeGenerator} gera {@code expected} FE por tick e a bateria encostada recebeu a energia. */
     static void checkGenerator(Minecraft mc, String name, int expectedPerTick, int minBattery, int maxBattery) {
         ServerPlayer player = player(mc);
         if (player == null) {
@@ -239,9 +239,24 @@ final class PlanetContentDevtest {
             MoonBlockEntity bat = level.getBlockEntity(placed.east()) instanceof MoonBlockEntity be ? be : null;
             return new int[] {gen == null ? -1 : gen.generation(), bat == null ? -1 : bat.energy()};
         }).join();
-        check(name + "_geracao_por_tick", seen[0] == expectedPerTick, "gerou " + seen[0] + " UE/t (esperado " + expectedPerTick + ")");
+        check(name + "_geracao_por_tick", seen[0] == expectedPerTick, "gerou " + seen[0] + " FE/t (esperado " + expectedPerTick + ")");
+        // um vizinho de outro mod enxerga o gerador e a bateria pela capability de energia FE: o gerador só extrai, a bateria recebe e extrai
+        boolean[] cap = player.level().getServer().submit(() -> {
+            ServerLevel level = player.level();
+            var gen = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK, placed, net.minecraft.core.Direction.WEST);
+            var bat = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.Energy.BLOCK, placed.east(), net.minecraft.core.Direction.WEST);
+            boolean genOk = false;
+            boolean batOk = false;
+            try (var tx = net.neoforged.neoforge.transfer.transaction.Transaction.openRoot()) {
+                genOk = gen != null && gen.insert(1, tx) == 0;
+                batOk = bat != null && bat.insert(1, tx) == 1 && bat.extract(1, tx) == 1;
+            }
+            return new boolean[] {genOk, batOk};
+        }).join();
+        check(name + "_capability_fe_gerador_so_extrai", cap[0], "gerador sem capability ou aceitou insert");
+        check(name + "_capability_fe_bateria", cap[1], "bateria sem capability de FE ou sem extrair/inserir");
         check(name + "_energia_na_bateria", seen[1] >= minBattery && seen[1] <= maxBattery,
-                "bateria com " + seen[1] + " UE (esperado de " + minBattery + " a " + maxBattery + ")");
+                "bateria com " + seen[1] + " FE (esperado de " + minBattery + " a " + maxBattery + ")");
     }
 
     /**
@@ -259,7 +274,7 @@ final class PlanetContentDevtest {
         }).join();
         double earth = 8.0 * ticks;
         check(name + "_painel_solar_longe_do_sol", battery > 0 && battery >= lowFraction * earth && battery <= highFraction * earth,
-                "bateria com " + battery + " UE em ~" + ticks + " ticks (na Terra daria até " + f(earth) + "; esperado de " + f(lowFraction * earth) + " a "
+                "bateria com " + battery + " FE em ~" + ticks + " ticks (na Terra daria até " + f(earth) + "; esperado de " + f(lowFraction * earth) + " a "
                         + f(highFraction * earth) + ")");
     }
 

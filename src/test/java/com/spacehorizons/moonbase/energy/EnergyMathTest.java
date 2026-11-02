@@ -114,7 +114,7 @@ class EnergyMathTest {
         int drawn = 0;
         for (int t = 0; t < 400; t++) {
             tick(chain);
-            // a máquina consome 30 UE por tick quando pode
+            // a máquina consome 30 FE por tick quando pode
             int use = Math.min(30, chain[11].energy);
             chain[11].energy -= use;
             drawn += use;
