@@ -48,6 +48,10 @@ de transferência real sai do planejador em jogo e prevalece sobre esta tabela.
 | D21 | Dia de Ceres de **24.000 ticks** (não 9.070) | o equador não passa da órbita rasante; decolar e pousar valem em qualquer latitude |
 | D22 | Ceres: **piso de 0,05 g para o jogador a pé**; o foguete usa a gravidade real (0,029 g) | evita o jogador pairando pela regra do vanilla que zera velocidades abaixo de 0,003 b/t |
 | D23 | **Teto de salto de 7 blocos** em todo corpo de gravidade baixa (Lua, Ceres, Europa, Ganimedes, Calisto) | substitui a parte "salto com teto" da D14 |
+| D24 | **Radiação da F5 fica como está** (02/11/2026): Calisto 1, Ganimedes 2, Io e Europa 3, órbita de Júpiter 4; blindagem do traje espacial 1, traje de radiação 3, sala selada 2. |
+| D25 | **Gerador geotérmico fica como está** (02/11/2026): 16 UE/t em Io, até 2× com lava ou magma encostado, nada fora de Io. |
+| D26 | **Teto de 300% no painel solar** (02/11/2026): o rendimento segue `(r_Terra / r)²` até 3 vezes o da Terra; Mercúrio (~667%) fica em 300%. `SolarYield.MAX`. |
+| D27 | **Receitas da F5 e do traje térmico aceitas** (02/11/2026): traje de radiação, placa de radiação, bobina de nióbio, barra de tório, gerador geotérmico, pólvora e farinha de osso; traje térmico com 1 peça + 2 placas de titânio. |
 
 Regra de tiers (resumo): Mercúrio e Vênus, só ida com o foguete grande do Tier 1; ida e volta com o nuclear (Tier 2). Ceres,
 Tier 2 (D5). Júpiter, Tier 2. Luas: ida com o nuclear, ida e volta só com fusão (D16).
@@ -1092,7 +1096,7 @@ supercondutora** (`superconductor_coil_from_niobium`, 2 por receita, no lugar do
 **Energia** (`SolarYield`, `EnergyMath.solarEnergy`, `MachineKind.GEOTHERMAL_GENERATOR`):
 
 - **Painel solar com rendimento pela distância ao sol**: `(raio da Terra / raio da órbita)²` — Vênus **~193%**, Marte ~43%, **Ceres ~13%**,
-  **Júpiter e luas ~3,7%**, Mercúrio ~667%; uma lua vale o planeta que orbita. Antes todo painel dava o mesmo (só dependia da altura do sol). A
+  **Júpiter e luas ~3,7%**, Mercúrio ~667%, com teto de 300% (D26); uma lua vale o planeta que orbita. Antes todo painel dava o mesmo (só dependia da altura do sol). A
   fração que não cabe num tick fica guardada no bloco e soma ao seguinte (em Júpiter, 1 UE a cada ~3 ticks).
 - **Gerador geotérmico** (`geothermal_generator`): produtor como o painel (a adjacência leva a energia), **16 UE/t** com calor 1 (o dobro do painel
   a pino), sem depender do sol. O calor é o `"geothermal"` do JSON do planeta (**Io = 1**, tidal) mais 1 se há lava ou bloco de magma encostado;
