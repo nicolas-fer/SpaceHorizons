@@ -17,6 +17,10 @@ public final class SuitTriggers {
     public static final DeferredHolder<CriterionTrigger<?>, SuitBreathingTrigger> SUIT_BREATHING =
             TRIGGERS.register("suit_breathing", SuitBreathingTrigger::new);
 
+    /** {@code spacehorizons:body_landing}: de pé na superfície de um corpo (a conquista de primeiro pouso, F5 dos planetas distantes). */
+    public static final DeferredHolder<CriterionTrigger<?>, BodyLandingTrigger> BODY_LANDING =
+            TRIGGERS.register("body_landing", BodyLandingTrigger::new);
+
     private SuitTriggers() {
     }
 

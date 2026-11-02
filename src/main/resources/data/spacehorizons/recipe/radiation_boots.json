@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "spacehorizons:space_boots",
+    "spacehorizons:radiation_plate",
+    "spacehorizons:radiation_plate"
+  ],
+  "result": {
+    "id": "spacehorizons:radiation_boots"
+  },
+  "category": "equipment"
+}

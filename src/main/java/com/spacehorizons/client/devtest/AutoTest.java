@@ -383,6 +383,14 @@ public final class AutoTest {
             jupiterMoonScenario();
             return;
         }
+        if ("paineldest".equals(ONLY)) {
+            panelDestScenario();
+            return;
+        }
+        if ("planetcontent".equals(ONLY)) {
+            planetContentScenario();
+            return;
+        }
         if ("suitheat".equals(ONLY)) {
             suitHeatScenario();
             return;
@@ -7142,6 +7150,202 @@ public final class AutoTest {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    /**
+     * O PAINEL com Ceres e as luas de Júpiter como destinos ({@code -PshOnly=paineldest}, F5 parte A): o foguete M é posto em órbita baixa da Terra (teleporte:
+     * a subida é de outros trechos) e a tecla de destino (a borda do pacote de controle, tratada no servidor) percorre as nove rotas; para cada uma o cliente
+     * confere a telemetria (índice, corpo mostrado, plano do primeiro trecho, linha "via Júpiter" nas luas). Com a lua Io escolhida no painel, o cruzeiro
+     * Júpiter → Io é voado com o segundo trecho DA ROTA do painel (a ida Terra → Júpiter já é o {@code jupitertrip}, por isso parte de teleporte em órbita
+     * de Júpiter). Curto: ~2 min.
+     */
+    private void panelDestScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "time set 6000");
+        cmd(5, "gamerule advance_time true");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma"));
+        step(0, mc -> MissionDevtest.parkInOrbit(mc, SolarSystem.EARTH, 5_600.0));
+        step(80, mc -> FlightDevtest.clientCheck(mc, "M em órbita baixa da Terra"));
+        int count = com.spacehorizons.space.flight.Planner.ROUTES.size();
+        step(10, mc -> PanelDestDevtest.checkDestination(mc, 0));
+        shot(5, "pd_00_marte");
+        for (int i = 1; i < count; i++) {
+            final int index = i;
+            step(0, PanelDestDevtest::pressNextDestination);
+            step(24, mc -> {
+                PanelDestDevtest.checkDestination(mc, index);
+                PanelDestDevtest.checkServerDestination(mc, index);
+            });
+            if (i == 4 || i == 5) {
+                shot(5, "pd_" + String.format("%02d", i));
+            }
+        }
+        // a tecla depois da última rota volta a Marte
+        step(0, PanelDestDevtest::pressNextDestination);
+        step(24, mc -> PanelDestDevtest.checkDestination(mc, 0));
+        // até Io (índice 5) e o cruzeiro Júpiter → Io pela rota do painel
+        for (int i = 0; i < 5; i++) {
+            step(0, PanelDestDevtest::pressNextDestination);
+            step(8, mc -> { });
+        }
+        step(20, mc -> PanelDestDevtest.checkDestination(mc, 5));
+        step(0, mc -> {
+            for (String marker : new String[] {"end", "failed", "phase_MARS_TMI", "phase_MARS_COAST", "phase_MARS_CAPTURE_COAST", "phase_MARS_CAPTURE",
+                    "phase_MARS_ORBIT", "phase_DONE"}) {
+                FlightDevtest.forget(marker);
+            }
+            com.spacehorizons.space.flight.Planner moon = PanelDestDevtest.moonLegOfPanel();
+            PanelDestDevtest.check("rota_do_painel_tem_trecho_de_lua", moon != null && moon.destination() == SolarSystem.IO,
+                    moon == null ? "sem lua" : moon.destination().planet().id().getPath());
+            if (moon != null) {
+                MissionDevtest.goMoonCruise(mc, moon, MOON_CRUISE_ORBIT_WAIT);
+            }
+        });
+        step(80, mc -> FlightDevtest.clientCheck(mc, "pd_io em órbita de Júpiter"));
+        shot(5, "pd_io_01_jupiter_orbit");
+        cmd(1, "tick rate " + MARS_RATE);
+        marsShot("phase_MARS_TMI", "pd_io_02_injection_burn", 60_000);
+        marsShot("phase_MARS_CAPTURE_COAST", "pd_io_03_moon_soi", 120_000);
+        marsShot("phase_MARS_ORBIT", "pd_io_04_moon_orbit", 30_000);
+        tickerStep(0, waitFor("end", 6_000));
+        cmd(2, "tick rate 20");
+        step(20, mc -> FlightDevtest.clientCheck(mc, "pd_io capturado"));
+        step(40, mc -> {
+            MissionDevtest.summary();
+            PanelDestDevtest.check("cruzeiro_pela_rota_do_painel_sem_falha", !FlightDevtest.reached("failed"), "marco failed " + FlightDevtest.reached("failed"));
+            PanelDestDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * O CONTEÚDO da F5 ({@code -PshOnly=planetcontent}): receitas e itens novos (simulados no servidor), a radiação na órbita de Júpiter (foguete,
+     * teleporte: a ida é do {@code jupitertrip}) com o traje de radiação, e depois, em cada corpo novo (por {@code goto}): temperatura, nível de
+     * radiação e a conquista de primeiro pouso. Em Ceres o gerador geotérmico não gera (sem calor) e o painel solar rende ~13%; em Io o gerador
+     * geotérmico gera 16 UE/t e o jogador em sobrevivência leva dano de radiação com o traje espacial e nenhum com o de radiação.
+     */
+    private void planetContentScenario() {
+        cmd(20, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(20, "difficulty normal");
+        cmd(5, "gamerule advance_time false");
+        cmd(5, "gamerule natural_health_regeneration false");
+        cmd(5, "time set 6000");
+        cmd(5, "spacehorizons oxygen supply true");
+        step(5, mc -> {
+            PlanetContentDevtest.checkRegistry();
+            PlanetContentDevtest.checkRecipes(mc);
+        });
+        // ---- órbita de Júpiter (nível 4): o traje de radiação deixa sobrar 1 nível, só o abrigo zera
+        cmd(10, "gamemode creative");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        step(0, mc -> MissionDevtest.parkInOrbit(mc, SolarSystem.JUPITER, 5_000.0));
+        step(80, mc -> FlightDevtest.clientCheck(mc, "pc em órbita de Júpiter"));
+        suitHeatEquip("space");
+        step(5, mc -> PlanetContentDevtest.checkEffective(mc, "jupiter_orbita_traje_espacial", 3.0));
+        suitHeatEquip("radiation");
+        step(5, mc -> {
+            SuitHeatDevtest.checkGear(mc, "jupiter_traje_de_radiacao", 0, 4);
+            PlanetContentDevtest.checkEffective(mc, "jupiter_orbita_traje_de_radiacao", 1.0);
+        });
+        shot(10, "pc_01_jupiter_orbit");
+        cmd(5, "gamemode survival");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        step(0, SuitHeatDevtest::start);
+        cmd(1, "tick rate 300");
+        suitHeatWait(900, 4_000);
+        cmd(1, "tick rate 20");
+        step(5, mc -> {
+            SuitHeatDevtest.stop();
+            PlanetContentDevtest.checkRadiationHurt("jupiter_orbita", 80);
+        });
+        cmd(5, "gamemode creative");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        cmd(5, "ride @s dismount");
+        // ---- os corpos novos
+        planetContentBody("ceres", -100.0, 0.0);
+        step(0, mc -> PlanetContentDevtest.placeGenerator(mc, com.spacehorizons.content.ModBlocks.GEOTHERMAL_GENERATOR.get()));
+        step(0, SuitHeatDevtest::start);
+        suitHeatWait(60, 2_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            PlanetContentDevtest.checkGenerator(mc, "ceres_geotermico_sem_calor", 0, 0, 0);
+            PlanetContentDevtest.placeGenerator(mc, com.spacehorizons.content.ModBlocks.SOLAR_PANEL.get());
+        });
+        step(0, SuitHeatDevtest::start);
+        suitHeatWait(300, 3_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            PlanetContentDevtest.checkSolarFarFromSun(mc, "ceres", SuitHeatDevtest.ticks(), 0.02, 0.2);
+        });
+        shot(5, "pc_02_ceres_solar");
+        planetContentBody("venus", 464.0, 0.0);
+        planetContentBody("mercury", 430.0, 0.0);
+        planetContentBody("europa", -160.0, 3.0);
+        planetContentBody("ganymede", -160.0, 2.0);
+        planetContentBody("callisto", -190.0, 1.0);
+        planetContentBody("io", -150.0, 3.0);
+        // Io: o gerador geotérmico (16 UE/t com o calor do planeta)
+        step(0, mc -> PlanetContentDevtest.placeGenerator(mc, com.spacehorizons.content.ModBlocks.GEOTHERMAL_GENERATOR.get()));
+        step(0, SuitHeatDevtest::start);
+        suitHeatWait(120, 3_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            long n = SuitHeatDevtest.ticks();
+            PlanetContentDevtest.checkGenerator(mc, "io_geotermico", 16, (int) (16 * (n - 40)), (int) (16 * (n + 20)));
+        });
+        shot(5, "pc_03_io_geothermal");
+        // Io, radiação alta (3): o traje espacial deixa 2 (um golpe a cada 40 ticks); o de radiação zera
+        suitHeatEquip("space");
+        step(5, mc -> PlanetContentDevtest.checkEffective(mc, "io_traje_espacial", 2.0));
+        cmd(5, "gamemode survival");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        step(0, SuitHeatDevtest::start);
+        suitHeatWaitHits(5, 3_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            PlanetContentDevtest.checkRadiationHurt("io_traje_espacial", 40);
+        });
+        cmd(5, "gamemode creative");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        suitHeatEquip("radiation");
+        step(5, mc -> {
+            SuitHeatDevtest.checkGear(mc, "io_traje_de_radiacao", 0, 4);
+            PlanetContentDevtest.checkEffective(mc, "io_traje_de_radiacao", 0.0);
+        });
+        cmd(5, "gamemode survival");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        step(0, SuitHeatDevtest::start);
+        cmd(1, "tick rate 300");
+        suitHeatWait(1_200, 5_000);
+        cmd(1, "tick rate 20");
+        step(5, mc -> {
+            SuitHeatDevtest.stop();
+            PlanetContentDevtest.checkNoHurt("io_1200_ticks", 1_200);
+        });
+        shot(10, "pc_04_io_radiation_suit");
+        cmd(5, "gamemode creative");
+        step(20, mc -> {
+            PlanetContentDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** Vai ao corpo por {@code goto}, ao meio-dia, e confere a temperatura, o nível de radiação e a conquista de primeiro pouso. */
+    private void planetContentBody(String body, double celsius, double level) {
+        cmd(20, "spacehorizons goto " + body);
+        cmd(150, "time set 6000");
+        step(100, mc -> PlanetContentDevtest.checkBody(mc, body, celsius, level));
     }
 
     /** Log do céu de uma lua de Júpiter: o diâmetro aparente de Júpiter e das outras luas (para o print e para a conferência de que Júpiter é visível). */

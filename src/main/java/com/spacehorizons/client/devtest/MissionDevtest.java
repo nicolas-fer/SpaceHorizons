@@ -161,6 +161,23 @@ final class MissionDevtest {
         goFrom(mc, MissionPilot.Phase.MARS_LEO_WAIT, true);
     }
 
+    /** Põe o foguete do jogador (abastecido) em órbita circular baixa de {@code body}, por teleporte; o autoteste do painel parte dali. */
+    static void parkInOrbit(Minecraft mc, SolarSystem.Body body, double altitude) {
+        MinecraftServer server = mc.getSingleplayerServer();
+        if (server == null) {
+            SpaceHorizons.LOGGER.warn("{}sem servidor integrado", TAG);
+            return;
+        }
+        server.execute(() -> {
+            try {
+                placeInCircularOrbit(server, body, altitude);
+            } catch (RuntimeException e) {
+                SpaceHorizons.LOGGER.error(TAG + "pôr em órbita falhou", e);
+                FlightDevtest.mark("failed");
+            }
+        });
+    }
+
     /**
      * Teleporta o foguete do jogador para uma órbita circular prógrada de {@code altitude} em volta de {@code body}, no ponto +X de J (eixos de
      * H) e com o tanque cheio, levando-o à dimensão de espaço na primeira vez (como o {@code overlap}).

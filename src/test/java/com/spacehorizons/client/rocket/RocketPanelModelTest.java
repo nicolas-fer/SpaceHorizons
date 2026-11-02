@@ -215,6 +215,16 @@ class RocketPanelModelTest {
     }
 
     @Test
+    void ceresELuasDeJupiterSaoDestinosDoPainelELuaMostraOTrechoViaJupiter() {
+        assertEquals("hud.spacehorizons.rocket.body.ceres", RocketPanelModel.destinationBodyKey(withDestination(4, 120_000.0F)));
+        assertEquals("hud.spacehorizons.rocket.body.io", RocketPanelModel.destinationBodyKey(withDestination(5, 120_000.0F)));
+        assertEquals("hud.spacehorizons.rocket.body.callisto", RocketPanelModel.destinationBodyKey(withDestination(8, 120_000.0F)));
+        assertEquals(4, RocketPanelModel.marsPlannerRows(withDestination(4, 120_000.0F)).size(), "Ceres: sem a linha do trecho via Júpiter");
+        List<Row> moon = RocketPanelModel.marsPlannerRows(withDestination(6, 120_000.0F));
+        assertEquals("hud.spacehorizons.rocket.mars.via_jupiter", moon.get(moon.size() - 1).labelKey());
+    }
+
+    @Test
     void cadaDestinoTemOSeuNomeNaTelemetriaAntigaSemDestino() {
         // a telemetria sem o destino (construtor de 27 argumentos) é a de Marte
         assertEquals(0, plain().marsDestination());

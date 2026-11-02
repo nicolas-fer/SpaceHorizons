@@ -100,5 +100,26 @@
     "clouds": true,
     "surface_density": 4.0
   },
-  "ores": []
+  "ores": [
+    {
+      "block": ["spacehorizons:niobium_ore", "minecraft:deepslate_copper_ore"],
+      "min_y": -50,
+      "max_y": 110,
+      "scale": 24.0,
+      "thickness": 0.035,
+      "gate_scale": 90.0,
+      "gate_threshold": 0.05,
+      "salt": 21
+    },
+    {
+      "block": ["spacehorizons:sulfur_ore", "minecraft:gold_ore"],
+      "min_y": -50,
+      "max_y": 110,
+      "scale": 20.0,
+      "thickness": 0.04,
+      "gate_scale": 80.0,
+      "gate_threshold": -0.05,
+      "salt": 22
+    }
+  ]
 }

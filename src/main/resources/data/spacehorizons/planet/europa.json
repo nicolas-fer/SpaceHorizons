@@ -105,5 +105,18 @@
   "atmosphere": {
     "present": false
   },
-  "ores": []
+  "ores": [
+    {
+      "block": ["spacehorizons:ice_deposit", "minecraft:packed_ice"],
+      "min_y": -50,
+      "max_y": 110,
+      "scale": 20.0,
+      "thickness": 0.045,
+      "gate_scale": 70.0,
+      "gate_threshold": -0.1,
+      "salt": 31
+    }
+  ],
+  "temperature": {"day": -160.0, "night": -160.0},
+  "radiation": {"level": 3.0}
 }

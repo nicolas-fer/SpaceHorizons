@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": "spacehorizons:rare_earth_dust",
+    "T": "spacehorizons:titanium_plate",
+    "X": "spacehorizons:raw_thorium"
+  },
+  "pattern": [
+    "RTR",
+    "XXX",
+    "RTR"
+  ],
+  "result": {
+    "id": "spacehorizons:nuclear_fuel_rod"
+  },
+  "category": "misc"
+}

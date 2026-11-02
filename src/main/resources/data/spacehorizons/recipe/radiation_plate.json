@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "spacehorizons:titanium_plate",
+    "spacehorizons:niobium_ingot",
+    "#spacehorizons:ice_feed"
+  ],
+  "result": {
+    "id": "spacehorizons:radiation_plate",
+    "count": 2
+  },
+  "category": "misc"
+}

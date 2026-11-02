@@ -23,7 +23,9 @@ public enum MachineKind {
     OXYGEN_GENERATOR(ContentIds.OXYGEN_GENERATOR, Role.CONSUMER, EnergyMath.MACHINE_CAPACITY, true),
     HELIUM3_EXTRACTOR(ContentIds.HELIUM3_EXTRACTOR, Role.CONSUMER, EnergyMath.MACHINE_CAPACITY, true),
     ELECTROLYZER(ContentIds.ELECTROLYZER, Role.CONSUMER, EnergyMath.MACHINE_CAPACITY, true),
-    LUNAR_REFINERY(ContentIds.LUNAR_REFINERY, Role.CONSUMER, EnergyMath.MACHINE_CAPACITY, true);
+    LUNAR_REFINERY(ContentIds.LUNAR_REFINERY, Role.CONSUMER, EnergyMath.MACHINE_CAPACITY, true),
+    /** F5: no fim do enum para não mudar os ordinais dos outros (o tipo é sincronizado pela posição). */
+    GEOTHERMAL_GENERATOR(ContentIds.GEOTHERMAL_GENERATOR, Role.PRODUCER, EnergyMath.PANEL_CAPACITY, false);
 
     public static final int SLOT_COUNT = 3;
     private static final MachineKind[] VALUES = values();

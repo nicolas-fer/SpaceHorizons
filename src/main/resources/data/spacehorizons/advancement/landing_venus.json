@@ -1,0 +1,28 @@
+{
+  "parent": "spacehorizons:suit_up",
+  "criteria": {
+    "landed": {
+      "trigger": "spacehorizons:body_landing",
+      "conditions": {
+        "body": "venus"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "spacehorizons:thermal_helmet"
+    },
+    "title": {
+      "translate": "advancements.spacehorizons.landing_venus.title"
+    },
+    "description": {
+      "translate": "advancements.spacehorizons.landing_venus.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "landed"
+    ]
+  ]
+}

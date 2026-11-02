@@ -1,0 +1,29 @@
+package com.spacehorizons.moonbase.energy;
+
+import com.spacehorizons.space.SolarSystem;
+
+/**
+ * Rendimento do painel solar pela distância ao sol (F5 dos planetas distantes, seção 3.9 do plano): a luz cai com o quadrado da distância, então
+ * o painel rende {@code (r_Terra / r)²} do que rende na Terra: ~190% em Vênus (0,72 UA), ~43% em Marte, ~13% em Ceres (2,77 UA) e ~3,7% em
+ * Júpiter e nas luas dele (5,2 UA). Uma lua vale o rendimento do planeta que ela orbita (a distância ao sol é a do planeta). No espaço aberto
+ * (sem planeta) o rendimento é 1, como o sol sempre alto que o painel já via ali.
+ */
+public final class SolarYield {
+    private SolarYield() {
+    }
+
+    /** O rendimento para um raio de órbita em volta do sol (blocos): {@code (raio da Terra / raio)²}. */
+    public static double forOrbitRadius(double orbitRadius) {
+        double earth = SolarSystem.EARTH.orbit().radius();
+        return orbitRadius <= 0.0 ? 1.0 : (earth / orbitRadius) * (earth / orbitRadius);
+    }
+
+    /** O rendimento no corpo {@code body}: o da órbita dele em volta do sol, ou a do pai dele se ele é uma lua. */
+    public static double forBody(SolarSystem.Body body) {
+        SolarSystem.Body b = body;
+        while (b != null && b.orbit() == null) {
+            b = b.parent();
+        }
+        return b == null ? 1.0 : forOrbitRadius(b.orbit().radius());
+    }
+}

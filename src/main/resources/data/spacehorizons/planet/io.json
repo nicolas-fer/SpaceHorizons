@@ -143,5 +143,8 @@
       "gate_threshold": 0.0,
       "salt": 11
     }
-  ]
+  ],
+  "temperature": {"day": -150.0, "night": -150.0},
+  "radiation": {"level": 3.0},
+  "geothermal": 1.0
 }

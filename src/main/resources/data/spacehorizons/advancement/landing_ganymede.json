@@ -1,0 +1,28 @@
+{
+  "parent": "spacehorizons:landing_europa",
+  "criteria": {
+    "landed": {
+      "trigger": "spacehorizons:body_landing",
+      "conditions": {
+        "body": "ganymede"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "spacehorizons:ammonia"
+    },
+    "title": {
+      "translate": "advancements.spacehorizons.landing_ganymede.title"
+    },
+    "description": {
+      "translate": "advancements.spacehorizons.landing_ganymede.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "landed"
+    ]
+  ]
+}

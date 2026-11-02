@@ -995,7 +995,7 @@ Cruzeiro Júpiter → lua em jogo, rodada de 01/11/2026 no branch `planetas-f3b`
 
 Todos dentro de ±3 b/t do plano (Io, Europa e Ganimedes em jogo; Calisto na física, com o mesmo piloto). O piloto espera a janela (até ~18.000 ticks), queima, faz quatro correções de meio de curso de milésimos de b/t e captura sem falha. Prints: `run-test/planetas-f4-prints/` (`jm_*`).
 
-**Limites**: o painel do foguete ainda não oferece a lua como destino (o `Planner.moonLeg` existe, mas `DESTINATIONS` segue com Marte, Vênus, Mercúrio e Júpiter); uma lua irmã no caminho não é tratada (a Lua da Terra é, em `crossesChild`); a ida da Terra até a órbita de Júpiter e o cruzeiro são trechos separados (o `jupitermoon` parte de teleporte).
+**Limites**: (o painel passou a oferecer as luas na F5, ver "F5: resultado") uma lua irmã no caminho não é tratada (a Lua da Terra é, em `crossesChild`); a ida da Terra até a órbita de Júpiter e o cruzeiro são trechos separados (o `jupitermoon` parte de teleporte).
 
 ## F4: resultado
 
@@ -1027,4 +1027,105 @@ Sem o jogo: `CeresSimTest` (decolagem, órbita de 3.605 x 3.371, pouso), `Planet
 - **Piso de 0,05 g para o jogador a pé** (ver acima); alternativa: gravidade real e uma regra própria de velocidade mínima (mixin na regra dos 0,003).
 - **Teto de salto de 7 blocos** (a altura de um salto na Lua); a queda não tem teto próprio além do multiplicador 0,029.
 
-**Pendências**: o `Planner` Terra → Ceres e a ida do foguete (a órbita e a fase já existem; falta medir o arco de queima e pôr o destino no painel); os pontos brilhantes de sal estão em todo fundo de cratera, não em 2 a 3 crateras grandes (Occator); o gelo está nas calotas polares, não em crateras sombreadas; sem o propulsor do traje (F5); texturas dos blocos vanilla e do disco são provisórias (arte só pela skill `minecraft-entity`, com escolha do usuário).
+**Pendências**: (o `Planner` Terra → Ceres e o destino no painel saíram na F5, ver "F5: resultado"); os pontos brilhantes de sal estão em todo fundo de cratera, não em 2 a 3 crateras grandes (Occator); o gelo está nas calotas polares, não em crateras sombreadas; sem o propulsor do traje (F5); texturas dos blocos vanilla e do disco são provisórias (arte só pela skill `minecraft-entity`, com escolha do usuário).
+
+## F5: resultado
+
+Painel de missão com Ceres e as luas de Júpiter (parte A) e o conteúdo da F5 (parte B), rodada de 01/11/2026 no branch `planetas-f5` (a partir do
+`main` com a F3 e a F4 mescladas), cubo (`-PshPreset=cube`), um cliente por vez. **Arte: nenhuma textura nova foi criada**; os ids que precisam dela
+estão em `docs/F5_IDS.md` (22 texturas novas), com a textura provisória de cada um apontada pelo JSON do modelo.
+
+### Parte A: o painel
+
+- **`Planner.EARTH_TO_CERES`**: destino externo como Marte (margem de injeção fixa), a 2,77 UA, prazo de previsão de 400.000 ticks. Arco de
+  queima medido varrendo o solver com a fase ideal e a ±2°: de 140° a 210° há solução; guardado **150° a 205°**, onde o periastro (3.400 de
+  altitude) cai dentro da tolerância de 5% em toda a janela. Injeção de **30,64 b/t** (mesma de Marte e Júpiter), voo previsto de 118.000 a
+  162.000 ticks, janela sinódica de 306.478 ticks.
+- **`Planner.Route`** (`ROUTES`): cada destino do painel é uma rota com o corpo final, o trecho Terra → planeta do sol (`first`) e, nas luas, o
+  cruzeiro planeta → lua (`moon`, `Planner.moonLeg`). `DESTINATIONS` continua sendo o primeiro trecho de cada rota (a telemetria `mars*` e o byte
+  de destino não mudam de formato). Ordem da tecla N: **Marte, Vênus, Mercúrio, Júpiter, Ceres, Io, Europa, Ganimedes, Calisto**. Com destino numa
+  lua o painel mostra o corpo final no título e o plano do primeiro trecho (Júpiter), mais a linha "Primeiro trecho: Júpiter (depois o cruzeiro à
+  lua)"; a missão encadeia Terra → Júpiter → lua (`Route.legs()`).
+- **Autoteste `paineldest`** (`PanelDestDevtest`): o foguete M vai a órbita baixa da Terra por teleporte e a tecla de destino (a borda
+  `FLAG_NEXT_DESTINATION` do pacote de controle, tratada no servidor) percorre as 9 rotas; para cada uma o cliente confere a telemetria recebida
+  (índice, corpo do painel, plano do primeiro trecho, linha "via Júpiter" e rota encadeada) e o servidor o destino guardado no foguete. Com a lua
+  Io escolhida no painel, o cruzeiro Júpiter → Io é voado com o **segundo trecho da própria rota do painel** (a ida Terra → Júpiter já é o
+  `jupitertrip`; por isso parte de teleporte em órbita de Júpiter). Resultado: 60/0 em 2 min 24 s.
+- JUnit: `PlannerRotasTest` (4: ordem das rotas, luas encadeiam Terra → Júpiter → lua, solver de Ceres acerta o periastro em todo o arco, janela e
+  Δv sugerido), `RocketPanelModelTest` (linha via Júpiter), `RocketTelemetryBuilderTest` (índices que dão a volta com 9 destinos).
+
+### Parte B: o conteúdo
+
+**Materiais, minérios e depósitos** (`ContentIds`, `ModItems`, `ModBlocks`; veios pelo gerador de planetas, `"ores"` do JSON; a densidade foi
+medida por amostragem em `OuterBodiesVeinsTest`: 0,5% a 1,4% dos blocos do subsolo):
+
+| Corpo | Veios (bloco → o que dá) | Observação |
+|---|---|---|
+| Vênus | `niobium_ore` → `raw_niobium`; `sulfur_ore` → `sulfur` | tesserae e crosta |
+| Mercúrio | `mercury_thorium_ore` → `raw_thorium` | o bloco já estava no JSON com reserva de ferro |
+| Io | `sulfur_ore` → `sulfur` | o bloco já estava no JSON com reserva de ouro |
+| Europa, Calisto | `ice_deposit` → `water_ice` | `water_ice` entra na tag `ice_feed` (eletrolisador, refinaria lunar, gerador de oxigênio) |
+| Ganimedes | `ice_deposit` e `ammonia_ice_ore` → `ammonia` | |
+| Ceres | `ice_deposit` e `salt_deposit` → `salt_crystals` | os sais de `white_concrete` da F4 seguem na superfície |
+
+Usos (provisórios, receitas em `data/spacehorizons/recipe/`): `niobium_ingot` (forno e alto-forno, de bruto e de minério) faz a **bobina
+supercondutora** (`superconductor_coil_from_niobium`, 2 por receita, no lugar do cobre), a **placa de radiação** e o **gerador geotérmico**;
+`raw_thorium` faz a **barra nuclear** com 4 de pó de terras raras em vez de 6 e sem pó de pedra luminosa (`nuclear_fuel_rod_from_thorium`);
+`sulfur` + `salt_crystals` + carvão vegetal fazem 3 de pólvora; `ammonia` faz 3 de farinha de osso.
+
+**Traje de radiação e dano de radiação (D11)** (`SuitRadiation`, `RadiationField`, `RadiationSuit`, `SuitSetup.radiationTick`):
+
+- Nível de radiação por corpo (a tabela 3.9; campo `"radiation": {"level": N}` do JSON): **Calisto 1** (baixa), **Ganimedes 2** (média), **Io e
+  Europa 3** (alta); Mercúrio, Vênus, Ceres, Marte e Lua 0. **Órbita de Júpiter 4** (muito alta): sem JSON (D6), o cinturão vale 4 até 1.500.000
+  blocos do centro e cai com o inverso do quadrado depois; dentro da esfera de uma lua vale o nível dela. No espaço o corpo vem da física de voo do
+  foguete (ou da nave, em pé no convés) em que o jogador está.
+- Blindagem: peça do traje espacial ou térmico vale 1 (completo, na proporção dos pesos 15/40/30/15%), peça do **traje de radiação** vale 3, sala
+  selada e pressurizada vale 2. O que sobra do nível fere: meio coração a cada 80/sobra ticks (no mínimo 20), tipo de dano
+  `spacehorizons:radiation` (passa pela armadura, como o vácuo e o calor). Traje espacial completo cobre Calisto; o de radiação cobre Io e Europa;
+  na órbita de Júpiter sobra 1 mesmo com o traje de radiação (só uma sala selada zera).
+- **Temperatura** (já existia o `SuitHeat` e o traje térmico, sem mudança): os JSONs ganharam a `temperature` dos corpos frios — Io −150, Europa
+  −160, Ganimedes −160, Calisto −190, Ceres −100 °C —; o calor só fere acima de 60 °C, e o frio do vácuo continua sendo do traje espacial completo.
+- Receitas do traje de radiação (sem forma, provisórias): 1 peça do traje espacial + 2/4/3/2 placas de radiação (capacete/peitoral/calças/botas);
+  a **placa de radiação** (2 por receita) é 1 placa de titânio + 1 lingote de nióbio + 1 item de `ice_feed` (o hidrogênio do gelo é o escudo).
+  A receita do traje térmico **não mudou** (1 peça do traje + 2 placas de titânio, sem forma; segue provisória).
+
+**Energia** (`SolarYield`, `EnergyMath.solarEnergy`, `MachineKind.GEOTHERMAL_GENERATOR`):
+
+- **Painel solar com rendimento pela distância ao sol**: `(raio da Terra / raio da órbita)²` — Vênus **~193%**, Marte ~43%, **Ceres ~13%**,
+  **Júpiter e luas ~3,7%**, Mercúrio ~667%; uma lua vale o planeta que orbita. Antes todo painel dava o mesmo (só dependia da altura do sol). A
+  fração que não cabe num tick fica guardada no bloco e soma ao seguinte (em Júpiter, 1 UE a cada ~3 ticks).
+- **Gerador geotérmico** (`geothermal_generator`): produtor como o painel (a adjacência leva a energia), **16 UE/t** com calor 1 (o dobro do painel
+  a pino), sem depender do sol. O calor é o `"geothermal"` do JSON do planeta (**Io = 1**, tidal) mais 1 se há lava ou bloco de magma encostado;
+  máximo 2.
+- **Coletor de hélio-3 em órbita de Júpiter (D12)**: opcional, **não feito** (pendência).
+
+**Conquistas** (`landing_<corpo>`, gatilho próprio `spacehorizons:body_landing`, a cada segundo de pé na superfície do corpo): Vênus → Mercúrio →
+Ceres → Io → Europa → Ganimedes → Calisto, em cadeia a partir de `suit_up`; mais uma conquista de receita para cada receita nova.
+
+**História**: o plano não traz texto para o trecho do sistema externo (a F5 pede "trecho da história ligado ao sistema externo, se houver"); **não
+foi escrito** e fica como pendência (nenhuma lore inventada).
+
+### Autoteste `planetcontent` (`PlanetContentDevtest`): 64/0 em 3 min 34 s
+
+Receitas e itens (registro, 17 receitas simuladas no servidor com o gerenciador de verdade, fundição de nióbio no forno e no alto-forno); radiação
+na órbita de Júpiter com o traje de radiação (11 golpes em 929 ticks, esperado ~11,6); em cada corpo novo (`goto`): dimensão, temperatura, nível
+de radiação e a conquista de primeiro pouso concedida; Ceres: gerador geotérmico sem calor (0 UE/t) e painel solar com ~13% da Terra; Io: gerador
+geotérmico a 16 UE/t e o dano de radiação com o traje espacial (um golpe a cada 40 ticks) e nenhum em 1.200 ticks com o traje de radiação.
+
+### Decisões provisórias (registradas em "Decisões em aberto" do `STATUS.md`)
+
+- Escala e pesos da radiação (níveis 1 a 4, blindagem 1/3/2, dano de meio coração a cada 80/sobra ticks, cinturão de Júpiter 4 até 1.500.000).
+- Receitas do traje de radiação, da placa de radiação, da bobina de nióbio (2 por receita), da barra de tório (4 de terras raras), do gerador
+  geotérmico, da pólvora e da farinha de osso.
+- Gerador geotérmico a 16 UE/t (dobro do painel); `geothermal` 1 em Io.
+- Temperaturas dos corpos frios (as da tabela 3.9, iguais de dia e de noite).
+- A receita do traje térmico (1 peça do traje + 2 placas de titânio) segue provisória.
+
+### Pendências
+
+- Arte dos 22 ids de `docs/F5_IDS.md` (e a do traje térmico, da F2) pela skill `minecraft-entity`, com escolha do usuário.
+- Coletor de hélio-3 da órbita de Júpiter (D12, opcional) e o trecho da história do sistema externo (o plano não tem texto).
+- A ida Terra → Ceres e Terra → Júpiter → lua, de ponta a ponta, não foi voada em jogo numa sessão só: Ceres tem o solver provado em JUnit (arco
+  inteiro, a ±2° de fase) e o pouso no `ceres`; a lua tem o cruzeiro no `paineldest`/`jupitermoon` e a ida a Júpiter no `jupitertrip`.
+- A radiação em nave com sala selada só vale se o jogador está dentro de uma sala pressurizada do gerador de oxigênio; o convés da nave sem essa
+  sala não blinda. EVA solta (jogador livre) lê o corpo da nave só se for tripulante do convés; fora dela o nível é 0.

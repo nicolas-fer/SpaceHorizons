@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "N": "spacehorizons:niobium_ingot",
+    "R": "spacehorizons:rare_earth_dust",
+    "T": "spacehorizons:titanium_plate"
+  },
+  "pattern": [
+    "NRN",
+    "RTR",
+    "NRN"
+  ],
+  "result": {
+    "id": "spacehorizons:superconductor_coil",
+    "count": 2
+  },
+  "category": "misc"
+}

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:blasting",
+  "cookingtime": 100,
+  "experience": 0.7,
+  "group": "niobium_ingot",
+  "ingredient": "spacehorizons:niobium_ore",
+  "result": {
+    "id": "spacehorizons:niobium_ingot"
+  },
+  "category": "misc"
+}

@@ -8,6 +8,7 @@ import com.spacehorizons.story.JournalEntryItem;
 import com.spacehorizons.survival.fuel.FuelCanisterItem;
 import com.spacehorizons.survival.oxygen.OxygenAmounts;
 import com.spacehorizons.survival.oxygen.OxygenTankItem;
+import com.spacehorizons.survival.suit.RadiationSuit;
 import com.spacehorizons.survival.suit.SpaceSuit;
 import com.spacehorizons.survival.suit.ThermalSuit;
 
@@ -71,6 +72,26 @@ public final class ModItems {
             Item::new, props -> props.humanoidArmor(ThermalSuit.material(), ArmorType.LEGGINGS));
     public static final DeferredItem<Item> THERMAL_BOOTS = ITEMS.registerItem(ContentIds.THERMAL_BOOTS,
             Item::new, props -> props.humanoidArmor(ThermalSuit.material(), ArmorType.BOOTS));
+
+    // Traje de radiação (F5): as quatro peças valem como traje espacial e blindam a radiação (survival.suit.SuitRadiation)
+    public static final DeferredItem<Item> RADIATION_HELMET = ITEMS.registerItem(ContentIds.RADIATION_HELMET,
+            Item::new, props -> props.humanoidArmor(RadiationSuit.material(), ArmorType.HELMET));
+    public static final DeferredItem<Item> RADIATION_CHESTPLATE = ITEMS.registerItem(ContentIds.RADIATION_CHESTPLATE,
+            Item::new, props -> props.humanoidArmor(RadiationSuit.material(), ArmorType.CHESTPLATE));
+    public static final DeferredItem<Item> RADIATION_LEGGINGS = ITEMS.registerItem(ContentIds.RADIATION_LEGGINGS,
+            Item::new, props -> props.humanoidArmor(RadiationSuit.material(), ArmorType.LEGGINGS));
+    public static final DeferredItem<Item> RADIATION_BOOTS = ITEMS.registerItem(ContentIds.RADIATION_BOOTS,
+            Item::new, props -> props.humanoidArmor(RadiationSuit.material(), ArmorType.BOOTS));
+
+    // Materiais do sistema externo (F5; docs/F5_IDS.md)
+    public static final DeferredItem<Item> SULFUR = ITEMS.registerSimpleItem(ContentIds.SULFUR);
+    public static final DeferredItem<Item> RAW_NIOBIUM = ITEMS.registerSimpleItem(ContentIds.RAW_NIOBIUM);
+    public static final DeferredItem<Item> NIOBIUM_INGOT = ITEMS.registerSimpleItem(ContentIds.NIOBIUM_INGOT);
+    public static final DeferredItem<Item> RAW_THORIUM = ITEMS.registerSimpleItem(ContentIds.RAW_THORIUM);
+    public static final DeferredItem<Item> WATER_ICE = ITEMS.registerSimpleItem(ContentIds.WATER_ICE);
+    public static final DeferredItem<Item> AMMONIA = ITEMS.registerSimpleItem(ContentIds.AMMONIA);
+    public static final DeferredItem<Item> SALT_CRYSTALS = ITEMS.registerSimpleItem(ContentIds.SALT_CRYSTALS);
+    public static final DeferredItem<Item> RADIATION_PLATE = ITEMS.registerSimpleItem(ContentIds.RADIATION_PLATE);
 
     /**
      * BlockItem do tanque de foguete, com tooltip da carga. Registrado aqui (e não em ModBlocks, que registra os

@@ -211,10 +211,10 @@ public final class RocketPanelModel {
         return rows;
     }
 
-    /** A chave do nome (corpo) do destino que o planejador interplanetário do painel mostra: Marte, Vênus ou Mercúrio ({@code hud...rocket.body.<id>}). */
+    /** A chave do nome (corpo) do destino que o planejador interplanetário do painel mostra: o corpo FINAL da rota (Marte, Vênus, Mercúrio, Júpiter, Ceres ou uma lua de Júpiter; {@code hud...rocket.body.<id>}). */
     public static String destinationBodyKey(@Nullable RocketTelemetryPayload t) {
         int index = t == null ? 0 : t.marsDestination();
-        return "hud.spacehorizons.rocket.body." + Planner.destinationAt(index).destination().planet().id().getPath();
+        return "hud.spacehorizons.rocket.body." + Planner.routeAt(index).target().planet().id().getPath();
     }
 
     /**
@@ -235,6 +235,10 @@ public final class RocketPanelModel {
                 rows.add(new Row("hud.spacehorizons.rocket.mars.flight", time(t.marsTransferTicks()), Tone.NORMAL));
                 rows.add(new Row("hud.spacehorizons.rocket.mars.next", t.marsBurnNow() ? "0" : Float.isNaN(t.marsTimeToBurn()) ? NONE : time(t.marsTimeToBurn()),
                         t.marsBurnNow() ? Tone.GOOD : Tone.NORMAL));
+                if (Planner.routeAt(t.marsDestination()).viaPlanet()) {
+                    // a missão encadeia Terra → Júpiter → lua: o plano acima é o do primeiro trecho
+                    rows.add(new Row("hud.spacehorizons.rocket.mars.via_jupiter", "", Tone.NORMAL));
+                }
             }
             case WRONG_DIRECTION -> rows.add(new Row("hud.spacehorizons.rocket.planner.wrong_direction", "", Tone.WARN));
             case NOT_IN_ORBIT -> {

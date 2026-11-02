@@ -86,6 +86,11 @@ final class SuitHeatDevtest {
         return hits;
     }
 
+    /** O tipo (msgId) do último dano observado; vazio se nenhum. */
+    static String lastType() {
+        return lastType;
+    }
+
     private static void sample(MinecraftServer server) {
         if (!watching || server.getPlayerList().getPlayers().isEmpty()) {
             return;
