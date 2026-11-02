@@ -244,7 +244,7 @@ final class MoonbaseDevtest {
             MoonBlockEntity gen = be(level, at(room, 5, 2, 2));
             MoonBlockEntity battery = be(level, at(room, 5, 3, 2));
             MoonBlockEntity panel = be(level, at(room, 3, 4, 2));
-            check("painel_gera_ao_meio_dia", panel.generation() > 0, "geração=" + panel.generation() + " UE/t");
+            check("painel_gera_ao_meio_dia", panel.generation() > 0, "geração=" + panel.generation() + " FE/t");
             check("bateria_carregou_pelos_cabos", battery.energy() > 0 || gen.energy() > 0,
                     "bateria=" + battery.energy() + " gerador=" + gen.energy());
             check("gerador_pressurizou", gen.status() == MachineStatus.PRESSURIZED && gen.pressure() >= 500,
@@ -359,7 +359,7 @@ final class MoonbaseDevtest {
                     "hélio-3=" + FuelCanisterItem.getFuel(he3) + " regolito restante=" + extractor.getItem(0).getCount());
             check("gelo_consumido", electrolyzer.getItem(0).isEmpty() && refinery.getItem(0).isEmpty(),
                     "eletrolisador=" + electrolyzer.getItem(0).getCount() + " refinaria=" + refinery.getItem(0).getCount());
-            SpaceHorizons.LOGGER.info(TAG + "bateria da fábrica={} UE; situações: eletrolisador={} refinaria={} extrator={}", battery.energy(),
+            SpaceHorizons.LOGGER.info(TAG + "bateria da fábrica={} FE; situações: eletrolisador={} refinaria={} extrator={}", battery.energy(),
                     electrolyzer.status(), refinery.status(), extractor.status());
         });
     }

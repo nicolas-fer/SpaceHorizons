@@ -5,7 +5,7 @@ package com.spacehorizons.moonbase.room;
  * cada {@link #SCAN_INTERVAL_TICKS} ticks e chama {@link #step} uma vez por varredura.
  *
  * Unidades: pressão de 0 a {@link #MAX_PRESSURE} (por mil); oxigênio em "ticks de respiração" (a unidade dos tanques, ver
- * {@code OxygenMath}); energia em UE.
+ * {@code OxygenMath}); energia em FE.
  * <ul>
  *   <li>Sala SELADA, com energia e oxigênio no gerador: a pressão sobe {@link #FILL_PER_SCAN} por varredura (5 s até encher).
  *       O ar respirável vale a partir de {@link #BREATHABLE_MIN}.</li>
@@ -27,7 +27,7 @@ public final class RoomPressure {
     public static final int STARVE_DECAY_PER_SCAN = 10;
     /** Células de ar por unidade de oxigênio gasta por varredura. */
     public static final int CELLS_PER_OXYGEN = 20;
-    /** Energia por varredura enquanto a sala está sendo mantida (4 UE/t). */
+    /** Energia por varredura enquanto a sala está sendo mantida (4 FE/t). */
     public static final int POWER_PER_SCAN = 40;
     /** Capacidade do reservatório interno de oxigênio do gerador (dois tanques pequenos). */
     public static final int BUFFER_CAPACITY = 4_800;

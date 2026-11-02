@@ -1,22 +1,22 @@
 package com.spacehorizons.moonbase.energy;
 
 /**
- * Regras puras da energia da base lunar (sem Minecraft), testáveis sem iniciar o jogo. Unidade: UE (unidade de energia).
+ * Regras puras da energia da base lunar (sem Minecraft), testáveis sem iniciar o jogo. Unidade: FE (Forge Energy, 1 FE = 1 unidade antiga, sem conversão).
  *
  * Modelo (docs/PLANO_SOBREVIVENCIA.md, "Etapa 4"): não há rede com dono nem cálculo global. Cada bloco de energia guarda o
- * seu número de UE e, a cada tick, EMPURRA energia para os vizinhos por face ({@link #flow}); o cabo é só um bloco de
+ * seu número de FE e, a cada tick, EMPURRA energia para os vizinhos por face ({@link #flow}); o cabo é só um bloco de
  * passagem. Não há varredura de grafo nem cache para invalidar: ligar ou desligar um bloco muda o fluxo no tick seguinte.
  * A energia se conserva: cada transferência tira de um e põe no outro.
  *
  * Papéis ({@link Role}): painel produz e nunca recebe; bateria e cabo guardam e passam adiante; máquina só consome.
  */
 public final class EnergyMath {
-    /** UE gerados por tick por um painel solar com o sol a pino (8 UE/t = 160 UE/s). */
+    /** FE gerados por tick por um painel solar com o sol a pino (8 FE/t = 160 FE/s). */
     public static final int PANEL_OUTPUT_PER_TICK = 8;
     /** Abaixo desta altura do sol (seno da elevação) o painel não gera nada (sol quase no horizonte). */
     public static final double PANEL_MIN_SUN = 0.05;
     public static final int PANEL_CAPACITY = 400;
-    /** Bateria: 200.000 UE = 25.000 ticks de um painel (21 min de sol a pino). */
+    /** Bateria: 200.000 FE = 25.000 ticks de um painel (21 min de sol a pino). */
     public static final int BATTERY_CAPACITY = 200_000;
     /** Cabo: capacidade grande o bastante para a diferença que a equalização exige por trecho ser uma fração pequena (cadeias longas não estrangulam). */
     public static final int CABLE_CAPACITY = 1_000;
@@ -72,7 +72,7 @@ public final class EnergyMath {
     }
 
     /**
-     * Geração de um painel neste tick, em UE. {@code sunUp} é a altura do sol no lugar (seno da elevação, de -1 a 1) e
+     * Geração de um painel neste tick, em FE. {@code sunUp} é a altura do sol no lugar (seno da elevação, de -1 a 1) e
      * {@code seesSky} diz se nada cobre o painel. Sem céu ou com o sol abaixo de {@link #PANEL_MIN_SUN}: zero.
      */
     public static int solarOutput(double sunUp, boolean seesSky) {
@@ -83,9 +83,9 @@ public final class EnergyMath {
     }
 
     /**
-     * Geração de um painel neste tick, em UE (fração), com o rendimento pela distância ao sol {@code yield} ({@link SolarYield}: 1 na Terra,
+     * Geração de um painel neste tick, em FE (fração), com o rendimento pela distância ao sol {@code yield} ({@link SolarYield}: 1 na Terra,
      * ~0,037 em Júpiter, ~1,9 em Vênus). Sem céu ou com o sol abaixo de {@link #PANEL_MIN_SUN}: zero. O painel guarda a fração que sobra e a soma
-     * ao tick seguinte, então em Júpiter ele gera 1 UE a cada ~3 ticks em vez de zero.
+     * ao tick seguinte, então em Júpiter ele gera 1 FE a cada ~3 ticks em vez de zero.
      */
     public static double solarEnergy(double sunUp, boolean seesSky, double yield) {
         if (!seesSky || sunUp < PANEL_MIN_SUN) {
@@ -94,12 +94,12 @@ public final class EnergyMath {
         return PANEL_OUTPUT_PER_TICK * Math.min(1.0, sunUp) * Math.max(0.0, yield);
     }
 
-    /** UE por tick de um gerador geotérmico com calor 1 (o dobro do painel a pino: sem depender do sol, também de noite). */
+    /** FE por tick de um gerador geotérmico com calor 1 (o dobro do painel a pino: sem depender do sol, também de noite). */
     public static final int GEOTHERMAL_OUTPUT_PER_TICK = 16;
     /** Calor máximo contado (planeta mais lava ao lado): o gerador não rende mais que o dobro. */
     public static final double GEOTHERMAL_MAX_HEAT = 2.0;
 
-    /** Geração do gerador geotérmico neste tick (UE), com o calor {@code heat} (a soma do planeta e da lava ao lado, no máximo {@value #GEOTHERMAL_MAX_HEAT}). */
+    /** Geração do gerador geotérmico neste tick (FE), com o calor {@code heat} (a soma do planeta e da lava ao lado, no máximo {@value #GEOTHERMAL_MAX_HEAT}). */
     public static int geothermalOutput(double heat) {
         return (int) Math.round(GEOTHERMAL_OUTPUT_PER_TICK * Math.max(0.0, Math.min(GEOTHERMAL_MAX_HEAT, heat)));
     }

@@ -51,7 +51,7 @@ public enum MachineKind {
         return role;
     }
 
-    /** Capacidade de energia em UE. */
+    /** Capacidade de energia em FE. */
     public int capacity() {
         return capacity;
     }

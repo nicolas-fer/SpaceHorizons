@@ -170,25 +170,26 @@ por `tools/gen_moonbase_placeholders.py` (recolor); autoteste `-PshOnly=moonbase
   portas abertas vazam. Abrir a porta ou quebrar um bloco é visto na varredura seguinte (até 0,5 s).
 - Pressão 0 a 1.000: sobe 100 por varredura (5 s até 50%, que já é respirável), cai 200 por varredura com vazamento (fora do ar respirável em
   1,5 s) e 10 por varredura se faltar energia ou oxigênio (50 s). Manter a sala custa 1 de oxigênio por 20 células por varredura (75 células =
-  6/s: um tanque pequeno dura 6,7 min, um gelo 3,3 min) e 4 UE/t.
+  6/s: um tanque pequeno dura 6,7 min, um gelo 3,3 min) e 4 FE/t.
 - Dentro de uma sala respirável o jogador **não está no vácuo** (`OxygenSetup.isInVacuum`): não gasta tanque, não precisa de capacete e não
   congela. As salas ativas ficam em `PressurizedRooms` (não salvas; refeitas na primeira varredura).
 - O gerador se alimenta de tanques de oxigênio (slot, 24/tick) e de gelo (1 gelo = 1.200 de oxigênio), reservatório de 4.800.
 
 ### Energia simples
-Sem rede global: cada bloco guarda um número de UE e **empurra aos vizinhos por face** a cada tick (`EnergyMath.flow`); o cabo só estende. Papéis:
-painel (produz, nunca recebe), bateria e cabo (guardam e passam; entre si equalizam a fração), máquina (só consome). 200 UE/tick por face.
-- Painel solar: até 8 UE/t com o sol a pino (altura do sol do `SunModel` no lugar, reavaliada a cada segundo) e céu livre; zero à noite. O dia
-  lunar dura 8 dias do jogo, então a noite lunar é longa: bateria (200.000 UE) e vários painéis.
-- Máquinas: buffer de 4.000 UE. Eletrolisador 20 UE/t, refinaria lunar 30 UE/t, extrator 10 UE/t.
+Sem rede global: cada bloco guarda um número de FE e **empurra aos vizinhos por face** a cada tick (`EnergyMath.flow`); o cabo só estende. Papéis:
+**Unidade: FE (Forge Energy), 1 FE = 1 unidade antiga (a NBT `energy` não mudou). Os blocos expõem `Capabilities.Energy.BLOCK` (API de transferência do NeoForge 26.3: `EnergyHandler` + `Transaction`, classe `MoonEnergyHandler`): painel e gerador só extraem, bateria e cabo extraem e recebem, máquinas só recebem, até 200 FE por chamada. Painel, gerador, bateria e cabo também empurram FE para vizinhos de outros mods que exponham a capability (`MoonBlockEntity#pushToForeign`, só sai o que o vizinho aceitou). Sem lib externa: a API embutida cobre o caso.**
+painel (produz, nunca recebe), bateria e cabo (guardam e passam; entre si equalizam a fração), máquina (só consome). 200 FE/tick por face.
+- Painel solar: até 8 FE/t com o sol a pino (altura do sol do `SunModel` no lugar, reavaliada a cada segundo) e céu livre; zero à noite. O dia
+  lunar dura 8 dias do jogo, então a noite lunar é longa: bateria (200.000 FE) e vários painéis.
+- Máquinas: buffer de 4.000 FE. Eletrolisador 20 FE/t, refinaria lunar 30 FE/t, extrator 10 FE/t.
 - Clicar em painel, bateria e cabo mostra a energia na barra de ação.
 
 ### Recursos lunares e combustível
 | De | Para | Máquina | Tempo / energia |
 |---|---|---|---|
-| gelo lunar (1) | 500 mB de hidrogênio (galão) + 1.200 de oxigênio (tanque) | eletrolisador | 100 ticks, 20 UE/t |
-| gelo lunar (1) | 400 mB de combustível químico do Tier 1 (galão) | refinaria lunar | 120 ticks, 30 UE/t |
-| regolito (1 bloco) | 250 mB de hélio-3 (galão) | extrator de hélio-3 (só na Lua) | 40 ticks, 10 UE/t |
+| gelo lunar (1) | 500 mB de hidrogênio (galão) + 1.200 de oxigênio (tanque) | eletrolisador | 100 ticks, 20 FE/t |
+| gelo lunar (1) | 400 mB de combustível químico do Tier 1 (galão) | refinaria lunar | 120 ticks, 30 FE/t |
+| regolito (1 bloco) | 250 mB de hélio-3 (galão) | extrator de hélio-3 (só na Lua) | 40 ticks, 10 FE/t |
 - Dez gelos enchem um tanque de foguete (4.000 mB). O clique do galão no solo (125 mB) continua valendo.
 - **Gelo lunar**: veio `lunar_ice_ore` em `moon.json` com dois filtros novos do `OreVeinSpec`: `min_latitude` 55 graus e `surface_types`
   `["crater_floor"]`: só sob o fundo plano das crateras perto dos polos. Relevo da Lua inalterado. Vira o item `lunar_ice` (1 a 3, fortuna).

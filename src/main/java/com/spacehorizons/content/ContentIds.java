@@ -146,9 +146,9 @@ public final class ContentIds {
     public static final String LUNAR_ICE = "lunar_ice";
     /** Minério de gelo lunar: veios sob o fundo das crateras de latitude alta; sem toque de seda dá 1 a 3 gelos lunares. */
     public static final String LUNAR_ICE_ORE = "lunar_ice_ore";
-    /** Painel solar: gera UE só com o sol alto e o céu livre. */
+    /** Painel solar: gera FE só com o sol alto e o céu livre. */
     public static final String SOLAR_PANEL = "solar_panel";
-    /** Bateria: guarda 200.000 UE. */
+    /** Bateria: guarda 200.000 FE. */
     public static final String BATTERY = "battery";
     /** Cabo de energia: estende a adjacência entre painéis, baterias e máquinas. */
     public static final String POWER_CABLE = "power_cable";
