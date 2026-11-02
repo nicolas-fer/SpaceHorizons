@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "spacehorizons:item/titanium_plate"
+    "layer0": "spacehorizons:item/radiation_plate"
   }
 }

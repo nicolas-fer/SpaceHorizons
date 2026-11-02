@@ -1,6 +1,6 @@
 # Ids do conteúdo da F5 dos planetas distantes (contrato entre código e arte)
 
-Fixado em 01/11/2026, no mesmo formato de `docs/TIER2_IDS.md`. O código registra estes ids com texturas **provisórias** (cada modelo JSON aponta
+Fixado em 01/11/2026, no mesmo formato de `docs/TIER2_IDS.md`. **Arte feita em 02/11/2026**: as 22 texturas abaixo foram escolhidas pelo usuário e aplicadas (modelos apontam para `spacehorizons:item/<id>` e `spacehorizons:block/<id>`; o traje de radiação tem o equipment asset `radiation_suit`, `RadiationSuit.ASSET`; o fundo do gerador geotérmico usa `machine_casing`). O texto abaixo descreve o estado de 01/11/2026. O código registra estes ids com texturas **provisórias** (cada modelo JSON aponta
 para uma textura que já existe, do vanilla ou do mod; nenhum PNG novo foi criado). A arte (skill `minecraft-entity`, página de escolha no
 navegador, com o usuário escolhendo) grava os arquivos finais com os mesmos nomes e troca a textura no JSON do modelo. Números e receitas ficam
 em `docs/PLANO_PLANETAS_DISTANTES.md` ("F5: resultado"). Mudança de id: atualize este arquivo e avise os dois lados.
