@@ -387,6 +387,10 @@ public final class AutoTest {
             panelDestScenario();
             return;
         }
+        if ("planetcontent".equals(ONLY)) {
+            planetContentScenario();
+            return;
+        }
         if ("suitheat".equals(ONLY)) {
             suitHeatScenario();
             return;
@@ -7219,6 +7223,129 @@ public final class AutoTest {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    /**
+     * O CONTEÚDO da F5 ({@code -PshOnly=planetcontent}): receitas e itens novos (simulados no servidor), a radiação na órbita de Júpiter (foguete,
+     * teleporte: a ida é do {@code jupitertrip}) com o traje de radiação, e depois, em cada corpo novo (por {@code goto}): temperatura, nível de
+     * radiação e a conquista de primeiro pouso. Em Ceres o gerador geotérmico não gera (sem calor) e o painel solar rende ~13%; em Io o gerador
+     * geotérmico gera 16 UE/t e o jogador em sobrevivência leva dano de radiação com o traje espacial e nenhum com o de radiação.
+     */
+    private void planetContentScenario() {
+        cmd(20, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(20, "difficulty normal");
+        cmd(5, "gamerule advance_time false");
+        cmd(5, "gamerule natural_health_regeneration false");
+        cmd(5, "time set 6000");
+        cmd(5, "spacehorizons oxygen supply true");
+        step(5, mc -> {
+            PlanetContentDevtest.checkRegistry();
+            PlanetContentDevtest.checkRecipes(mc);
+        });
+        // ---- órbita de Júpiter (nível 4): o traje de radiação deixa sobrar 1 nível, só o abrigo zera
+        cmd(10, "gamemode creative");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        step(0, mc -> MissionDevtest.parkInOrbit(mc, SolarSystem.JUPITER, 5_000.0));
+        step(80, mc -> FlightDevtest.clientCheck(mc, "pc em órbita de Júpiter"));
+        suitHeatEquip("space");
+        step(5, mc -> PlanetContentDevtest.checkEffective(mc, "jupiter_orbita_traje_espacial", 3.0));
+        suitHeatEquip("radiation");
+        step(5, mc -> {
+            SuitHeatDevtest.checkGear(mc, "jupiter_traje_de_radiacao", 0, 4);
+            PlanetContentDevtest.checkEffective(mc, "jupiter_orbita_traje_de_radiacao", 1.0);
+        });
+        shot(10, "pc_01_jupiter_orbit");
+        cmd(5, "gamemode survival");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        step(0, SuitHeatDevtest::start);
+        cmd(1, "tick rate 300");
+        suitHeatWait(900, 4_000);
+        cmd(1, "tick rate 20");
+        step(5, mc -> {
+            SuitHeatDevtest.stop();
+            PlanetContentDevtest.checkRadiationHurt("jupiter_orbita", 80);
+        });
+        cmd(5, "gamemode creative");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        cmd(5, "ride @s dismount");
+        // ---- os corpos novos
+        planetContentBody("ceres", -100.0, 0.0);
+        step(0, mc -> PlanetContentDevtest.placeGenerator(mc, com.spacehorizons.content.ModBlocks.GEOTHERMAL_GENERATOR.get()));
+        step(0, SuitHeatDevtest::start);
+        suitHeatWait(60, 2_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            PlanetContentDevtest.checkGenerator(mc, "ceres_geotermico_sem_calor", 0, 0, 0);
+            PlanetContentDevtest.placeGenerator(mc, com.spacehorizons.content.ModBlocks.SOLAR_PANEL.get());
+        });
+        step(0, SuitHeatDevtest::start);
+        suitHeatWait(300, 3_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            PlanetContentDevtest.checkSolarFarFromSun(mc, "ceres", SuitHeatDevtest.ticks(), 0.02, 0.2);
+        });
+        shot(5, "pc_02_ceres_solar");
+        planetContentBody("venus", 464.0, 0.0);
+        planetContentBody("mercury", 430.0, 0.0);
+        planetContentBody("europa", -160.0, 3.0);
+        planetContentBody("ganymede", -160.0, 2.0);
+        planetContentBody("callisto", -190.0, 1.0);
+        planetContentBody("io", -150.0, 3.0);
+        // Io: o gerador geotérmico (16 UE/t com o calor do planeta)
+        step(0, mc -> PlanetContentDevtest.placeGenerator(mc, com.spacehorizons.content.ModBlocks.GEOTHERMAL_GENERATOR.get()));
+        step(0, SuitHeatDevtest::start);
+        suitHeatWait(120, 3_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            long n = SuitHeatDevtest.ticks();
+            PlanetContentDevtest.checkGenerator(mc, "io_geotermico", 16, (int) (16 * (n - 40)), (int) (16 * (n + 20)));
+        });
+        shot(5, "pc_03_io_geothermal");
+        // Io, radiação alta (3): o traje espacial deixa 2 (um golpe a cada 40 ticks); o de radiação zera
+        suitHeatEquip("space");
+        step(5, mc -> PlanetContentDevtest.checkEffective(mc, "io_traje_espacial", 2.0));
+        cmd(5, "gamemode survival");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        step(0, SuitHeatDevtest::start);
+        suitHeatWaitHits(5, 3_000);
+        step(0, mc -> {
+            SuitHeatDevtest.stop();
+            PlanetContentDevtest.checkRadiationHurt("io_traje_espacial", 40);
+        });
+        cmd(5, "gamemode creative");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        suitHeatEquip("radiation");
+        step(5, mc -> {
+            SuitHeatDevtest.checkGear(mc, "io_traje_de_radiacao", 0, 4);
+            PlanetContentDevtest.checkEffective(mc, "io_traje_de_radiacao", 0.0);
+        });
+        cmd(5, "gamemode survival");
+        cmd(5, "effect give @s minecraft:instant_health 1 5");
+        step(0, SuitHeatDevtest::start);
+        cmd(1, "tick rate 300");
+        suitHeatWait(1_200, 5_000);
+        cmd(1, "tick rate 20");
+        step(5, mc -> {
+            SuitHeatDevtest.stop();
+            PlanetContentDevtest.checkNoHurt("io_1200_ticks", 1_200);
+        });
+        shot(10, "pc_04_io_radiation_suit");
+        cmd(5, "gamemode creative");
+        step(20, mc -> {
+            PlanetContentDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** Vai ao corpo por {@code goto}, ao meio-dia, e confere a temperatura, o nível de radiação e a conquista de primeiro pouso. */
+    private void planetContentBody(String body, double celsius, double level) {
+        cmd(20, "spacehorizons goto " + body);
+        cmd(150, "time set 6000");
+        step(100, mc -> PlanetContentDevtest.checkBody(mc, body, celsius, level));
     }
 
     /** Log do céu de uma lua de Júpiter: o diâmetro aparente de Júpiter e das outras luas (para o print e para a conferência de que Júpiter é visível). */

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "spacehorizons:titanium_plate",
+    "N": "spacehorizons:niobium_ingot",
+    "S": "spacehorizons:steel_plate",
+    "C": "spacehorizons:basic_circuit"
+  },
+  "pattern": [
+    "PNP",
+    "SCS",
+    "PSP"
+  ],
+  "result": {
+    "id": "spacehorizons:geothermal_generator"
+  },
+  "category": "misc"
+}

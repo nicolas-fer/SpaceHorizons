@@ -31,13 +31,15 @@ import net.minecraft.resources.Identifier;
  * consegue trocá-los. Mudar um planeta é mudar o JSON e recompilar.
  */
 public record PlanetSpec(PlanetDefinition definition, int dayLengthTicks, TerrainParameters terrain, SurfaceSpec surface,
-        WaterSpec water, AtmosphereSpec atmosphere, List<OreVeinSpec> ores, Optional<ThermalSpec> temperature) {
+        WaterSpec water, AtmosphereSpec atmosphere, List<OreVeinSpec> ores, Optional<ThermalSpec> temperature, Optional<RadiationSpec> radiation,
+        double geothermal) {
 
     /** Dia do jogo (o do Overworld); vale para planetas fora do SolarSystem que não dizem outra duração. */
     public static final int DEFAULT_DAY_TICKS = 24_000;
 
     public PlanetSpec {
         ores = List.copyOf(ores);
+        require(geothermal >= 0.0 && geothermal <= 4.0, "geothermal fora de [0, 4]: " + geothermal);
         PlanetDefinition p = definition;
         require(dayLengthTicks >= 1_000 && dayLengthTicks <= 2_400_000, "day_length_ticks fora de [1000, 2400000]: " + dayLengthTicks);
         // cubo-esfera: a face tem S = C/4 blocos e S precisa alinhar a chunks (múltiplo de 16), logo C é múltiplo de 64
@@ -85,10 +87,12 @@ public record PlanetSpec(PlanetDefinition definition, int dayLengthTicks, Terrai
                 WaterSpec.CODEC.fieldOf("water").forGetter(PlanetSpec::water),
                 AtmosphereSpec.CODEC.fieldOf("atmosphere").forGetter(PlanetSpec::atmosphere),
                 OreVeinSpec.CODEC.listOf().optionalFieldOf("ores", List.of()).forGetter(PlanetSpec::ores),
-                ThermalSpec.CODEC.optionalFieldOf("temperature").forGetter(PlanetSpec::temperature))
-                .apply(i, (seed, circumference, sea, maxLat, gravity, style, day, terrain, surface, water, atmosphere, ores, temperature) ->
+                ThermalSpec.CODEC.optionalFieldOf("temperature").forGetter(PlanetSpec::temperature),
+                RadiationSpec.CODEC.optionalFieldOf("radiation").forGetter(PlanetSpec::radiation),
+                Codec.DOUBLE.optionalFieldOf("geothermal", 0.0).forGetter(PlanetSpec::geothermal))
+                .apply(i, (seed, circumference, sea, maxLat, gravity, style, day, terrain, surface, water, atmosphere, ores, temperature, radiation, geothermal) ->
                         new PlanetSpec(new PlanetDefinition(id, seed, circumference, sea, maxLat, terrain.amplitude(), style, gravity),
-                                day, terrain, surface, water, atmosphere, ores, temperature)));
+                                day, terrain, surface, water, atmosphere, ores, temperature, radiation, geothermal)));
     }
 
     /**

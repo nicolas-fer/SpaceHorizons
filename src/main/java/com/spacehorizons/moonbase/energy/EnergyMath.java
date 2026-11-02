@@ -82,6 +82,28 @@ public final class EnergyMath {
         return Math.max(1, (int) Math.round(PANEL_OUTPUT_PER_TICK * Math.min(1.0, sunUp)));
     }
 
+    /**
+     * Geração de um painel neste tick, em UE (fração), com o rendimento pela distância ao sol {@code yield} ({@link SolarYield}: 1 na Terra,
+     * ~0,037 em Júpiter, ~1,9 em Vênus). Sem céu ou com o sol abaixo de {@link #PANEL_MIN_SUN}: zero. O painel guarda a fração que sobra e a soma
+     * ao tick seguinte, então em Júpiter ele gera 1 UE a cada ~3 ticks em vez de zero.
+     */
+    public static double solarEnergy(double sunUp, boolean seesSky, double yield) {
+        if (!seesSky || sunUp < PANEL_MIN_SUN) {
+            return 0.0;
+        }
+        return PANEL_OUTPUT_PER_TICK * Math.min(1.0, sunUp) * Math.max(0.0, yield);
+    }
+
+    /** UE por tick de um gerador geotérmico com calor 1 (o dobro do painel a pino: sem depender do sol, também de noite). */
+    public static final int GEOTHERMAL_OUTPUT_PER_TICK = 16;
+    /** Calor máximo contado (planeta mais lava ao lado): o gerador não rende mais que o dobro. */
+    public static final double GEOTHERMAL_MAX_HEAT = 2.0;
+
+    /** Geração do gerador geotérmico neste tick (UE), com o calor {@code heat} (a soma do planeta e da lava ao lado, no máximo {@value #GEOTHERMAL_MAX_HEAT}). */
+    public static int geothermalOutput(double heat) {
+        return (int) Math.round(GEOTHERMAL_OUTPUT_PER_TICK * Math.max(0.0, Math.min(GEOTHERMAL_MAX_HEAT, heat)));
+    }
+
     /** Quanto cabe ainda num armazém. */
     public static int space(int energy, int capacity) {
         return Math.max(0, capacity - Math.max(0, energy));

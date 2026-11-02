@@ -1,0 +1,28 @@
+{
+  "parent": "spacehorizons:landing_ceres",
+  "criteria": {
+    "landed": {
+      "trigger": "spacehorizons:body_landing",
+      "conditions": {
+        "body": "io"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "spacehorizons:sulfur"
+    },
+    "title": {
+      "translate": "advancements.spacehorizons.landing_io.title"
+    },
+    "description": {
+      "translate": "advancements.spacehorizons.landing_io.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "landed"
+    ]
+  ]
+}

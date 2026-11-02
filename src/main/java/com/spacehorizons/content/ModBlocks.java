@@ -181,6 +181,31 @@ public final class ModBlocks {
             props -> new MoonBlock(props, MachineKind.LUNAR_REFINERY), props -> props.mapColor(MapColor.METAL).strength(3.5F)
                     .sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion().lightLevel(state -> state.getValue(MoonBlock.LIT) ? 13 : 0));
 
+    // --- F5 dos planetas distantes (docs/F5_IDS.md): minérios dos corpos externos e o gerador geotérmico ---
+
+    /** Minério de enxofre (Io e Vênus): picareta de pedra ou melhor; sem toque de seda dá enxofre. */
+    public static final DeferredBlock<Block> SULFUR_ORE = registerWithItem(ContentIds.SULFUR_ORE,
+            props -> props.mapColor(MapColor.COLOR_YELLOW).strength(3.0F, 3.0F).sound(SoundType.STONE).requiresCorrectToolForDrops());
+    /** Minério de nióbio (tesserae de Vênus): picareta de ferro ou melhor. */
+    public static final DeferredBlock<Block> NIOBIUM_ORE = registerWithItem(ContentIds.NIOBIUM_ORE,
+            props -> props.mapColor(MapColor.TERRACOTTA_YELLOW).strength(3.5F, 3.0F).sound(SoundType.STONE).requiresCorrectToolForDrops());
+    /** Minério de tório de Mercúrio: picareta de ferro ou melhor. */
+    public static final DeferredBlock<Block> MERCURY_THORIUM_ORE = registerWithItem(ContentIds.MERCURY_THORIUM_ORE,
+            props -> props.mapColor(MapColor.COLOR_GRAY).strength(3.5F, 3.0F).sound(SoundType.STONE).requiresCorrectToolForDrops());
+    /** Depósito de gelo de água (Europa, Ganimedes, Calisto, Ceres): picareta de pedra ou melhor; sem toque de seda dá gelo de água. */
+    public static final DeferredBlock<Block> ICE_DEPOSIT = registerWithItem(ContentIds.ICE_DEPOSIT,
+            props -> props.mapColor(MapColor.ICE).strength(2.5F, 3.0F).sound(SoundType.GLASS).requiresCorrectToolForDrops());
+    /** Gelo de amônia (Ganimedes): sem toque de seda dá amônia. */
+    public static final DeferredBlock<Block> AMMONIA_ICE_ORE = registerWithItem(ContentIds.AMMONIA_ICE_ORE,
+            props -> props.mapColor(MapColor.COLOR_LIGHT_BLUE).strength(2.5F, 3.0F).sound(SoundType.GLASS).requiresCorrectToolForDrops());
+    /** Depósito de sais (Ceres): sem toque de seda dá cristais de sal. */
+    public static final DeferredBlock<Block> SALT_DEPOSIT = registerWithItem(ContentIds.SALT_DEPOSIT,
+            props -> props.mapColor(MapColor.QUARTZ).strength(2.0F, 3.0F).sound(SoundType.STONE).requiresCorrectToolForDrops());
+    /** Gerador geotérmico: produtor de energia como o painel solar (a adjacência leva a energia), mas do calor de dentro. */
+    public static final DeferredBlock<MoonBlock> GEOTHERMAL_GENERATOR = registerBlockWithItem(ContentIds.GEOTHERMAL_GENERATOR,
+            props -> new MoonBlock(props, MachineKind.GEOTHERMAL_GENERATOR), props -> props.mapColor(MapColor.METAL).strength(3.5F, 4.0F)
+                    .sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion().lightLevel(state -> state.getValue(MoonBlock.LIT) ? 9 : 0));
+
     // --- História (docs/PLANO_SOBREVIVENCIA.md, "Etapa 5: a trama") ---
 
     /** Terminal de dados da trama: entrega a recompensa uma vez por jogador; picareta e a dureza das máquinas, e o registro volta no item (copy_state). */

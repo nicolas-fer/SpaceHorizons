@@ -144,8 +144,9 @@ class RocketTelemetryBuilderTest {
         assertTrue(mars.marsPhaseIdeal() != venus.marsPhaseIdeal() && venus.marsPhaseIdeal() != mercury.marsPhaseIdeal());
         assertTrue(Math.abs(mars.marsTransferTicks() - mercury.marsTransferTicks()) > 1_000.0);
         // índice fora da lista dá a volta (o byte do NBT é confiável, mas nada quebra)
-        assertEquals(1, buildFor(s, clock, 5).marsDestination());
-        assertEquals(3, buildFor(s, clock, -1).marsDestination());
+        int destinations = com.spacehorizons.space.flight.Planner.DESTINATIONS.size();
+        assertEquals(1, buildFor(s, clock, destinations + 1).marsDestination());
+        assertEquals(destinations - 1, buildFor(s, clock, -1).marsDestination());
     }
 
     @Test

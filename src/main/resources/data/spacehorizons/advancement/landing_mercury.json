@@ -1,0 +1,28 @@
+{
+  "parent": "spacehorizons:landing_venus",
+  "criteria": {
+    "landed": {
+      "trigger": "spacehorizons:body_landing",
+      "conditions": {
+        "body": "mercury"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "spacehorizons:raw_thorium"
+    },
+    "title": {
+      "translate": "advancements.spacehorizons.landing_mercury.title"
+    },
+    "description": {
+      "translate": "advancements.spacehorizons.landing_mercury.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "landed"
+    ]
+  ]
+}

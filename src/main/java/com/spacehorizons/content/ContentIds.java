@@ -111,6 +111,36 @@ public final class ContentIds {
     public static final String ION_ENGINE = "ion_engine";
     public static final String FUSION_ENGINE = "fusion_engine";
 
+    // --- F5 dos planetas distantes (docs/F5_IDS.md, o contrato com a arte; números e receitas em docs/PLANO_PLANETAS_DISTANTES.md, "F5: resultado") ---
+    /** Enxofre (item): Io e Vênus; vem do minério {@link #SULFUR_ORE}. */
+    public static final String SULFUR = "sulfur";
+    /** Nióbio bruto e lingote (Vênus): a bobina supercondutora fica mais barata com ele. */
+    public static final String RAW_NIOBIUM = "raw_niobium";
+    public static final String NIOBIUM_INGOT = "niobium_ingot";
+    /** Tório bruto (Mercúrio): a barra de combustível nuclear fica mais barata com ele. */
+    public static final String RAW_THORIUM = "raw_thorium";
+    /** Gelo de água do sistema externo (item): Europa, Ganimedes, Calisto e Ceres; alimenta o eletrolisador como o gelo lunar. */
+    public static final String WATER_ICE = "water_ice";
+    /** Amônia (Ganimedes) e cristais de sal (Ceres). */
+    public static final String AMMONIA = "ammonia";
+    public static final String SALT_CRYSTALS = "salt_crystals";
+    /** Placa de blindagem contra a radiação: base do traje de radiação. */
+    public static final String RADIATION_PLATE = "radiation_plate";
+    /** Traje de radiação: o traje espacial com blindagem (vale como traje espacial e blinda 3 níveis de radiação). */
+    public static final String RADIATION_HELMET = "radiation_helmet";
+    public static final String RADIATION_CHESTPLATE = "radiation_chestplate";
+    public static final String RADIATION_LEGGINGS = "radiation_leggings";
+    public static final String RADIATION_BOOTS = "radiation_boots";
+    /** Minérios dos corpos externos (sem toque de seda dão o item correspondente). */
+    public static final String SULFUR_ORE = "sulfur_ore";
+    public static final String NIOBIUM_ORE = "niobium_ore";
+    public static final String MERCURY_THORIUM_ORE = "mercury_thorium_ore";
+    public static final String ICE_DEPOSIT = "ice_deposit";
+    public static final String AMMONIA_ICE_ORE = "ammonia_ice_ore";
+    public static final String SALT_DEPOSIT = "salt_deposit";
+    /** Gerador geotérmico: energia constante onde há calor de dentro (Io inteira, ou ao lado de lava e blocos de magma). */
+    public static final String GEOTHERMAL_GENERATOR = "geothermal_generator";
+
     // --- Base lunar (etapa 4 da sobrevivência; docs/PLANO_SOBREVIVENCIA.md, "Etapa 4: o que foi feito/decidido") ---
     /** Gelo de água dos polos da Lua (item): vira oxigênio, hidrogênio e combustível. Vem do minério {@link #LUNAR_ICE_ORE}. */
     public static final String LUNAR_ICE = "lunar_ice";
@@ -143,7 +173,9 @@ public final class ContentIds {
             OXYGEN_TANK_SMALL, OXYGEN_TANK_LARGE,
             SPACE_HELMET, SPACE_CHESTPLATE, SPACE_LEGGINGS, SPACE_BOOTS, THERMAL_HELMET, THERMAL_CHESTPLATE, THERMAL_LEGGINGS, THERMAL_BOOTS, ROCKET_BLUEPRINT,
             RAW_TITANIUM, TITANIUM_INGOT, TITANIUM_PLATE, RARE_EARTH_DUST, HELIUM3_CANISTER, HYDROGEN_CANISTER, XENON_CANISTER,
-            NUCLEAR_FUEL_ROD, SUPERCONDUCTOR_COIL, LUNAR_ICE, JOURNAL_ENTRY);
+            NUCLEAR_FUEL_ROD, SUPERCONDUCTOR_COIL, LUNAR_ICE, JOURNAL_ENTRY,
+            SULFUR, RAW_NIOBIUM, NIOBIUM_INGOT, RAW_THORIUM, WATER_ICE, AMMONIA, SALT_CRYSTALS, RADIATION_PLATE, RADIATION_HELMET, RADIATION_CHESTPLATE,
+            RADIATION_LEGGINGS, RADIATION_BOOTS);
 
     /** Blocos (cada um tem também um BlockItem de mesmo id). */
     public static final List<String> BLOCKS = List.of(STEEL_BLOCK, REFINERY, OXYGEN_COMPRESSOR,
@@ -151,7 +183,7 @@ public final class ContentIds {
             SHIP_BRIDGE, SHIP_IMPULSE_ENGINE, SHIP_WINDOW, SHIP_SEAT, SHIP_AIRLOCK, ANTIGRAVITY_GENERATOR,
             MARS_REGOLITH, MARS_TITANIUM_ORE, TITANIUM_BLOCK, HYDROGEN_TANK, XENON_TANK, RTG_GENERATOR, NUCLEAR_ENGINE, ION_ENGINE,
             FUSION_ENGINE, LUNAR_ICE_ORE, SOLAR_PANEL, BATTERY, POWER_CABLE, OXYGEN_GENERATOR, HELIUM3_EXTRACTOR, ELECTROLYZER,
-            LUNAR_REFINERY, DATA_TERMINAL);
+            LUNAR_REFINERY, DATA_TERMINAL, SULFUR_ORE, NIOBIUM_ORE, MERCURY_THORIUM_ORE, ICE_DEPOSIT, AMMONIA_ICE_ORE, SALT_DEPOSIT, GEOTHERMAL_GENERATOR);
 
     private ContentIds() {
     }

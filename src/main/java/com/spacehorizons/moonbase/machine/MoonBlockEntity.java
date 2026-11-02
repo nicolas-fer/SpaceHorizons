@@ -5,6 +5,7 @@ import com.spacehorizons.content.ModItems;
 import com.spacehorizons.moonbase.MoonTriggers;
 import com.spacehorizons.moonbase.energy.EnergyMath;
 import com.spacehorizons.moonbase.energy.EnergyMath.Role;
+import com.spacehorizons.moonbase.energy.SolarYield;
 import com.spacehorizons.moonbase.room.PressurizedRooms;
 import com.spacehorizons.moonbase.room.RoomPressure;
 import com.spacehorizons.moonbase.room.RoomScan;
@@ -84,6 +85,8 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
 
     // transitórios (não salvos)
     private int generation;
+    /** A fração de UE que o painel solar não pôde somar ainda (rendimento baixo, longe do sol). */
+    private double solarCarry;
     private double sunUp;
     private boolean sunKnown;
     private int lastVolume;
@@ -233,7 +236,7 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
 
     private boolean isLit() {
         return switch (kind) {
-            case SOLAR_PANEL -> generation > 0;
+            case SOLAR_PANEL, GEOTHERMAL_GENERATOR -> generation > 0;
             case OXYGEN_GENERATOR -> status == MachineStatus.PRESSURIZED;
             case HELIUM3_EXTRACTOR, ELECTROLYZER, LUNAR_REFINERY -> status == MachineStatus.WORKING;
             default -> false;
@@ -245,6 +248,7 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
         boolean changed = false;
         switch (kind) {
             case SOLAR_PANEL -> changed |= tickSolar(level, pos);
+            case GEOTHERMAL_GENERATOR -> changed |= tickGeothermal(level, pos);
             case OXYGEN_GENERATOR -> changed |= tickGenerator(level, pos);
             case HELIUM3_EXTRACTOR -> changed |= tickExtractor(level);
             case ELECTROLYZER -> changed |= tickElectrolyzer();
@@ -285,11 +289,50 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
             sunUp = sunHeight(level, pos);
             sunKnown = true;
         }
-        generation = EnergyMath.solarOutput(sunUp, level.canSeeSky(pos.above()));
+        if (!yieldKnown || level.getGameTime() % 100 == 0) {
+            solarYield = Planets.forLevel(level).map(p -> SolarYield.forBody(SolarSystem.skyBodyOf(p))).orElse(1.0);
+            yieldKnown = true;
+        }
+        // com o rendimento da Terra (1) o resultado é o mesmo de sempre (EnergyMath.solarOutput); longe do sol sobra fração, que se soma no tick seguinte
+        solarCarry += EnergyMath.solarEnergy(sunUp, level.canSeeSky(pos.above()), solarYield);
+        generation = (int) Math.floor(solarCarry);
+        solarCarry -= generation;
         int before = energy;
         energy = EnergyMath.add(energy, kind.capacity(), generation);
         return energy != before;
     }
+
+    /** O rendimento do painel neste lugar (cache) e se já foi lido. */
+    private double solarYield = 1.0;
+    private boolean yieldKnown;
+
+    // ---- gerador geotérmico ----
+
+    /**
+     * Calor de dentro: o do planeta (o campo {@code geothermal} do JSON; Io inteira) mais 1 se há lava ou bloco de magma encostado nele. Gera o mesmo
+     * a qualquer hora (não depende do sol).
+     */
+    private boolean tickGeothermal(ServerLevel level, BlockPos pos) {
+        if (!heatKnown || level.getGameTime() % 40 == 0) {
+            double heat = Planets.forLevel(level).map(p -> Planets.spec(p).geothermal()).orElse(0.0);
+            for (Direction direction : Direction.values()) {
+                BlockState neighbour = level.getBlockState(pos.relative(direction));
+                if (neighbour.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) || neighbour.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) {
+                    heat += 1.0;
+                    break;
+                }
+            }
+            geothermalHeat = heat;
+            heatKnown = true;
+        }
+        generation = EnergyMath.geothermalOutput(geothermalHeat);
+        int before = energy;
+        energy = EnergyMath.add(energy, kind.capacity(), generation);
+        return energy != before;
+    }
+
+    private double geothermalHeat;
+    private boolean heatKnown;
 
     /** Altura do sol no ponto (seno da elevação) no relógio do espaço; no espaço aberto o sol está sempre alto. */
     private static double sunHeight(Level level, BlockPos pos) {
@@ -516,6 +559,7 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
     public Component describe() {
         return switch (kind) {
             case SOLAR_PANEL -> Component.translatable("message.spacehorizons.solar_panel", generation, energy, kind.capacity());
+            case GEOTHERMAL_GENERATOR -> Component.translatable("message.spacehorizons.geothermal_generator", generation, energy, kind.capacity());
             case BATTERY -> Component.translatable("message.spacehorizons.battery", energy, kind.capacity());
             default -> Component.translatable("message.spacehorizons.power_cable", energy, kind.capacity());
         };

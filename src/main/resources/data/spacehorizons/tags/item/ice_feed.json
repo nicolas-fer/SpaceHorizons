@@ -2,6 +2,7 @@
   "values": [
     "spacehorizons:lunar_ice",
     "minecraft:ice",
-    "minecraft:packed_ice"
+    "minecraft:packed_ice",
+    "spacehorizons:water_ice"
   ]
 }

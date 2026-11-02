@@ -48,5 +48,27 @@
   "atmosphere": {
     "present": false
   },
-  "ores": []
+  "ores": [
+    {
+      "block": ["spacehorizons:ice_deposit", "minecraft:packed_ice"],
+      "min_y": -50,
+      "max_y": 110,
+      "scale": 20.0,
+      "thickness": 0.045,
+      "gate_scale": 70.0,
+      "gate_threshold": -0.1,
+      "salt": 61
+    },
+    {
+      "block": ["spacehorizons:salt_deposit", "minecraft:white_concrete"],
+      "min_y": -50,
+      "max_y": 110,
+      "scale": 16.0,
+      "thickness": 0.05,
+      "gate_scale": 60.0,
+      "gate_threshold": -0.15,
+      "salt": 62
+    }
+  ],
+  "temperature": {"day": -100.0, "night": -100.0}
 }

@@ -54,6 +54,8 @@ public final class SuitSetup {
             if (event.getEntity() instanceof ServerPlayer player) {
                 coldTick(player);
                 heatTick(player);
+                radiationTick(player);
+                landingTick(player);
             }
         });
     }
@@ -103,6 +105,53 @@ public final class SuitSetup {
         float damage = SuitHeat.damageAt(ambient, player.tickCount);
         if (damage > 0.0F) {
             player.hurtServer(level, new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(HEAT_DAMAGE)), damage);
+        }
+    }
+
+    /** O dano de radiação: tipo {@code spacehorizons:radiation} (passa pela armadura, como o do vácuo e o do calor). */
+    public static final ResourceKey<DamageType> RADIATION_DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE,
+            Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "radiation"));
+
+    /**
+     * A radiação que SOBRA ao jogador agora (nível do lugar menos a blindagem do traje e do abrigo; ver {@link SuitRadiation}). 0 onde não há
+     * radiação. Só lê o jogador: não fere (quem fere é {@link #radiationTick}).
+     */
+    public static double radiationEffective(ServerPlayer player) {
+        double level = RadiationField.levelAt(player);
+        if (level <= 0.0) {
+            return 0.0;
+        }
+        double protection = SuitRadiation.protection(SuitGear.piecesOf(player), SuitGear.radiationPiecesOf(player));
+        boolean sheltered = PressurizedRooms.breathableAt(player.level(), BlockPos.containing(player.getEyePosition()));
+        return SuitRadiation.effective(level, protection, sheltered);
+    }
+
+    /** Radiação do lugar, depois do tick do jogador: um golpe a cada {@link SuitRadiation#intervalTicks} ticks conforme o nível que sobra. */
+    private static void radiationTick(ServerPlayer player) {
+        ServerLevel level = player.level();
+        boolean enabled = OxygenSetup.isEnabled(level);
+        boolean exempt = OxygenSetup.isExempt(player);
+        if (!enabled || exempt) {
+            return;
+        }
+        double effective = radiationEffective(player);
+        if (!SuitRadiation.exposed(enabled, exempt, effective)) {
+            return;
+        }
+        float damage = SuitRadiation.damageAt(effective, player.tickCount);
+        if (damage > 0.0F) {
+            player.hurtServer(level, new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(RADIATION_DAMAGE)), damage);
+        }
+    }
+
+    /** O primeiro pouso: a cada segundo, de pé na superfície de um corpo com parâmetros (não na Terra), dispara {@link SuitTriggers#BODY_LANDING}. */
+    private static void landingTick(ServerPlayer player) {
+        if (player.tickCount % 20 != 0 || !player.onGround()) {
+            return;
+        }
+        PlanetDefinition planet = Planets.forLevel(player.level()).orElse(null);
+        if (planet != null && !planet.id().equals(Planets.EARTH.id())) {
+            SuitTriggers.BODY_LANDING.get().trigger(player, planet.id().getPath());
         }
     }
 

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "spacehorizons:sulfur",
+    "spacehorizons:salt_crystals",
+    "minecraft:charcoal"
+  ],
+  "result": {
+    "id": "minecraft:gunpowder",
+    "count": 3
+  },
+  "category": "misc"
+}

@@ -1,0 +1,28 @@
+{
+  "parent": "spacehorizons:landing_io",
+  "criteria": {
+    "landed": {
+      "trigger": "spacehorizons:body_landing",
+      "conditions": {
+        "body": "europa"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "spacehorizons:water_ice"
+    },
+    "title": {
+      "translate": "advancements.spacehorizons.landing_europa.title"
+    },
+    "description": {
+      "translate": "advancements.spacehorizons.landing_europa.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "landed"
+    ]
+  ]
+}

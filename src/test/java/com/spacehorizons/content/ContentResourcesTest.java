@@ -68,6 +68,25 @@ class ContentResourcesTest {
         }
     }
 
+    /**
+     * O item tem textura: o PNG próprio ({@code textures/item/<id>.png}) ou, nos itens com textura PROVISÓRIA (a arte final sai pela skill
+     * {@code minecraft-entity} com escolha do usuário, F5 dos planetas distantes, {@code docs/F5_IDS.md}), um modelo que aponta para texturas que
+     * existem de verdade (do vanilla ou de outro item do mod).
+     */
+    private static void exigeTexturaDoItem(String id) throws IOException {
+        if (getResource(ASSETS + "textures/item/" + id + ".png")) {
+            return;
+        }
+        Set<String> texturas = new HashSet<>();
+        coletaTexturas("models/item/" + id, texturas, 0);
+        assertFalse(texturas.isEmpty(), "item " + id + " sem textures/item/" + id + ".png e sem texturas no modelo");
+        for (String textura : texturas) {
+            String ns = textura.contains(":") ? textura.substring(0, textura.indexOf(':')) : "minecraft";
+            String caminho = textura.contains(":") ? textura.substring(textura.indexOf(':') + 1) : textura;
+            assertTrue(getResource("assets/" + ns + "/textures/" + caminho + ".png"), "textura provisória ausente de " + id + ": " + textura);
+        }
+    }
+
     private static boolean getResource(String caminho) {
         return ContentResourcesTest.class.getClassLoader().getResource(caminho) != null;
     }
@@ -130,7 +149,7 @@ class ContentResourcesTest {
                 exigeTexturaDoBloco(id);
             } else {
                 exige(ASSETS + "models/item/" + id + ".json");
-                exige(ASSETS + "textures/item/" + id + ".png");
+                exigeTexturaDoItem(id);
             }
         }
     }

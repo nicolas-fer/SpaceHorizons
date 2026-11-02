@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    "spacehorizons:ammonia"
+  ],
+  "result": {
+    "id": "minecraft:bone_meal",
+    "count": 3
+  },
+  "category": "misc"
+}

@@ -1,0 +1,28 @@
+{
+  "parent": "spacehorizons:landing_ganymede",
+  "criteria": {
+    "landed": {
+      "trigger": "spacehorizons:body_landing",
+      "conditions": {
+        "body": "callisto"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "spacehorizons:radiation_helmet"
+    },
+    "title": {
+      "translate": "advancements.spacehorizons.landing_callisto.title"
+    },
+    "description": {
+      "translate": "advancements.spacehorizons.landing_callisto.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "landed"
+    ]
+  ]
+}

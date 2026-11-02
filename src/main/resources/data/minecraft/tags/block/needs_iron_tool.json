@@ -2,6 +2,8 @@
   "values": [
     "spacehorizons:steel_block",
     "spacehorizons:mars_titanium_ore",
-    "spacehorizons:titanium_block"
+    "spacehorizons:titanium_block",
+    "spacehorizons:niobium_ore",
+    "spacehorizons:mercury_thorium_ore"
   ]
 }

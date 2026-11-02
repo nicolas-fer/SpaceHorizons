@@ -26,10 +26,14 @@ public final class SuitGear {
      */
     public static SuitPieces piecesOf(LivingEntity entity) {
         return new SuitPieces(
-                entity.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET.get()) || entity.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.THERMAL_HELMET.get()),
-                entity.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SPACE_CHESTPLATE.get()) || entity.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.THERMAL_CHESTPLATE.get()),
-                entity.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.SPACE_LEGGINGS.get()) || entity.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.THERMAL_LEGGINGS.get()),
-                entity.getItemBySlot(EquipmentSlot.FEET).is(ModItems.SPACE_BOOTS.get()) || entity.getItemBySlot(EquipmentSlot.FEET).is(ModItems.THERMAL_BOOTS.get()));
+                entity.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.SPACE_HELMET.get()) || entity.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.THERMAL_HELMET.get())
+                        || entity.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.RADIATION_HELMET.get()),
+                entity.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.SPACE_CHESTPLATE.get()) || entity.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.THERMAL_CHESTPLATE.get())
+                        || entity.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.RADIATION_CHESTPLATE.get()),
+                entity.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.SPACE_LEGGINGS.get()) || entity.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.THERMAL_LEGGINGS.get())
+                        || entity.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.RADIATION_LEGGINGS.get()),
+                entity.getItemBySlot(EquipmentSlot.FEET).is(ModItems.SPACE_BOOTS.get()) || entity.getItemBySlot(EquipmentSlot.FEET).is(ModItems.THERMAL_BOOTS.get())
+                        || entity.getItemBySlot(EquipmentSlot.FEET).is(ModItems.RADIATION_BOOTS.get()));
     }
 
     /** Só as peças do traje TÉRMICO vestidas: as quatro isolam do calor ({@link SuitHeat}). */
@@ -39,6 +43,15 @@ public final class SuitGear {
                 entity.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.THERMAL_CHESTPLATE.get()),
                 entity.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.THERMAL_LEGGINGS.get()),
                 entity.getItemBySlot(EquipmentSlot.FEET).is(ModItems.THERMAL_BOOTS.get()));
+    }
+
+    /** Só as peças do traje de RADIAÇÃO vestidas: cada uma blinda 3 níveis na proporção do peso dela ({@link SuitRadiation}). */
+    public static SuitPieces radiationPiecesOf(LivingEntity entity) {
+        return new SuitPieces(
+                entity.getItemBySlot(EquipmentSlot.HEAD).is(ModItems.RADIATION_HELMET.get()),
+                entity.getItemBySlot(EquipmentSlot.CHEST).is(ModItems.RADIATION_CHESTPLATE.get()),
+                entity.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.RADIATION_LEGGINGS.get()),
+                entity.getItemBySlot(EquipmentSlot.FEET).is(ModItems.RADIATION_BOOTS.get()));
     }
 
     /**

@@ -1,0 +1,28 @@
+{
+  "parent": "spacehorizons:landing_mercury",
+  "criteria": {
+    "landed": {
+      "trigger": "spacehorizons:body_landing",
+      "conditions": {
+        "body": "ceres"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "spacehorizons:salt_crystals"
+    },
+    "title": {
+      "translate": "advancements.spacehorizons.landing_ceres.title"
+    },
+    "description": {
+      "translate": "advancements.spacehorizons.landing_ceres.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "landed"
+    ]
+  ]
+}
