@@ -62,21 +62,22 @@ Em 32x32, gerados no Gemini com a rocha do corpo e um minério do ATM10 como ref
 
 | Minério | Rocha hospedeira | Escolha |
 |---|---|---|
-| `sulfur_ore` | black_rock (Io, Vênus) | Gemini 1 |
+| `sulfur_ore` | black_rock (Io, Vênus) | Gemini 1, fundo trocado pela rocha exata |
 | `niobium_ore` | black_rock (Vênus) | Gemini 3 |
 | `mercury_thorium_ore` | dark_gray_rock (Mercúrio) | Gemini 3 |
 | `mars_titanium_ore` | rust_rock (Marte) | composto c3 |
 | `lunar_ice_ore` | ash_gray_rock (Lua) | composto c3 |
-| `ice_deposit` | packed_ice (Europa, Ganimedes) | Gemini 1 |
+| `ice_deposit` | packed_ice (Europa, Ganimedes) | Gemini 1, fundo trocado pelo gelo compactado |
 | `dark_gray_rock_ice_deposit` (novo) | dark_gray_rock (Calisto) | composto c1 |
 | `carbon_rock_ice_deposit` (novo) | carbon_rock (Ceres) | composto c1 |
 | `salt_deposit` | carbon_rock (Ceres) | composto c2 |
-| `ammonia_ice_ore` | packed_ice (Ganimedes) | Gemini 2 |
+| `ammonia_ice_ore` | packed_ice (Ganimedes) | Gemini 2, fundo trocado pelo gelo compactado |
 
 Os dois depósitos novos dropam como o `ice_deposit` (gelo de água) e são o primeiro bloco do veio de gelo de Calisto e Ceres.
 O autoteste `rochas` monta em cada corpo uma parede da rocha do subsolo com os minérios dela e tira um print
 (`rochas_<corpo>_minerio`).
 
-Observado nos prints: os escolhidos do Gemini com fundo próprio aparecem como um quadrado na rocha em volta (enxofre, fundo
-mais azulado que a black_rock; depósito de gelo e gelo de amônia, fundo de pedra cinza sobre o gelo compactado).
+Enxofre, depósito de gelo e gelo de amônia apareciam como um quadrado na parede (fundo próprio do Gemini); o fundo foi
+trocado pela rocha ou pelo gelo exato (o mineral recortado pela matiz), com aprovação do usuário. O nióbio ainda tem um fundo
+levemente diferente da black_rock.
 
