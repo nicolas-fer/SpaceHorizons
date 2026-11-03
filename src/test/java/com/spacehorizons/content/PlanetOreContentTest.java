@@ -23,8 +23,8 @@ class PlanetOreContentTest {
             Planets.IO, List.of(ContentIds.SULFUR_ORE),
             Planets.EUROPA, List.of(ContentIds.ICE_DEPOSIT),
             Planets.GANYMEDE, List.of(ContentIds.ICE_DEPOSIT, ContentIds.AMMONIA_ICE_ORE),
-            Planets.CALLISTO, List.of(ContentIds.ICE_DEPOSIT),
-            Planets.CERES, List.of(ContentIds.ICE_DEPOSIT, ContentIds.SALT_DEPOSIT),
+            Planets.CALLISTO, List.of(ContentIds.DARK_GRAY_ROCK_ICE_DEPOSIT),
+            Planets.CERES, List.of(ContentIds.CARBON_ROCK_ICE_DEPOSIT, ContentIds.SALT_DEPOSIT),
             Planets.MARS, List.of(ContentIds.MARS_TITANIUM_ORE),
             Planets.MOON, List.of(ContentIds.LUNAR_ICE_ORE));
 

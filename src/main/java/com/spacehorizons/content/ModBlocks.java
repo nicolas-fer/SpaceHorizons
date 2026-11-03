@@ -199,6 +199,11 @@ public final class ModBlocks {
     /** Depósito de gelo de água (Europa, Ganimedes, Calisto, Ceres): picareta de pedra ou melhor; sem toque de seda dá gelo de água. */
     public static final DeferredBlock<Block> ICE_DEPOSIT = registerWithItem(ContentIds.ICE_DEPOSIT,
             props -> props.mapColor(MapColor.ICE).strength(2.5F, 3.0F).sound(SoundType.GLASS).requiresCorrectToolForDrops());
+    /** Depósitos de gelo de água nas rochas de Calisto e de Ceres: o mesmo bloco do gelo, com o fundo da rocha do corpo. */
+    public static final DeferredBlock<Block> DARK_GRAY_ROCK_ICE_DEPOSIT = registerWithItem(ContentIds.DARK_GRAY_ROCK_ICE_DEPOSIT,
+            props -> props.mapColor(MapColor.DEEPSLATE).strength(3.0F, 3.0F).sound(SoundType.STONE).requiresCorrectToolForDrops());
+    public static final DeferredBlock<Block> CARBON_ROCK_ICE_DEPOSIT = registerWithItem(ContentIds.CARBON_ROCK_ICE_DEPOSIT,
+            props -> props.mapColor(MapColor.TERRACOTTA_GRAY).strength(3.0F, 3.0F).sound(SoundType.STONE).requiresCorrectToolForDrops());
     /** Gelo de amônia (Ganimedes): sem toque de seda dá amônia. */
     public static final DeferredBlock<Block> AMMONIA_ICE_ORE = registerWithItem(ContentIds.AMMONIA_ICE_ORE,
             props -> props.mapColor(MapColor.COLOR_LIGHT_BLUE).strength(2.5F, 3.0F).sound(SoundType.GLASS).requiresCorrectToolForDrops());

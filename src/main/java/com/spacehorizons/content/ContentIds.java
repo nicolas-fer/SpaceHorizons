@@ -137,6 +137,10 @@ public final class ContentIds {
     public static final String NIOBIUM_ORE = "niobium_ore";
     public static final String MERCURY_THORIUM_ORE = "mercury_thorium_ore";
     public static final String ICE_DEPOSIT = "ice_deposit";
+    /** Depósito de gelo de água na rocha de Calisto (docs/PALETA_ROCHAS.md); dropa como {@link #ICE_DEPOSIT}. */
+    public static final String DARK_GRAY_ROCK_ICE_DEPOSIT = "dark_gray_rock_ice_deposit";
+    /** Depósito de gelo de água na rocha de Ceres (docs/PALETA_ROCHAS.md); dropa como {@link #ICE_DEPOSIT}. */
+    public static final String CARBON_ROCK_ICE_DEPOSIT = "carbon_rock_ice_deposit";
     public static final String AMMONIA_ICE_ORE = "ammonia_ice_ore";
     public static final String SALT_DEPOSIT = "salt_deposit";
     /** Gerador geotérmico: energia constante onde há calor de dentro (Io inteira, ou ao lado de lava e blocos de magma). */
@@ -202,7 +206,8 @@ public final class ContentIds {
             SHIP_BRIDGE, SHIP_IMPULSE_ENGINE, SHIP_WINDOW, SHIP_SEAT, SHIP_AIRLOCK, ANTIGRAVITY_GENERATOR,
             MARS_REGOLITH, MARS_TITANIUM_ORE, TITANIUM_BLOCK, HYDROGEN_TANK, XENON_TANK, RTG_GENERATOR, NUCLEAR_ENGINE, ION_ENGINE,
             FUSION_ENGINE, LUNAR_ICE_ORE, SOLAR_PANEL, BATTERY, POWER_CABLE, OXYGEN_GENERATOR, HELIUM3_EXTRACTOR, ELECTROLYZER,
-            LUNAR_REFINERY, DATA_TERMINAL, SULFUR_ORE, NIOBIUM_ORE, MERCURY_THORIUM_ORE, ICE_DEPOSIT, AMMONIA_ICE_ORE, SALT_DEPOSIT, GEOTHERMAL_GENERATOR),
+            LUNAR_REFINERY, DATA_TERMINAL, SULFUR_ORE, NIOBIUM_ORE, MERCURY_THORIUM_ORE, ICE_DEPOSIT, DARK_GRAY_ROCK_ICE_DEPOSIT, CARBON_ROCK_ICE_DEPOSIT, AMMONIA_ICE_ORE, SALT_DEPOSIT,
+            GEOTHERMAL_GENERATOR),
             PLANET_STONES.stream()).toList();
 
     private ContentIds() {

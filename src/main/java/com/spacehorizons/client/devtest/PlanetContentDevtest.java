@@ -71,7 +71,7 @@ final class PlanetContentDevtest {
     static void checkRegistry() {
         List<String> items = List.of("sulfur", "raw_niobium", "niobium_ingot", "raw_thorium", "water_ice", "ammonia", "salt_crystals", "radiation_plate",
                 "radiation_helmet", "radiation_chestplate", "radiation_leggings", "radiation_boots");
-        List<String> blocks = List.of("sulfur_ore", "niobium_ore", "mercury_thorium_ore", "ice_deposit", "ammonia_ice_ore", "salt_deposit",
+        List<String> blocks = List.of("sulfur_ore", "niobium_ore", "mercury_thorium_ore", "ice_deposit", "dark_gray_rock_ice_deposit", "carbon_rock_ice_deposit", "ammonia_ice_ore", "salt_deposit",
                 "geothermal_generator");
         List<String> missing = new ArrayList<>();
         for (String id : items) {

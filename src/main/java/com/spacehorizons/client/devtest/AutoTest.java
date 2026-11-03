@@ -7351,6 +7351,17 @@ public final class AutoTest {
         cmd(5, "gamerule advance_time false");
         cmd(5, "gamemode creative");
         cmd(5, "spacehorizons oxygen supply true");
+        // corpo, rocha do subsolo e os minérios que ela hospeda (docs/PALETA_ROCHAS.md)
+        java.util.Map<String, String[]> walls = new java.util.LinkedHashMap<>();
+        walls.put("moon", new String[] {"spacehorizons:ash_gray_rock", "spacehorizons:lunar_ice_ore"});
+        walls.put("mercury", new String[] {"spacehorizons:dark_gray_rock", "spacehorizons:mercury_thorium_ore"});
+        walls.put("venus", new String[] {"spacehorizons:black_rock", "spacehorizons:niobium_ore", "spacehorizons:sulfur_ore"});
+        walls.put("mars", new String[] {"spacehorizons:rust_rock", "spacehorizons:mars_titanium_ore"});
+        walls.put("ceres", new String[] {"spacehorizons:carbon_rock", "spacehorizons:carbon_rock_ice_deposit", "spacehorizons:salt_deposit"});
+        walls.put("io", new String[] {"spacehorizons:black_rock", "spacehorizons:sulfur_ore"});
+        walls.put("europa", new String[] {"minecraft:packed_ice", "spacehorizons:ice_deposit"});
+        walls.put("ganymede", new String[] {"minecraft:packed_ice", "spacehorizons:ammonia_ice_ore", "spacehorizons:ice_deposit"});
+        walls.put("callisto", new String[] {"spacehorizons:dark_gray_rock", "spacehorizons:dark_gray_rock_ice_deposit"});
         for (String body : new String[] {"moon", "mercury", "venus", "mars", "ceres", "io", "europa", "ganymede", "callisto"}) {
             cmd(20, "spacehorizons goto " + body);
             cmd(150, "time set 6000");
@@ -7358,6 +7369,13 @@ public final class AutoTest {
             cmd(40, "tp @s ~ ~ ~ 30 35");
             step(20, mc -> RochasDevtest.checkSurface(mc, body));
             shot(5, "rochas_" + body);
+            String[] wall = walls.get(body);
+            cmd(5, "fill ~-2 ~ ~3 ~2 ~3 ~3 " + wall[0]);
+            cmd(5, "setblock ~-1 ~1 ~3 " + wall[1]);
+            cmd(5, "setblock ~1 ~2 ~3 " + wall[wall.length - 1]);
+            cmd(20, "tp @s ~ ~ ~ 0 15");
+            step(5, mc -> mc.gui.setScreen(null));
+            shot(5, "rochas_" + body + "_minerio");
             cmd(60, "tp @s ~ ~40 ~ 30 55");
             step(5, mc -> mc.gui.setScreen(null));
             shot(5, "rochas_" + body + "_alto");

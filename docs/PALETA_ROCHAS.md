@@ -55,9 +55,28 @@ no pátio chamuscado.
 Verificado: autoteste `rochas` 9/0 no preset do cubo (em cada corpo, as 2.401 colunas em volta do ponto de chegada têm topo
 do mod, nenhum bloco da Terra; prints no chão e a 40 blocos de altura).
 
-## Pendente
+## Minérios (lote 1b, 02/11/2026)
 
-- Minérios com o fundo da rocha do corpo (lote 1b): hoje os minérios do mod e os vanilla de reserva ainda têm o fundo
-  antigo. Hospedeiros: enxofre em black_rock (Io e Vênus), nióbio em black_rock (Vênus), tório em dark_gray_rock (Mercúrio),
-  titânio em rust_rock (Marte), gelo lunar em ash_gray_rock (Lua), gelo de água em dark_gray_rock (Calisto), carbon_rock
-  (Ceres) e gelo (Europa, Ganimedes), sais em carbon_rock (Ceres), amônia em gelo (Ganimedes).
+Em 32x32, gerados no Gemini com a rocha do corpo e um minério do ATM10 como referência; escolhidos pelo usuário. As versões
+"c" são os cristais da variante do Gemini colados sobre a rocha exata (emenda perfeita com a rocha em volta).
+
+| Minério | Rocha hospedeira | Escolha |
+|---|---|---|
+| `sulfur_ore` | black_rock (Io, Vênus) | Gemini 1 |
+| `niobium_ore` | black_rock (Vênus) | Gemini 3 |
+| `mercury_thorium_ore` | dark_gray_rock (Mercúrio) | Gemini 3 |
+| `mars_titanium_ore` | rust_rock (Marte) | composto c3 |
+| `lunar_ice_ore` | ash_gray_rock (Lua) | composto c3 |
+| `ice_deposit` | packed_ice (Europa, Ganimedes) | Gemini 1 |
+| `dark_gray_rock_ice_deposit` (novo) | dark_gray_rock (Calisto) | composto c1 |
+| `carbon_rock_ice_deposit` (novo) | carbon_rock (Ceres) | composto c1 |
+| `salt_deposit` | carbon_rock (Ceres) | composto c2 |
+| `ammonia_ice_ore` | packed_ice (Ganimedes) | Gemini 2 |
+
+Os dois depósitos novos dropam como o `ice_deposit` (gelo de água) e são o primeiro bloco do veio de gelo de Calisto e Ceres.
+O autoteste `rochas` monta em cada corpo uma parede da rocha do subsolo com os minérios dela e tira um print
+(`rochas_<corpo>_minerio`).
+
+Observado nos prints: os escolhidos do Gemini com fundo próprio aparecem como um quadrado na rocha em volta (enxofre, fundo
+mais azulado que a black_rock; depósito de gelo e gelo de amônia, fundo de pedra cinza sobre o gelo compactado).
+

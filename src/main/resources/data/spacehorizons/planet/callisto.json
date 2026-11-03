@@ -113,7 +113,7 @@
   },
   "ores": [
     {
-      "block": ["spacehorizons:ice_deposit", "minecraft:packed_ice"],
+      "block": ["spacehorizons:dark_gray_rock_ice_deposit", "spacehorizons:ice_deposit"],
       "min_y": -50,
       "max_y": 110,
       "scale": 20.0,

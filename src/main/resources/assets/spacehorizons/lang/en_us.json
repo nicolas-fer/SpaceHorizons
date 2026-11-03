@@ -525,6 +525,8 @@
   "block.spacehorizons.niobium_ore": "Niobium Ore",
   "block.spacehorizons.mercury_thorium_ore": "Mercurian Thorium Ore",
   "block.spacehorizons.ice_deposit": "Ice Deposit",
+  "block.spacehorizons.dark_gray_rock_ice_deposit": "Callisto Rock Ice Deposit",
+  "block.spacehorizons.carbon_rock_ice_deposit": "Ceres Rock Ice Deposit",
   "block.spacehorizons.ammonia_ice_ore": "Ammonia Ice",
   "block.spacehorizons.salt_deposit": "Salt Deposit",
   "block.spacehorizons.geothermal_generator": "Geothermal Generator",

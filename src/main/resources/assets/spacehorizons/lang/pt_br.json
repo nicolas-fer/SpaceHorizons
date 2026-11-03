@@ -525,6 +525,8 @@
   "block.spacehorizons.niobium_ore": "Minério de Nióbio",
   "block.spacehorizons.mercury_thorium_ore": "Minério de Tório de Mercúrio",
   "block.spacehorizons.ice_deposit": "Depósito de Gelo",
+  "block.spacehorizons.dark_gray_rock_ice_deposit": "Depósito de Gelo na Rocha de Calisto",
+  "block.spacehorizons.carbon_rock_ice_deposit": "Depósito de Gelo na Rocha de Ceres",
   "block.spacehorizons.ammonia_ice_ore": "Gelo de Amônia",
   "block.spacehorizons.salt_deposit": "Depósito de Sal",
   "block.spacehorizons.geothermal_generator": "Gerador Geotérmico",
