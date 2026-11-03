@@ -7351,6 +7351,12 @@ public final class AutoTest {
         cmd(5, "gamerule advance_time false");
         cmd(5, "gamemode creative");
         cmd(5, "spacehorizons oxygen supply true");
+        // ícones novos na barra de atalhos, para aparecerem nos prints (lote 2 da arte em 32x32)
+        String[] hotbar = {"thermal_helmet", "radiation_chestplate", "space_helmet", "basic_circuit", "superconductor_coil", "nuclear_fuel_rod",
+                "hydrogen_canister", "oxygen_tank_large", "rocket_blueprint"};
+        for (int i = 0; i < hotbar.length; i++) {
+            cmd(2, "item replace entity @s hotbar." + i + " with spacehorizons:" + hotbar[i]);
+        }
         // corpo, rocha do subsolo e os minérios que ela hospeda (docs/PALETA_ROCHAS.md)
         java.util.Map<String, String[]> walls = new java.util.LinkedHashMap<>();
         walls.put("moon", new String[] {"spacehorizons:ash_gray_rock", "spacehorizons:lunar_ice_ore"});
