@@ -7408,6 +7408,18 @@ public final class AutoTest {
         cmd(20, "tp @s ~ ~1 ~ 0 25");
         step(5, mc -> mc.gui.setScreen(null));
         shot(10, "rochas_maquinas");
+        // blocos com modelo do Blockbench (lote 4a): outra fileira, de frente (a frente dos modelos é north; o jogador olha para sul)
+        String[] models = {"refinery", "oxygen_compressor", "rocket_cockpit", "rocket_hull", "rocket_landing_leg", "rocket_parachute",
+                "launch_pad", "rtg_generator", "ship_bridge", "ship_seat", "ship_airlock", "data_terminal"};
+        cmd(5, "fill ~-7 ~-1 ~3 ~7 ~1 ~3 minecraft:air");
+        for (int i = 0; i < models.length; i++) {
+            cmd(2, "setblock ~" + (i - 6) + " ~-1 ~3 spacehorizons:" + models[i] + (models[i].equals("rocket_hull") || models[i].equals("rocket_landing_leg")
+                    || models[i].equals("rocket_parachute") || models[i].equals("launch_pad") || models[i].equals("rtg_generator")
+                    || models[i].equals("ship_airlock") ? "" : "[facing=north]"));
+        }
+        cmd(20, "tp @s ~ ~ ~-1 0 20");
+        step(5, mc -> mc.gui.setScreen(null));
+        shot(10, "rochas_modelos");
         step(20, mc -> {
             RochasDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");

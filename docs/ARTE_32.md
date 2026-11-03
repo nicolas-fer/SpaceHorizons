@@ -11,7 +11,9 @@ Onde ele preferir a textura atual, ela fica (16x16 convive com 32x32 no atlas).
 | 2 | Itens (ícones) | ✅ 02/11/2026 |
 | 2b | Roupas vestidas dos trajes (espacial, térmico, radiação; camadas 64x32 de `textures/entity/equipment/`) | ✅ 02/11/2026 |
 | 3 | Máquinas com faces de cubo, blocos de aço e titânio, casco de máquina e regolito marciano | ✅ 02/11/2026 |
-| 4 | Blocos com modelo do Blockbench (refinaria, compressor, peças do foguete, blocos da nave, terminal, plataforma), motores e vidros/tanques conectados | ⬜ |
+| 4a | Blocos com modelo do Blockbench (refinaria, compressor, peças do foguete, blocos da nave, terminal, plataforma, RTG) | ✅ 03/11/2026 |
+| 4b | Tanques conectados e janela da nave (o `tools/gen_connected_block.py` só trabalha em 16x16) | ⬜ |
+| — | Motores (químico, nuclear, íon, fusão, impulso, 2x2 e 3x3) | ficam como estão (decisão do usuário, 03/11/2026) |
 
 ## Lote 2: itens
 
@@ -52,3 +54,16 @@ Versões acesas (eletrolisador, gerador de oxigênio, extrator, refinaria lunar)
 lado escolhido sem Gemini (frestas, janela ou núcleo acesos; núcleo dessaturado), escolhidas pelo usuário.
 
 Verificado: o autoteste `rochas` monta uma fileira das máquinas e tira um print (`rochas_maquinas`); sem textura faltando.
+
+## Lote 4a: blocos com modelo do Blockbench
+
+Os modelos (`art/models/`, `art/naves/`) recortam a textura pela posição de cada peça no bloco, então as texturas funcionam
+como faces inteiras e foram trocadas sem mexer na geometria. Gerados no Gemini (3 variantes, 32x32; prompts dos
+`art/*/jobs.json` originais, mais RTG e terminal escritos agora; referências: a textura atual e um casco de máquina do
+ATM10): refinaria (frente, lado, topo, coluna de cobre), faixa de alerta, compressor de oxigênio (frente, lado, topo,
+cilindro), cabine do foguete (frente, lado, topo), casco do foguete, perna de pouso, paraquedas, plataforma de lançamento,
+RTG, ponte, assento e eclusa da nave e terminal de dados. Mantido o atual: vidro da cabine. O teclado da ponte ficou em
+branco na escolha e recebeu a variante 1 (combina com a frente e o lado escolhidos).
+
+Refinaria acesa e compressor ligado: derivados da frente escolhida sem Gemini (fogo na boca da fornalha; brilho entre as
+pás). Verificado: o autoteste `rochas` monta uma fileira desses blocos e tira um print (`rochas_modelos`).
