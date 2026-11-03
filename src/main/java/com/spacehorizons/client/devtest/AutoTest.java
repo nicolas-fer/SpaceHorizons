@@ -7399,6 +7399,15 @@ public final class AutoTest {
             shot(20, "rochas_traje_" + suit);
         }
         step(5, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        // máquinas e blocos da base (lote 3): uma fileira na frente da câmera, com o topo à mostra
+        String[] machines = {"electrolyzer", "oxygen_generator", "helium3_extractor", "lunar_refinery", "geothermal_generator", "battery",
+                "solar_panel", "power_cable", "antigravity_generator", "steel_block", "mars_regolith"};
+        for (int i = 0; i < machines.length; i++) {
+            cmd(2, "setblock ~" + (i - 5) + " ~ ~3 spacehorizons:" + machines[i]);
+        }
+        cmd(20, "tp @s ~ ~1 ~ 0 25");
+        step(5, mc -> mc.gui.setScreen(null));
+        shot(10, "rochas_maquinas");
         step(20, mc -> {
             RochasDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");

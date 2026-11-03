@@ -10,8 +10,8 @@ Onde ele preferir a textura atual, ela fica (16x16 convive com 32x32 no atlas).
 | 1b | Minérios sobre a rocha de cada corpo (10, 2 novos) | ✅ `docs/PALETA_ROCHAS.md` |
 | 2 | Itens (ícones) | ✅ 02/11/2026 |
 | 2b | Roupas vestidas dos trajes (espacial, térmico, radiação; camadas 64x32 de `textures/entity/equipment/`) | ✅ 02/11/2026 |
-| 3 | Máquinas e blocos da base | ⬜ |
-| 4 | Motores e vidros/tanques conectados | ⬜ |
+| 3 | Máquinas com faces de cubo, blocos de aço e titânio, casco de máquina e regolito marciano | ✅ 02/11/2026 |
+| 4 | Blocos com modelo do Blockbench (refinaria, compressor, peças do foguete, blocos da nave, terminal, plataforma), motores e vidros/tanques conectados | ⬜ |
 
 ## Lote 2: itens
 
@@ -39,3 +39,16 @@ punhos, solas, cinto e joelheiras. Térmico e radiação: os mesmos materiais re
 cinza-chumbo) e viseira na cor de cada um. O traje térmico ganhou o equipment asset próprio `thermal_suit`
 (`ThermalSuit.ASSET`). Verificado: o autoteste `rochas` veste os três trajes e tira um print de frente
 (`rochas_traje_<traje>`).
+
+## Lote 3: máquinas e blocos da base
+
+Gerados no Gemini (3 variantes, 32x32; referências: a textura atual e uma máquina do ATM10): gerador antigravidade, bateria,
+eletrolisador, gerador geotérmico, extrator de hélio-3, refinaria lunar e gerador de oxigênio (lado e topo), cabo de
+energia, painel solar, bloco de aço, casco de máquina (`machine_casing`, que entra nos modelos de quase todos os blocos) e
+regolito marciano. O Gemini trocou o código de cores pastel por aço cinza com a cor nos detalhes; o usuário escolheu assim.
+Mantido o atual: bloco de titânio.
+
+Versões acesas (eletrolisador, gerador de oxigênio, extrator, refinaria lunar) e o antigravidade descarregado: derivadas do
+lado escolhido sem Gemini (frestas, janela ou núcleo acesos; núcleo dessaturado), escolhidas pelo usuário.
+
+Verificado: o autoteste `rochas` monta uma fileira das máquinas e tira um print (`rochas_maquinas`); sem textura faltando.
