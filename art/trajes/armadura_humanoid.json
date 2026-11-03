@@ -1,0 +1,87 @@
+{
+ "meta": {
+  "box_uv": true
+ },
+ "resolution": {
+  "width": 64,
+  "height": 32
+ },
+ "elements": [
+  {
+   "name": "head",
+   "type": "cube",
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    8,
+    8,
+    8
+   ],
+   "uv_offset": [
+    0,
+    0
+   ],
+   "box_uv": true
+  },
+  {
+   "name": "body",
+   "type": "cube",
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    8,
+    12,
+    4
+   ],
+   "uv_offset": [
+    16,
+    16
+   ],
+   "box_uv": true
+  },
+  {
+   "name": "arm",
+   "type": "cube",
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    4,
+    12,
+    4
+   ],
+   "uv_offset": [
+    40,
+    16
+   ],
+   "box_uv": true
+  },
+  {
+   "name": "leg",
+   "type": "cube",
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    4,
+    12,
+    4
+   ],
+   "uv_offset": [
+    0,
+    16
+   ],
+   "box_uv": true
+  }
+ ]
+}

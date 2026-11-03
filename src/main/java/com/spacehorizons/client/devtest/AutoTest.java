@@ -7386,6 +7386,19 @@ public final class AutoTest {
             step(5, mc -> mc.gui.setScreen(null));
             shot(5, "rochas_" + body + "_alto");
         }
+        // trajes vestidos (lote 2b): o jogador de frente com cada traje, sobre a rocha de Calisto
+        cmd(5, "fill ~-4 ~-1 ~-4 ~4 ~-1 ~4 spacehorizons:dark_gray_rock");
+        cmd(20, "tp @s ~ ~ ~ 0 10");
+        cmd(5, "effect give @s minecraft:night_vision 600 0 true");
+        step(5, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+        for (String suit : new String[] {"space", "thermal", "radiation"}) {
+            for (String[] part : new String[][] {{"head", "helmet"}, {"chest", "chestplate"}, {"legs", "leggings"}, {"feet", "boots"}}) {
+                cmd(2, "item replace entity @s armor." + part[0] + " with spacehorizons:" + suit + "_" + part[1]);
+            }
+            step(5, mc -> mc.gui.setScreen(null));
+            shot(20, "rochas_traje_" + suit);
+        }
+        step(5, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
         step(20, mc -> {
             RochasDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");

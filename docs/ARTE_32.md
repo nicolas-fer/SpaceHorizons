@@ -9,7 +9,7 @@ Onde ele preferir a textura atual, ela fica (16x16 convive com 32x32 no atlas).
 | 1 | Rochas e areias dos planetas (22 blocos novos) | ✅ `docs/PALETA_ROCHAS.md` |
 | 1b | Minérios sobre a rocha de cada corpo (10, 2 novos) | ✅ `docs/PALETA_ROCHAS.md` |
 | 2 | Itens (ícones) | ✅ 02/11/2026 |
-| 2b | Roupas vestidas dos trajes (espacial, térmico, radiação; camadas 64x32 de `textures/entity/equipment/`) | ⬜ |
+| 2b | Roupas vestidas dos trajes (espacial, térmico, radiação; camadas 64x32 de `textures/entity/equipment/`) | ✅ 02/11/2026 |
 | 3 | Máquinas e blocos da base | ⬜ |
 | 4 | Motores e vidros/tanques conectados | ⬜ |
 
@@ -29,3 +29,13 @@ derivados deles (lingotes de titânio e nióbio, nióbio e tório brutos, pó de
 Corrigido junto: os modelos de item do traje térmico apontavam para as texturas do traje espacial.
 
 Verificado: o autoteste `rochas` põe 9 ícones novos na barra de atalhos e os prints mostram todos; sem textura faltando no log.
+
+## Lote 2b: trajes vestidos
+
+Camadas 64x32 no layout vanilla (`humanoid` e `humanoid_leggings`), montadas por `art/trajes/montar.py` a partir de dois
+materiais 16x16 do Gemini (tecido acolchoado e metal; o usuário escolheu tecido 2 e metal 2) repetidos 1:1 nas faces
+(geometria em `art/trajes/faces.json`, do `build_atlas.py` da skill), com viseira, painel do peito, mochila de oxigênio,
+punhos, solas, cinto e joelheiras. Térmico e radiação: os mesmos materiais recoloridos com as rampas dos ícones (dourado e
+cinza-chumbo) e viseira na cor de cada um. O traje térmico ganhou o equipment asset próprio `thermal_suit`
+(`ThermalSuit.ASSET`). Verificado: o autoteste `rochas` veste os três trajes e tira um print de frente
+(`rochas_traje_<traje>`).

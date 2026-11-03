@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "spacehorizons:thermal_suit"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "spacehorizons:thermal_suit"
+      }
+    ]
+  }
+}
