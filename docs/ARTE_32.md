@@ -12,7 +12,7 @@ Onde ele preferir a textura atual, ela fica (16x16 convive com 32x32 no atlas).
 | 2b | Roupas vestidas dos trajes (espacial, térmico, radiação; camadas 64x32 de `textures/entity/equipment/`) | ✅ 02/11/2026 |
 | 3 | Máquinas com faces de cubo, blocos de aço e titânio, casco de máquina e regolito marciano | ✅ 02/11/2026 |
 | 4a | Blocos com modelo do Blockbench (refinaria, compressor, peças do foguete, blocos da nave, terminal, plataforma, RTG) | ✅ 03/11/2026 |
-| 4b | Tanques conectados e janela da nave (o `tools/gen_connected_block.py` só trabalha em 16x16) | ⬜ |
+| 4b | Tanques conectados e janela da nave | ✅ 03/11/2026 |
 | — | Motores (químico, nuclear, íon, fusão, impulso, 2x2 e 3x3) | ficam como estão (decisão do usuário, 03/11/2026) |
 
 ## Lote 2: itens
@@ -67,3 +67,20 @@ branco na escolha e recebeu a variante 1 (combina com a frente e o lado escolhid
 
 Refinaria acesa e compressor ligado: derivados da frente escolhida sem Gemini (fogo na boca da fornalha; brilho entre as
 pás). Verificado: o autoteste `rochas` monta uma fileira desses blocos e tira um print (`rochas_modelos`).
+
+## Lote 4b: tanques conectados e janela
+
+`tools/gen_connected_block.py` e `tools/derive_tank_frame.py` passaram a aceitar qualquer lado múltiplo de 16 (o tamanho vem da
+imagem; período `N - 2*frame`). Em 32x32 a moldura é de 4 px (`--frame 4`), a mesma proporção dos 2 px em 16x16:
+
+```bash
+python tools/derive_tank_frame.py rocket_fuel_tank hydrogen_tank xenon_tank
+python tools/gen_connected_block.py --name <tanque> --texture spacehorizons:block/<tanque>_frame     --texture-end spacehorizons:block/<tanque>_frame_end --frame 4 --render-type solid --particle spacehorizons:block/<tanque>
+python tools/gen_connected_block.py --name ship_window --texture spacehorizons:block/ship_window --frame 4 --render-type translucent
+```
+
+Lado e topo dos três tanques e a janela gerados no Gemini (3 variantes, 32x32; prompts dos jobs originais) e escolhidos pelo
+usuário (no xenônio havia também o hidrogênio recolorido de roxo; ele ficou com a variante 2 do Gemini). A janela volta a
+ser translúcida por processamento: moldura de 4 px opaca, vidro com alfa 80 e os 20% mais claros (brilhos) com 150.
+Verificado: o autoteste `rochas` monta colunas 2x2x2 dos três tanques e uma parede 3x2 de janela (`rochas_tanques`): sem
+moldura entre blocos vizinhos; no tanque de combustível o miolo (faixas laranja) se repete a cada 24 px dentro da coluna.

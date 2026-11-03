@@ -7420,6 +7420,17 @@ public final class AutoTest {
         cmd(20, "tp @s ~ ~ ~-1 0 20");
         step(5, mc -> mc.gui.setScreen(null));
         shot(10, "rochas_modelos");
+        // tanques conectados e janela (lote 4b): três colunas 2x2x2 de tanque e uma parede 3x2 de janela
+        cmd(5, "fill ~-9 ~-1 ~3 ~9 ~3 ~6 minecraft:air");
+        String[] tanks = {"rocket_fuel_tank", "hydrogen_tank", "xenon_tank"};
+        for (int i = 0; i < tanks.length; i++) {
+            int x = -8 + i * 4;
+            cmd(2, "fill ~" + x + " ~ ~4 ~" + (x + 1) + " ~1 ~5 spacehorizons:" + tanks[i]);
+        }
+        cmd(2, "fill ~4 ~ ~4 ~6 ~1 ~4 spacehorizons:ship_window");
+        cmd(20, "tp @s ~ ~1 ~-3 0 15");
+        step(5, mc -> mc.gui.setScreen(null));
+        shot(10, "rochas_tanques");
         step(20, mc -> {
             RochasDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");

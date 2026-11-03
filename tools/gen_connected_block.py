@@ -15,9 +15,9 @@ Uso
   python tools/gen_connected_block.py --name ship_window --texture spacehorizons:block/ship_window --frame 2 --render-type translucent
 
   --name         id do bloco (usa blockstates/<name>.json e models/block/<name>_ct/*.json)
-  --texture      textura 16x16 (id de recurso); a moldura ocupa --frame pixels em cada lado
+  --texture      textura quadrada de 16, 32, 48... px (id de recurso); a moldura ocupa --frame pixels da textura em cada lado
   --texture-end  textura das faces de cima e de baixo (padrao: a de --texture); gera variantes proprias (e00..e15)
-  --frame        largura da moldura em pixels (1 a 7)
+  --frame        largura da moldura em pixels da textura (1 a N/2-1; numa 32x32, o dobro do que seria em 16x16)
   --render-type  translucent | cutout | solid (padrao: solid)
   --namespace    namespace dos modelos (padrao: spacehorizons)
   --assets       pasta assets/<namespace> (padrao: src/main/resources/assets/spacehorizons)
@@ -60,31 +60,32 @@ def box_for(face, u0, v0, u1, v1):
     raise ValueError(face)
 
 
-def wrap(a, frame):
-    """Mapeia uma coordenada de pixel da face para o interior da textura, com periodo (16 - 2*frame)."""
-    w = 16 - 2 * frame
+def wrap(a, frame, n=16):
+    """Mapeia uma coordenada de pixel da face para o interior da textura NxN, com periodo (n - 2*frame)."""
+    w = n - 2 * frame
     return frame + ((a - frame) % w)
 
 
-def wrapped_range(a0, a1, frame):
+def wrapped_range(a0, a1, frame, n=16):
     """Intervalo [a0, a1) levado ao interior; continuo porque cada pedaco tem no maximo 'frame' pixels fora do miolo."""
-    b0 = wrap(a0, frame)
+    b0 = wrap(a0, frame, n)
     return b0, b0 + (a1 - a0)
 
 
 def variant_image(base, frame, mask):
     """
-    Monta a variante 16x16 da textura para o conjunto de bordas abertas 'mask' (bit0 esquerda, bit1 direita, bit2 cima, bit3 baixo).
-    So copia pixels da propria textura: moldura onde a borda esta fechada, interior repetido (periodo 16 - 2*frame) onde esta aberta.
-    Um canto so e aberto se as duas bordas que o tocam sao abertas.
+    Monta a variante NxN (N = lado da textura: 16, 32, 48...) para o conjunto de bordas abertas 'mask' (bit0 esquerda, bit1 direita,
+    bit2 cima, bit3 baixo). So copia pixels da propria textura: moldura onde a borda esta fechada, interior repetido (periodo
+    N - 2*frame) onde esta aberta. Um canto so e aberto se as duas bordas que o tocam sao abertas. 'frame' em pixels da textura.
     """
     from PIL import Image
-    out = Image.new("RGBA", (16, 16))
+    n = base.width
+    out = Image.new("RGBA", (n, n))
     left, right, top, bottom = (bool(mask & 1), bool(mask & 2), bool(mask & 4), bool(mask & 8))
-    for y in range(16):
-        for x in range(16):
-            in_l, in_r = x < frame, x >= 16 - frame
-            in_t, in_b = y < frame, y >= 16 - frame
+    for y in range(n):
+        for x in range(n):
+            in_l, in_r = x < frame, x >= n - frame
+            in_t, in_b = y < frame, y >= n - frame
             open_h = left if in_l else right if in_r else None
             open_v = top if in_t else bottom if in_b else None
             if open_h is None and open_v is None:
@@ -95,7 +96,7 @@ def variant_image(base, frame, mask):
                 is_open = open_h
             else:
                 is_open = open_h and open_v
-            sx, sy = (wrap(x, frame), wrap(y, frame)) if is_open else (x, y)
+            sx, sy = (wrap(x, frame, n), wrap(y, frame, n)) if is_open else (x, y)
             out.putpixel((x, y), base.getpixel((sx, sy)))
     return out
 
@@ -126,14 +127,15 @@ def main():
     ap.add_argument("--assets", default="src/main/resources/assets/spacehorizons")
     ap.add_argument("--particle", default=None)
     args = ap.parse_args()
-    if not 1 <= args.frame <= 7:
-        ap.error("--frame deve ficar entre 1 e 7")
     from PIL import Image
 
     tex_path = os.path.join(args.assets, "textures", "block", args.texture.split("block/")[1] + ".png")
     base = Image.open(tex_path).convert("RGBA")
-    if base.size != (16, 16):
-        ap.error("a textura precisa ser 16x16")
+    n = base.width
+    if base.size != (n, n) or n % 16:
+        ap.error("a textura precisa ser quadrada e de lado múltiplo de 16 (16, 32, 48...)")
+    if not 1 <= args.frame <= n // 2 - 1:
+        ap.error(f"--frame deve ficar entre 1 e {n // 2 - 1} (em pixels da textura {n}x{n})")
 
     model_dir = os.path.join(args.assets, "models", "block", args.name + "_ct")
     tex_dir = os.path.join(args.assets, "textures", "block", args.name + "_ct")
@@ -146,8 +148,8 @@ def main():
     if args.texture_end:
         end_path = os.path.join(args.assets, "textures", "block", args.texture_end.split("block/")[1] + ".png")
         end_base = Image.open(end_path).convert("RGBA")
-        if end_base.size != (16, 16):
-            ap.error("a textura das pontas precisa ser 16x16")
+        if end_base.size != (n, n):
+            ap.error(f"a textura das pontas precisa ter o mesmo tamanho da lateral ({n}x{n})")
         for mask in range(16):
             variant_image(end_base, args.frame, mask).save(os.path.join(tex_dir, f"e{mask:02d}.png"))
 
