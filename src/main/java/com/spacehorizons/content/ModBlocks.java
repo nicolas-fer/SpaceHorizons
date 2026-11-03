@@ -1,5 +1,7 @@
 package com.spacehorizons.content;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
@@ -23,7 +25,9 @@ import com.spacehorizons.story.DataTerminalBlock;
 import com.spacehorizons.survival.compressor.OxygenCompressorBlock;
 import com.spacehorizons.survival.fuel.RefineryBlock;
 
+import net.minecraft.util.ColorRGBA;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ColoredFallingBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -205,6 +209,23 @@ public final class ModBlocks {
     public static final DeferredBlock<MoonBlock> GEOTHERMAL_GENERATOR = registerBlockWithItem(ContentIds.GEOTHERMAL_GENERATOR,
             props -> new MoonBlock(props, MachineKind.GEOTHERMAL_GENERATOR), props -> props.mapColor(MapColor.METAL).strength(3.5F, 4.0F)
                     .sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion().lightLevel(state -> state.getValue(MoonBlock.LIT) ? 9 : 0));
+
+    // --- Paleta de rochas e areias dos planetas (docs/PALETA_ROCHAS.md) ---
+
+    /** Rochas por cor ({@code <cor>_rock}): dureza e ferramenta da pedra, dropam a si mesmas. */
+    public static final Map<String, DeferredBlock<Block>> PLANET_ROCKS = new LinkedHashMap<>();
+    /** Areias por cor ({@code <cor>_sand}): caem com gravidade, como a areia; a poeira da queda tem a cor do bloco. */
+    public static final Map<String, DeferredBlock<ColoredFallingBlock>> PLANET_SANDS = new LinkedHashMap<>();
+
+    static {
+        for (String color : ContentIds.PLANET_COLORS) {
+            PlanetStone stone = PlanetStone.of(color);
+            PLANET_ROCKS.put(color, registerWithItem(ContentIds.rock(color),
+                    props -> props.mapColor(stone.mapColor()).strength(1.5F, 6.0F).sound(SoundType.STONE).requiresCorrectToolForDrops()));
+            PLANET_SANDS.put(color, registerBlockWithItem(ContentIds.sand(color), props -> new ColoredFallingBlock(new ColorRGBA(stone.dust()), props),
+                    props -> props.mapColor(stone.mapColor()).strength(0.5F).sound(SoundType.SAND)));
+        }
+    }
 
     // --- História (docs/PLANO_SOBREVIVENCIA.md, "Etapa 5: a trama") ---
 

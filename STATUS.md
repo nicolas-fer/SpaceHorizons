@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 02/11/2026 (arte da F5 escolhida pelo usuário e aplicada; energia em FE mesclada).
+Última atualização: 02/11/2026 (paleta de rochas e areias nos planetas; retrabalho da arte em 32x32 começado).
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -11,6 +11,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
+| 🟡 | **Retrabalho da arte em 32x32 e rochas dos planetas** (02/11/2026): decidido com o usuário: todas as texturas do mod migram para 32x32 com as referências do ATM10 (lotes: blocos dos planetas → itens → máquinas → motores e vidros conectados), e os corpos trocam os blocos da Terra por uma paleta de rocha e areia por cor. **Lote 1 ✅**: 22 blocos novos (`<cor>_rock` e `<cor>_sand` em 11 cores, 32x32, padrão do Gemini escolhido pelo usuário e recolorido por rampa) e os 9 corpos sem blocos da Terra (só gelo e neve onde é gelo de água); autoteste novo `rochas` 9/0 no cubo (topo de 2.401 colunas por corpo, prints) e `./gradlew test` verde. Falta: lote 1b (minérios com o fundo da rocha do corpo), depois os lotes de itens, máquinas e motores. | `docs/PALETA_ROCHAS.md` |
 | ✅ | **Arte da F5** (02/11/2026): as 22 texturas de `docs/F5_IDS.md` escolhidas pelo usuário na página de escolha e aplicadas (itens por recolor de vanilla e Gemini; minérios, depósitos e gerador geotérmico pelo Gemini; traje de radiação em cinza-chumbo com equipment asset próprio `radiation_suit`). `planetcontent` 68/0 sem textura faltando; `ContentResourcesTest` e `SuitResourcesTest` verdes. O símbolo de radiação e as faixas amarelas da descrição ficaram de fora (recolor). | `docs/F5_IDS.md`, `art/_work/escolha_f5/` (fora do commit) |
 | ✅ | **Energia em FE** (02/11/2026, mesclado): a unidade UE virou FE (1 FE = 1 UE, números e NBT iguais); `Capabilities.Energy.BLOCK` (API nova `EnergyHandler`/`Transaction` do NeoForge 26.3, `MoonEnergyHandler`) em todos os `MoonBlockEntity`: painel e gerador só extraem, bateria e cabo extraem e recebem, máquinas só recebem; painel, gerador, bateria e cabo empurram FE para vizinhos de outros mods. Sem lib externa. Verificado: `gradlew test build` verde, `moonbase` (24 PASSOU) e `planetcontent` (70 PASSOU, 0 FALHOU, com checks da capability FE); JUnit `MoonEnergyHandlerTest` | `moonbase/energy/MoonEnergyHandler.java`, `MoonBlockEntity#pushToForeign` |
 | ✅ | **Planetas distantes, F5: conteúdo e painel** (01/11/2026, mesclado): **painel de missão** com Ceres e as luas de Júpiter (`Planner.EARTH_TO_CERES`, arco de queima 150° a 205° medido, injeção 30,64 b/t, voo 118.000 a 162.000 ticks; `Planner.Route`: nas luas a missão encadeia Terra → Júpiter → lua; ordem da tecla N: Marte, Vênus, Mercúrio, Júpiter, Ceres, Io, Europa, Ganimedes, Calisto). **Conteúdo**: enxofre, nióbio, tório, gelo de água, amônia e sais (6 minérios/depósitos nos corpos certos pelo gerador de planetas), bobina de nióbio, barra nuclear de tório, **traje de radiação** (4 peças + placa de radiação), **dano de radiação** (D11: Calisto 1, Ganimedes 2, Io e Europa 3, órbita de Júpiter 4; blindagem do traje e da sala selada), **gerador geotérmico** (16 FE/t, Io), **painel solar pela distância ao sol** (Vênus ~193%, Ceres ~13%, Júpiter ~3,7%; teto de 300%, D26, que segura Mercúrio), temperaturas dos corpos frios e 7 conquistas de primeiro pouso. Autotestes `paineldest` 60/0 em 2 min 24 s e `planetcontent` 64/0 em 3 min 34 s; regressão curta: ship 30/0 (1 min 46 s), shipflight 30/0 (1 min 50 s), tier2 37/0 (1 min 47 s na repetição; na primeira execução 33/1, a desmontagem do nuclear chegou antes do pouso, flutuação de tempo), mars 10/0 (3 min 38 s), marsorbit 9/0 (5 min 55 s), suitheat 10/0 (4 min), ceres 14/0 (2 min 39 s), jupitermoon 33/0 (6 min 25 s), moonbase 24/0 (2 min 54 s); `./gradlew test build` verde (1.327 testes). Arte feita depois (linha "Arte da F5"). Pendências: coletor de hélio-3 da órbita de Júpiter (D12, opcional), trecho da história do sistema externo (o plano não tem texto), voo Terra → Ceres de ponta a ponta em jogo. | `docs/PLANO_PLANETAS_DISTANTES.md` ("F5: resultado"), `docs/F5_IDS.md` |
@@ -50,7 +51,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 ## Próximos passos (em ordem)
 
-1. Arte pendente de etapas anteriores, pela skill `minecraft-entity`: traje térmico (4 ícones e 2 camadas), Júpiter, superfícies das luas e de Ceres, discos dos corpos no céu (`docs/F5_IDS.md`, "Arte que já estava pendente").
+1. Arte pendente de etapas anteriores, pela skill `minecraft-entity`: traje térmico (4 ícones e 2 camadas), Júpiter, discos dos corpos no céu (`docs/F5_IDS.md`, "Arte que já estava pendente").
 2. Opcionais da F5: coletor de hélio-3 em órbita de Júpiter (D12) e o trecho da história do sistema externo (precisa de texto do usuário).
 3. Saturno e além (D17), eclipses de Júpiter (D15), oceano de Europa (D8).
 
@@ -225,6 +226,7 @@ conhecida, falha também no commit anterior ao merge). Um trecho sozinho, na sua
 | `docs/TEXTURAS_CONECTADAS.md` | Texturas conectadas (vidro, tanques) |
 | `docs/GERADOR_PLANETAS.md` | Planetas por parâmetros (formato JSON) e Marte |
 | `docs/F5_IDS.md` | Ids do conteúdo da F5 dos planetas distantes (contrato entre código e arte; 22 texturas pedidas) |
+| `docs/PALETA_ROCHAS.md` | Paleta de rochas e areias dos planetas (11 cores), mapeamento por corpo e minérios pendentes |
 | `docs/TIER2_IDS.md` | Ids do conteúdo do Tier 2 (contrato entre código e arte) |
 | `docs/PLANO_PLANETAS_DISTANTES.md` | Planetas distantes (etapa 4 dos tiers): Vênus, Mercúrio, Júpiter e luas, Ceres; escala, Δv, fases e decisões |
 | `docs/PLANO_CUBO_ESFERA.md` | Planetas em cubo-esfera: faces, projeção, arestas e cantos, geração (mistura de ruído), física e travessias, mundos existentes, riscos, fases F0 a F6 e decisões D1 a D12 |

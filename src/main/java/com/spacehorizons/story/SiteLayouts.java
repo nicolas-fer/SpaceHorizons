@@ -80,7 +80,7 @@ public final class SiteLayouts {
     }
 
     private static SiteLayout moonBase() {
-        SiteLayout l = new SiteLayout("moon_base", 23, 17, 8, "minecraft:stone");
+        SiteLayout l = new SiteLayout("moon_base", 23, 17, 8, "spacehorizons:ash_gray_rock");
         // apron de aço
         l.mix(0, 0, 0, 22, 0, 16, STEEL, "minecraft:polished_andesite", 25, 11);
         // módulo A, o controle (x 1..9, z 2..10): casco, interior, teto com rombo, entrada ao sul, janelas
@@ -120,9 +120,9 @@ public final class SiteLayouts {
     }
 
     private static SiteLayout moonProbe() {
-        SiteLayout l = new SiteLayout("moon_probe", 17, 17, 8, "minecraft:stone");
+        SiteLayout l = new SiteLayout("moon_probe", 17, 17, 8, "spacehorizons:ash_gray_rock");
         // pátio chamuscado
-        l.mix(0, 0, 0, 16, 0, 16, "minecraft:smooth_basalt", "minecraft:blackstone", 40, 21);
+        l.mix(0, 0, 0, 16, 0, 16, "spacehorizons:black_rock", "spacehorizons:dark_gray_rock", 40, 21);
         // fragmento do casco (x 6..10, z 6..10): paredes, interior, teto quebrado, abertura a leste, uma janela
         l.mix(6, 1, 6, 10, 4, 10, HULL, "minecraft:iron_block", 20, 22);
         l.air(7, 1, 7, 9, 3, 9);

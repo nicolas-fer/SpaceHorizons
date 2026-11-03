@@ -1,6 +1,7 @@
 package com.spacehorizons.content;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Ids (sem namespace) de todo o conteúdo registrado. Fonte única usada pelos registros
@@ -178,12 +179,31 @@ public final class ContentIds {
             RADIATION_LEGGINGS, RADIATION_BOOTS);
 
     /** Blocos (cada um tem também um BlockItem de mesmo id). */
-    public static final List<String> BLOCKS = List.of(STEEL_BLOCK, REFINERY, OXYGEN_COMPRESSOR,
+    /**
+     * Cores da paleta de rochas e areias dos planetas (docs/PALETA_ROCHAS.md): cada cor tem {@code <cor>_rock} (rocha, picareta,
+     * dropa a si mesma) e {@code <cor>_sand} (areia, pá, cai com gravidade). Os corpos usam estes blocos no lugar dos da Terra.
+     */
+    public static final List<String> PLANET_COLORS = List.of("pale_gray", "ash_gray", "dark_gray", "black", "umber", "ochre", "rust",
+            "sulfur", "vermilion", "chalk", "carbon");
+
+    public static String rock(String color) {
+        return color + "_rock";
+    }
+
+    public static String sand(String color) {
+        return color + "_sand";
+    }
+
+    /** Todas as rochas e areias da paleta, na ordem rocha, areia de cada cor. */
+    public static final List<String> PLANET_STONES = PLANET_COLORS.stream().flatMap(c -> Stream.of(rock(c), sand(c))).toList();
+
+    public static final List<String> BLOCKS = Stream.concat(Stream.of(STEEL_BLOCK, REFINERY, OXYGEN_COMPRESSOR,
             LAUNCH_PAD, ROCKET_COCKPIT, ROCKET_ENGINE, ROCKET_FUEL_TANK, ROCKET_PARACHUTE, ROCKET_LANDING_LEG, ROCKET_HULL,
             SHIP_BRIDGE, SHIP_IMPULSE_ENGINE, SHIP_WINDOW, SHIP_SEAT, SHIP_AIRLOCK, ANTIGRAVITY_GENERATOR,
             MARS_REGOLITH, MARS_TITANIUM_ORE, TITANIUM_BLOCK, HYDROGEN_TANK, XENON_TANK, RTG_GENERATOR, NUCLEAR_ENGINE, ION_ENGINE,
             FUSION_ENGINE, LUNAR_ICE_ORE, SOLAR_PANEL, BATTERY, POWER_CABLE, OXYGEN_GENERATOR, HELIUM3_EXTRACTOR, ELECTROLYZER,
-            LUNAR_REFINERY, DATA_TERMINAL, SULFUR_ORE, NIOBIUM_ORE, MERCURY_THORIUM_ORE, ICE_DEPOSIT, AMMONIA_ICE_ORE, SALT_DEPOSIT, GEOTHERMAL_GENERATOR);
+            LUNAR_REFINERY, DATA_TERMINAL, SULFUR_ORE, NIOBIUM_ORE, MERCURY_THORIUM_ORE, ICE_DEPOSIT, AMMONIA_ICE_ORE, SALT_DEPOSIT, GEOTHERMAL_GENERATOR),
+            PLANET_STONES.stream()).toList();
 
     private ContentIds() {
     }

@@ -68,16 +68,16 @@
     "subsurface": "minecraft:packed_ice",
     "types": {
       "regolith": {
-        "top": "minecraft:snow_block",
+        "top": "spacehorizons:chalk_sand",
         "filler": "minecraft:packed_ice",
         "biome": "spacehorizons:jovian_moon",
-        "color": "#dfe6ea"
+        "color": "#e3e0d8"
       },
       "mare": {
-        "top": "minecraft:packed_ice",
+        "top": "spacehorizons:umber_sand",
         "filler": "minecraft:packed_ice",
         "biome": "spacehorizons:jovian_moon",
-        "color": "#b8c8d4"
+        "color": "#5d4838"
       },
       "highland": {
         "top": "minecraft:packed_ice",

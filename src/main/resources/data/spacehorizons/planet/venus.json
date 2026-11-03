@@ -51,37 +51,37 @@
     }
   },
   "surface": {
-    "subsurface": ["minecraft:blackstone", "minecraft:basalt"],
+    "subsurface": "spacehorizons:black_rock",
     "types": {
       "regolith": {
-        "top": "minecraft:yellow_terracotta",
-        "filler": "minecraft:terracotta",
+        "top": "spacehorizons:ochre_sand",
+        "filler": "spacehorizons:ochre_rock",
         "biome": "spacehorizons:venusian",
-        "color": "#b9954a"
+        "color": "#b78d55"
       },
       "mare": {
-        "top": ["minecraft:basalt", "minecraft:blackstone"],
-        "filler": "minecraft:blackstone",
+        "top": "spacehorizons:umber_rock",
+        "filler": "spacehorizons:black_rock",
         "biome": "spacehorizons:venusian",
-        "color": "#4a4440"
+        "color": "#4b3c34"
       },
       "highland": {
-        "top": "minecraft:terracotta",
-        "filler": "minecraft:terracotta",
+        "top": "spacehorizons:ochre_rock",
+        "filler": "spacehorizons:ochre_rock",
         "biome": "spacehorizons:venusian",
-        "color": "#a8743f"
+        "color": "#8e6e49"
       },
       "crater_floor": {
-        "top": "minecraft:orange_terracotta",
-        "filler": "minecraft:terracotta",
+        "top": "spacehorizons:vermilion_sand",
+        "filler": "spacehorizons:ochre_rock",
         "biome": "spacehorizons:venusian",
-        "color": "#a0622d"
+        "color": "#c85b33"
       },
       "volcanic": {
-        "top": "minecraft:blackstone",
-        "filler": "minecraft:basalt",
+        "top": "spacehorizons:black_rock",
+        "filler": "spacehorizons:black_rock",
         "biome": "spacehorizons:venusian",
-        "color": "#2f2a28"
+        "color": "#282627"
       }
     }
   },

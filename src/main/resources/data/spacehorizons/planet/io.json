@@ -89,37 +89,37 @@
     }
   },
   "surface": {
-    "subsurface": "minecraft:stone",
+    "subsurface": "spacehorizons:black_rock",
     "types": {
       "regolith": {
-        "top": "minecraft:sandstone",
-        "filler": "minecraft:sandstone",
+        "top": "spacehorizons:sulfur_sand",
+        "filler": "spacehorizons:sulfur_rock",
         "biome": "spacehorizons:jovian_moon",
-        "color": "#d8c24a"
+        "color": "#d4c158"
       },
       "mare": {
-        "top": "minecraft:basalt",
-        "filler": "minecraft:blackstone",
+        "top": "spacehorizons:black_sand",
+        "filler": "spacehorizons:black_rock",
         "biome": "spacehorizons:jovian_moon",
-        "color": "#4d4640"
+        "color": "#2b2928"
       },
       "highland": {
-        "top": "minecraft:yellow_terracotta",
-        "filler": "minecraft:terracotta",
+        "top": "spacehorizons:ochre_rock",
+        "filler": "spacehorizons:ochre_rock",
         "biome": "spacehorizons:jovian_moon",
-        "color": "#b58c3e"
+        "color": "#8e6e49"
       },
       "crater_floor": {
-        "top": "minecraft:orange_terracotta",
-        "filler": "minecraft:terracotta",
+        "top": "spacehorizons:vermilion_sand",
+        "filler": "spacehorizons:vermilion_rock",
         "biome": "spacehorizons:jovian_moon",
-        "color": "#a8662e"
+        "color": "#c85b33"
       },
       "volcanic": {
-        "top": "minecraft:red_terracotta",
-        "filler": "minecraft:basalt",
+        "top": "spacehorizons:vermilion_rock",
+        "filler": "spacehorizons:black_rock",
         "biome": "spacehorizons:jovian_moon",
-        "color": "#c1441e"
+        "color": "#974932"
       }
     }
   },

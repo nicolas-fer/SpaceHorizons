@@ -33,12 +33,12 @@
     }
   },
   "surface": {
-    "subsurface": "minecraft:stone",
+    "subsurface": "spacehorizons:ash_gray_rock",
     "types": {
-      "regolith": {"top": "minecraft:light_gray_concrete_powder", "filler": "minecraft:andesite", "biome": "spacehorizons:lunar"},
-      "mare": {"top": "minecraft:smooth_basalt", "filler": "minecraft:basalt", "biome": "spacehorizons:lunar"},
-      "highland": {"top": "minecraft:andesite", "filler": "minecraft:andesite", "biome": "spacehorizons:lunar"},
-      "crater_floor": {"top": "minecraft:tuff", "filler": "minecraft:tuff", "biome": "spacehorizons:lunar"}
+      "regolith": {"top": "spacehorizons:ash_gray_sand", "filler": "spacehorizons:ash_gray_rock", "biome": "spacehorizons:lunar"},
+      "mare": {"top": "spacehorizons:black_sand", "filler": "spacehorizons:black_rock", "biome": "spacehorizons:lunar"},
+      "highland": {"top": "spacehorizons:pale_gray_rock", "filler": "spacehorizons:pale_gray_rock", "biome": "spacehorizons:lunar"},
+      "crater_floor": {"top": "spacehorizons:dark_gray_sand", "filler": "spacehorizons:dark_gray_rock", "biome": "spacehorizons:lunar"}
     }
   },
   "water": {

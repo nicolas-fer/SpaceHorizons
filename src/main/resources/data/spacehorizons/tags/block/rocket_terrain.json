@@ -22,6 +22,8 @@
     "minecraft:packed_ice",
     "minecraft:gray_concrete_powder",
     "spacehorizons:mars_regolith",
-    "spacehorizons:mars_titanium_ore"
+    "spacehorizons:mars_titanium_ore",
+    "#spacehorizons:planet_rocks",
+    "#spacehorizons:planet_sands"
   ]
 }

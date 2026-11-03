@@ -88,22 +88,22 @@
     "subsurface": "minecraft:packed_ice",
     "types": {
       "regolith": {
-        "top": "minecraft:snow_block",
+        "top": "spacehorizons:chalk_sand",
         "filler": "minecraft:packed_ice",
         "biome": "spacehorizons:jovian_moon",
-        "color": "#cdd2d6"
+        "color": "#e3e0d8"
       },
       "mare": {
-        "top": "minecraft:gray_terracotta",
-        "filler": "minecraft:packed_ice",
+        "top": "spacehorizons:umber_sand",
+        "filler": "spacehorizons:umber_rock",
         "biome": "spacehorizons:jovian_moon",
-        "color": "#5f5a58"
+        "color": "#5d4838"
       },
       "highland": {
-        "top": "minecraft:calcite",
+        "top": "spacehorizons:pale_gray_rock",
         "filler": "minecraft:packed_ice",
         "biome": "spacehorizons:jovian_moon",
-        "color": "#e2e4e2"
+        "color": "#878888"
       },
       "crater_floor": {
         "top": "minecraft:blue_ice",

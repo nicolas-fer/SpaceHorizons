@@ -86,7 +86,7 @@ class PlanetSpecTest {
         assertEquals(1, moon.ores().size());
         assertEquals("spacehorizons:lunar_ice_ore", moon.ores().get(0).block().get(0).toString());
         assertEquals(4, moon.surface().types().size());
-        assertEquals("minecraft:stone", moon.surface().subsurface().get(0).toString());
+        assertEquals("spacehorizons:ash_gray_rock", moon.surface().subsurface().get(0).toString());
     }
 
     @Test

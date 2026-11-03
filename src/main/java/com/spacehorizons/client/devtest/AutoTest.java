@@ -391,6 +391,10 @@ public final class AutoTest {
             planetContentScenario();
             return;
         }
+        if ("rochas".equals(ONLY)) {
+            rochasScenario();
+            return;
+        }
         if ("suitheat".equals(ONLY)) {
             suitHeatScenario();
             return;
@@ -7336,6 +7340,30 @@ public final class AutoTest {
         cmd(5, "gamemode creative");
         step(20, mc -> {
             PlanetContentDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** Trecho rochas (docs/PALETA_ROCHAS.md): em cada corpo, o chão é da paleta de rochas e areias, com um print olhando o chão. */
+    private void rochasScenario() {
+        cmd(20, "gamerule send_command_feedback false");
+        cmd(5, "gamerule advance_time false");
+        cmd(5, "gamemode creative");
+        cmd(5, "spacehorizons oxygen supply true");
+        for (String body : new String[] {"moon", "mercury", "venus", "mars", "ceres", "io", "europa", "ganymede", "callisto"}) {
+            cmd(20, "spacehorizons goto " + body);
+            cmd(150, "time set 6000");
+            step(5, mc -> mc.gui.setScreen(null));
+            cmd(40, "tp @s ~ ~ ~ 30 35");
+            step(20, mc -> RochasDevtest.checkSurface(mc, body));
+            shot(5, "rochas_" + body);
+            cmd(60, "tp @s ~ ~40 ~ 30 55");
+            step(5, mc -> mc.gui.setScreen(null));
+            shot(5, "rochas_" + body + "_alto");
+        }
+        step(20, mc -> {
+            RochasDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });

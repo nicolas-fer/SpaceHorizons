@@ -33,12 +33,12 @@
     }
   },
   "surface": {
-    "subsurface": "minecraft:stone",
+    "subsurface": "spacehorizons:carbon_rock",
     "types": {
-      "regolith": {"top": "minecraft:clay", "filler": "minecraft:calcite", "biome": "spacehorizons:cerean", "color": "#7d7a74"},
-      "mare": {"top": "minecraft:light_gray_concrete_powder", "filler": "minecraft:calcite", "biome": "spacehorizons:cerean", "color": "#6a6863"},
-      "highland": {"top": "minecraft:calcite", "filler": "minecraft:calcite", "biome": "spacehorizons:cerean", "color": "#a9a69f"},
-      "crater_floor": {"top": "minecraft:white_concrete", "filler": "minecraft:calcite", "biome": "spacehorizons:cerean", "color": "#e8e6e1"},
+      "regolith": {"top": "spacehorizons:carbon_sand", "filler": "spacehorizons:carbon_rock", "biome": "spacehorizons:cerean", "color": "#3b3e47"},
+      "mare": {"top": "spacehorizons:dark_gray_sand", "filler": "spacehorizons:carbon_rock", "biome": "spacehorizons:cerean", "color": "#504f4e"},
+      "highland": {"top": "spacehorizons:carbon_rock", "filler": "spacehorizons:carbon_rock", "biome": "spacehorizons:cerean", "color": "#34363e"},
+      "crater_floor": {"top": "spacehorizons:chalk_sand", "filler": "spacehorizons:carbon_rock", "biome": "spacehorizons:cerean", "color": "#e3e0d8"},
       "polar_ice": {"top": "minecraft:packed_ice", "filler": "minecraft:packed_ice", "biome": "spacehorizons:cerean", "color": "#cfe3ee"}
     }
   },

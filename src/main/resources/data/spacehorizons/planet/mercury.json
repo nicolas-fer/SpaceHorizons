@@ -35,12 +35,12 @@
     }
   },
   "surface": {
-    "subsurface": "minecraft:stone",
+    "subsurface": "spacehorizons:dark_gray_rock",
     "types": {
-      "regolith": {"top": "minecraft:gray_concrete_powder", "filler": "minecraft:andesite", "biome": "spacehorizons:mercurian", "color": "#6e6a66"},
-      "mare": {"top": "minecraft:basalt", "filler": "minecraft:blackstone", "biome": "spacehorizons:mercurian", "color": "#3c3a3a"},
-      "highland": {"top": "minecraft:andesite", "filler": "minecraft:andesite", "biome": "spacehorizons:mercurian", "color": "#8d8a85"},
-      "crater_floor": {"top": "minecraft:tuff", "filler": "minecraft:tuff", "biome": "spacehorizons:mercurian", "color": "#5f5c58"}
+      "regolith": {"top": "spacehorizons:dark_gray_sand", "filler": "spacehorizons:dark_gray_rock", "biome": "spacehorizons:mercurian", "color": "#504f4e"},
+      "mare": {"top": "spacehorizons:black_rock", "filler": "spacehorizons:black_rock", "biome": "spacehorizons:mercurian", "color": "#282627"},
+      "highland": {"top": "spacehorizons:ash_gray_rock", "filler": "spacehorizons:ash_gray_rock", "biome": "spacehorizons:mercurian", "color": "#676767"},
+      "crater_floor": {"top": "spacehorizons:umber_sand", "filler": "spacehorizons:dark_gray_rock", "biome": "spacehorizons:mercurian", "color": "#5d4838"}
     }
   },
   "water": {
