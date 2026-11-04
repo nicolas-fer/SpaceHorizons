@@ -31,7 +31,7 @@ public final class PlanetMeshPalette {
         return CACHE.computeIfAbsent(planet.id(), id -> create(planet));
     }
 
-    /** Cores PROVISÓRIAS de Júpiter (bandas bege, ocre, marrom e ferrugem), por papel; a arte final é de outra etapa. */
+    /** Cores de reserva de Júpiter (bandas bege, ocre, marrom e ferrugem), por papel, para quando o mapa do corpo não abre. */
     private static PlanetMeshGeometry.Palette giant() {
         SurfaceType[] types = SurfaceType.values();
         int[] land = new int[types.length];

@@ -508,7 +508,8 @@ public final class SolarSystem {
         int circumference = 3 * 655_360;
         double radius = circumference / (2.0 * Math.PI);
         double gravity = JUPITER_MU / (FlightConstants.G0 * radius * radius);
-        return new PlanetDefinition(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "jupiter"), 0L, circumference, 63, 75.0, 0,
+        // latitude máxima de 89,5°: sem chão não há calota de gelo, e o mapa vai até os polos
+        return new PlanetDefinition(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "jupiter"), 0L, circumference, 63, 89.5, 0,
                 TerrainStyle.PARAMETRIC, gravity);
     }
 

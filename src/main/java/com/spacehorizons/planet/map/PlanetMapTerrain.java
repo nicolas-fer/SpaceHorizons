@@ -35,6 +35,11 @@ public final class PlanetMapTerrain implements PlanetTerrain {
         return map != null;
     }
 
+    @Override
+    public boolean hasSurfaceColors() {
+        return hasMap();
+    }
+
     public @Nullable PlanetMap map() {
         return map;
     }

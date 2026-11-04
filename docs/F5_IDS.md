@@ -64,6 +64,11 @@ O gerador geotérmico usa `cube_bottom_top` (como o painel solar); se a arte qui
 - **Júpiter** (textura de faixas e Grande Mancha) e a **superfície das luas** e de Ceres (hoje só blocos vanilla): F3 e F4 do plano.
 - O disco de cada corpo no céu (cor chapada, `PlanetDisc`/`PlanetMeshPalette`).
 
+**Feito em 03/11/2026**: Júpiter tem o mapa `textures/planet/jupiter.png` (128x64, equirretangular, faixas e Grande Mancha; variante 2 do
+Gemini escolhida pelo usuário), lido por `SurfaceColorMap` no `GiantTerrain` (as bandas por código ficam só de reserva). Os discos não têm
+textura: a cor é a média da superfície do próprio corpo (`BodyMeshCache.meanColor`), e o corpo vira esfera com a superfície real a partir de
+0,012 rad de raio (volta a disco abaixo de 80% disso). A superfície das luas e de Ceres já vinha da paleta de rochas (`docs/PALETA_ROCHAS.md`).
+
 ## O que a F5 não fez (nenhuma arte pedida)
 
 - **Coletor de hélio-3 em órbita de Júpiter** (D12, opcional): não implementado; se vier, será um bloco novo (`helium3_collector`) com um id novo

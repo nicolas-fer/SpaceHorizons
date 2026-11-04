@@ -64,14 +64,21 @@ final class BodyRenderer {
     static final float NIGHT_AMBIENT = 0.07F;
     /** Disco menor que isto (em pixels de raio) não vale um draw. */
     static final double MIN_PIXEL_RADIUS = 0.35;
-    /** No máximo isto de corpos por frame (um anel de buffers e um halo para cada). */
-    static final int MAX_BODIES = 5;
+    /** No máximo isto de corpos por frame (um anel de buffers para cada): todos os de {@link SolarSystem#SKY_BODIES}, que são desenhados do mais longe ao mais perto. */
+    static final int MAX_BODIES = 12;
     /**
-     * Raio angular (rad) a partir do qual Vênus e Mercúrio deixam de ser o disco liso de {@link PlanetDisc} e viram a esfera como os outros
-     * corpos (a ~5,7° de raio: da Terra, no máximo ~5° em Vênus na conjunção, então do chão da Terra eles seguem discos; de dentro das esferas
-     * deles, esfera). Abaixo disso a esfera deles não é desenhada.
+     * Raio angular (rad) a partir do qual um corpo de {@link SolarSystem#SKY_PLANETS} deixa de ser o disco liso de {@link PlanetDisc} e vira a
+     * esfera como os outros corpos, com a superfície real (~0,7° de raio, uns 10 pixels numa tela de 1080 linhas). Abaixo disso a esfera não é desenhada.
      */
-    static final double SPHERE_MIN_ANGULAR_RADIUS = 0.1;
+    static final double SPHERE_MIN_ANGULAR_RADIUS = 0.012;
+    /**
+     * Histerese da troca: quem já é esfera só volta a disco abaixo desta fração do limite. Sem ela, um corpo que fica no limite (Vênus visto da
+     * órbita de Marte, a 0,0122 rad) troca de disco para esfera e volta a cada poucos quadros.
+     */
+    static final double SPHERE_HYSTERESIS = 0.8;
+
+    /** Corpos de {@link SolarSystem#SKY_PLANETS} desenhados como esfera neste momento (decidido uma vez por quadro, com histerese). */
+    private final java.util.Set<SolarSystem.Body> spheres = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     /** Intensidade do halo de um corpo visto de fora (só o limbo; o disco fica sem véu). */
     private static final double FAR_HALO_VISIBILITY = 1.0;
 
@@ -152,6 +159,7 @@ final class BodyRenderer {
     void reset() {
         ShipView.reset();
         cache.reset();
+        spheres.clear();
         PlanetDisc.reset();
         lastSegments.clear();
         if (depthTarget != null) {
@@ -206,6 +214,7 @@ final class BodyRenderer {
         }
         cache.uploadReady();
         prefetch(observer, pixelAngle);
+        chooseSpheres(observer);
 
         Vector3f forward = camera.viewRotationMatrix.getRow(2, new Vector3f()).negate();
         if (BodyClient.diagOn) {
@@ -237,8 +246,8 @@ final class BodyRenderer {
             if (apparent.angularRadius() < MIN_PIXEL_RADIUS * pixelAngle) {
                 continue;
             }
-            if (isDiscPlanet(body) && body != home && apparent.angularRadius() < SPHERE_MIN_ANGULAR_RADIUS) {
-                continue; // de longe, Vênus e Mercúrio são o disco de drawPlanetDiscs
+            if (isDiscPlanet(body) && body != home && (!PlanetDisc.enabled() || !spheres.contains(body))) {
+                continue; // de longe, são o disco de drawPlanetDiscs
             }
             if (!BodySky.inFrustum(apparent.x(), apparent.y(), apparent.z(), forward.x, forward.y, forward.z,
                     halfDiagonal, apparent.angularRadius())) {
@@ -246,7 +255,7 @@ final class BodyRenderer {
             }
             visible.add(new Candidate(body, apparent, body == home));
         }
-        // Vênus e Mercúrio: discos com fase (sem esfera nesta etapa), antes do retorno de "nenhum corpo", para aparecer sozinhos
+        // corpos pequenos no céu: discos com fase, antes do retorno de "nenhum corpo", para aparecer sozinhos
         drawPlanetDiscs(observer, home, camera, main, forward, halfDiagonal, pixelAngle, camY);
         if (visible.isEmpty()) {
             diagRecord(0, camY, home);
@@ -299,14 +308,33 @@ final class BodyRenderer {
         diagRecord(drawn, camY, home);
     }
 
+    /**
+     * Decide, para cada corpo de {@link SolarSystem#SKY_PLANETS}, se ele é esfera ou disco neste quadro: vira esfera a partir de
+     * {@link #SPHERE_MIN_ANGULAR_RADIUS} (e só com a primeira esfera já na GPU, pedida aqui) e volta a disco abaixo de
+     * {@link #SPHERE_HYSTERESIS} vezes esse limite.
+     */
+    private void chooseSpheres(SkyObserver observer) {
+        for (SolarSystem.Body body : SolarSystem.SKY_PLANETS) {
+            cache.ensure(body.planet(), BodyMeshCache.FIRST_SEGMENTS);
+            double angular = observer.apparent(body).angularRadius();
+            boolean ready = cache.best(body.planet(), BodyMeshCache.FIRST_SEGMENTS) != null;
+            if (!ready || angular < SPHERE_MIN_ANGULAR_RADIUS * SPHERE_HYSTERESIS) {
+                spheres.remove(body);
+            } else if (angular >= SPHERE_MIN_ANGULAR_RADIUS) {
+                spheres.add(body);
+            }
+        }
+    }
+
     private static boolean isDiscPlanet(SolarSystem.Body body) {
         return SolarSystem.SKY_PLANETS.contains(body);
     }
 
     /**
-     * Desenha os discos dos planetas de {@link SolarSystem#SKY_PLANETS} (Vênus e Mercúrio na F1): a direção e a luz vêm do observador
-     * como as das esferas (eixos locais da câmera, levados à vista com a rotação da câmera), e o tamanho é o raio angular real, com
-     * no mínimo 1,5 pixel para o corpo distante aparecer como uma estrela. O céu claro de dia apaga o disco como apaga as esferas.
+     * Desenha os discos dos corpos de {@link SolarSystem#SKY_PLANETS}: a direção e a luz vêm do observador como as das esferas (eixos locais da
+     * câmera, levados à vista com a rotação da câmera), e o tamanho é o raio angular real, com no mínimo 1,5 pixel para o corpo distante aparecer
+     * como uma estrela. O céu claro de dia apaga o disco como apaga as esferas. A primeira esfera de cada corpo é pedida em {@link #chooseSpheres}: ela dá a cor do
+     * disco e está pronta quando o corpo crescer; até ela chegar, o disco segue valendo mesmo acima do limite da esfera.
      */
     private void drawPlanetDiscs(SkyObserver observer, SolarSystem.@Nullable Body home, CameraRenderState camera, RenderTarget main,
             Vector3f forward, double halfDiagonal, double pixelAngle, double camY) {
@@ -325,7 +353,7 @@ final class BodyRenderer {
             if (a.distance() <= planet.planet().radius()) {
                 continue;
             }
-            if (a.angularRadius() >= SPHERE_MIN_ANGULAR_RADIUS) {
+            if (spheres.contains(planet)) {
                 continue; // perto, a esfera de render() assume
             }
             double angular = Math.max(a.angularRadius(), 1.5 * pixelAngle);
@@ -337,7 +365,7 @@ final class BodyRenderer {
             observer.sunFor(planet, lit);
             Vector3f litView = camera.viewRotationMatrix.transformDirection(new Vector3f((float) lit[0], (float) lit[1], (float) lit[2]));
             PlanetDisc.draw(main, planet, new double[] {center.x, center.y, center.z}, new double[] {litView.x, litView.y, litView.z},
-                    angular, (float) fade);
+                    angular, cache.meanColor(planet.planet()), (float) fade);
         }
     }
 

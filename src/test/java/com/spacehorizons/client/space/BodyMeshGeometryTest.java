@@ -48,6 +48,27 @@ class BodyMeshGeometryTest {
     }
 
     @Test
+    void theMeanColorWeighsTheRingsByTheirArea() {
+        int segments = 32;
+        int[] argb = new int[BodyMeshGeometry.vertexCount(segments)];
+        // o anel do equador em branco e o resto em preto: pelo número de vértices daria 1/17 de branco; pela área, mais
+        java.util.Arrays.fill(argb, segments * 8, segments * 9, 0xFFFFFF);
+        int mean = BodyMeshGeometry.meanColor(argb, segments, false) & 0xFF;
+        assertTrue(mean > 255 / 17 + 3, "média " + mean);
+        java.util.Arrays.fill(argb, 0x204060);
+        assertEquals(0x204060, BodyMeshGeometry.meanColor(argb, segments, false));
+    }
+
+    @Test
+    void theMeanColorOfACubeSphereCountsEveryVertex() {
+        int segments = 16;
+        int[] argb = new int[BodyMeshGeometry.vertexCount(segments, true)];
+        java.util.Arrays.fill(argb, 0, argb.length / 2, 0x000064);
+        java.util.Arrays.fill(argb, argb.length / 2, argb.length, 0x0000C8);
+        assertEquals(0x000096, BodyMeshGeometry.meanColor(argb, segments, true));
+    }
+
+    @Test
     void countsAndIndicesAreConsistent() {
         for (int segments : new int[] {32, 64, 128}) {
             int vertices = BodyMeshGeometry.vertexCount(segments);

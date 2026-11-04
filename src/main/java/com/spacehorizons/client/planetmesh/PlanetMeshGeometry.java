@@ -407,7 +407,7 @@ public final class PlanetMeshGeometry {
 
     /** true se o terreno tem o mapa real do mundo: cor, água e tipo vêm dele em vez da paleta por SurfaceType. */
     private static boolean hasWorldColors(PlanetTerrain terrain) {
-        return terrain instanceof PlanetMapTerrain mapTerrain && mapTerrain.hasMap();
+        return terrain.hasSurfaceColors();
     }
 
     private static Column column(PlanetTerrain terrain, int worldX, long worldZ, boolean cube) {

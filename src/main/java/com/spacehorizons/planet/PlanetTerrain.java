@@ -16,6 +16,11 @@ public interface PlanetTerrain {
 
     SurfaceType surfaceType(int blockX, int blockZ);
 
+    /** true se {@link #surfaceColor} traz a cor real da superfície (um mapa); false se a cor vem da paleta do planeta, por SurfaceType. */
+    default boolean hasSurfaceColors() {
+        return false;
+    }
+
     /**
      * Cor média da coluna vista de longe (0xRRGGBB, já com água/neve/vegetação), usada pela malha orbital e pelos
      * corpos no céu. O padrão deriva do SurfaceType; terrenos com biomas reais devem sobrescrever.

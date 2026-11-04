@@ -7973,11 +7973,14 @@ public final class AutoTest {
 
     private static long skyVenusClock = -1;
     private static long skyMercuryClock = -1;
+    private static long skyJupiterClock = -1;
+    private static double skyJupiterAltitude = -90.0;
+    private static int skyJupiterLongitude;
 
     /**
-     * OS DISCOS DE VÊNUS E MERCÚRIO NO CÉU (F1, rodada 5; arte provisória, cor chapada): da Terra ao entardecer (cada planeta no relógio em que é
-     * estrela vespertina) e do espaço aberto, a câmera aponta para a direção esperada do planeta; o quadro sem os discos e com eles tem de mudar
-     * onde o disco devia estar ({@link SkyDiscDevtest}). Os prints {@code skydiscs_*} mostram o resultado.
+     * OS CORPOS PEQUENOS NO CÉU: da Terra ao entardecer (cada planeta no relógio em que é estrela vespertina) e do espaço aberto, a câmera aponta
+     * para a direção esperada de Vênus e de Mercúrio, e por fim para Júpiter visto de Io (o mapa com as faixas e a Grande Mancha); o quadro sem o corpo
+     * e com ele tem de mudar onde o corpo devia estar ({@link SkyDiscDevtest}). Os prints {@code skydiscs_*} mostram o resultado.
      */
     private void skyDiscsScenario() {
         cmd(5, "gamerule send_command_feedback false");
@@ -8002,6 +8005,30 @@ public final class AutoTest {
         step(300, mc -> logSpace(mc, "skydiscs no espaço"));
         discView("b1_venus_espaco", SolarSystem.VENUS, () -> skyVenusClock);
         discView("b2_mercurio_espaco", SolarSystem.MERCURY, () -> skyMercuryClock);
+        // Júpiter visto de Io: a lua gira sincronizada, então ele fica parado no céu; acha a longitude em que ele está mais alto
+        for (int longitude : new int[] {0, 90, 180, -90}) {
+            cmd(100, "spacehorizons goto io latlon 0 " + longitude);
+            step(5, mc -> {
+                double altitude = SkyDiscDevtest.altitude(mc, SolarSystem.JUPITER);
+                if (altitude > skyJupiterAltitude) {
+                    skyJupiterAltitude = altitude;
+                    skyJupiterLongitude = longitude;
+                }
+            });
+        }
+        step(100, mc -> {
+            ShipDevtest.check("SKYDISC Júpiter fica acima do horizonte em alguma longitude de Io", skyJupiterAltitude > 10.0, "altura " + skyJupiterAltitude);
+            mc.player.connection.sendCommand("spacehorizons goto io latlon 0 " + skyJupiterLongitude);
+        });
+        step(5, mc -> skyJupiterClock = SkyDiscDevtest.litClock(mc, SolarSystem.JUPITER, 35.0));
+        // o terreno em volta precisa carregar antes dos prints (senão aparecem as paredes escuras dos chunks que faltam)
+        step(300, mc -> SpaceHorizons.LOGGER.info(TAG + "SKYDISC Io: terreno em volta carregado, Júpiter a {} graus", String.format(java.util.Locale.ROOT, "%.1f",
+                SkyDiscDevtest.altitude(mc, SolarSystem.JUPITER))));
+        // três visadas a 1/3 do dia de Júpiter: a Grande Mancha aparece de frente em pelo menos uma
+        for (int view = 0; view < 3; view++) {
+            long offset = Math.round(view * SolarSystem.JUPITER_DAY_TICKS / 3.0);
+            discView("c" + (view + 1) + "_jupiter_de_io", SolarSystem.JUPITER, () -> skyJupiterClock + offset);
+        }
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
@@ -8119,6 +8146,11 @@ public final class AutoTest {
             });
         }
         step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        // a troca de câmera muda a direção da vista e pode pôr outro corpo no quadro (Júpiter, esfera desde 0,012 rad): isso não é pisca
+        step(5, mc -> {
+            flipsLog(mc, "troca_para_1a_pessoa");
+            flipsReset(mc);
+        });
         for (int i = 0; i < 4; i++) {
             final int n = i;
             shot(40, "mo_07_orbit_first_person" + i);

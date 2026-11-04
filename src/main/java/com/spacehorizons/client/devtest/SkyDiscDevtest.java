@@ -51,6 +51,38 @@ final class SkyDiscDevtest {
         return best;
     }
 
+    /** A altura (graus) de {@code body} acima do horizonte de quem está no chão agora. */
+    static double altitude(Minecraft mc, SolarSystem.Body body) {
+        BodySky.Apparent a = observer(mc).apparent(body);
+        return Math.toDegrees(Math.asin(a.y() / Math.sqrt(a.x() * a.x() + a.y() * a.y() + a.z() * a.z())));
+    }
+
+    /**
+     * O relógio em que {@code body} aparece mais cheio de onde o jogador está (o sol atrás de quem olha), entre os relógios em que ele fica a pelo
+     * menos {@code minAltDeg} acima do horizonte (mudar o relógio também gira o chão de quem olha).
+     */
+    static long litClock(Minecraft mc, SolarSystem.Body body, double minAltDeg) {
+        long best = 0;
+        double bestLit = -2.0;
+        double[] sun = new double[3];
+        for (long clock = 0; clock < 400_000; clock += 200) {
+            SkyObserver observer = SkyObserver.of(mc.level, mc.player.getX(), mc.player.getY(), mc.player.getZ(), clock).orElseThrow();
+            observer.sunFor(body, sun);
+            BodySky.Apparent a = observer.apparent(body);
+            double length = Math.sqrt(a.x() * a.x() + a.y() * a.y() + a.z() * a.z());
+            if (Math.toDegrees(Math.asin(a.y() / length)) < minAltDeg) {
+                continue;
+            }
+            double lit = -(sun[0] * a.x() + sun[1] * a.y() + sun[2] * a.z()) / length;
+            if (lit > bestLit) {
+                bestLit = lit;
+                best = clock;
+            }
+        }
+        SpaceHorizons.LOGGER.info("{}{} mais cheio: relógio {} (cosseno da fase {})", TAG, body.planet().id().getPath(), best, String.format(Locale.ROOT, "%.3f", bestLit));
+        return best;
+    }
+
     /** Aponta a câmera para a direção aparente de {@code planet} (do observador do quadro). */
     static void aim(Minecraft mc, SolarSystem.Body planet) {
         SkyObserver observer = observer(mc);

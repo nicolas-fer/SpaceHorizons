@@ -239,6 +239,26 @@ public final class BodyMeshGeometry {
         }
     }
 
+    /**
+     * A cor média (0xRRGGBB) de uma esfera já preenchida por {@link #fill}. Na grade lat/lon cada anel pesa pelo cosseno da latitude (senão os
+     * polos, com muitos vértices em pouca área, puxam a média); no cubo as células têm quase a mesma área e todos os vértices pesam igual.
+     */
+    public static int meanColor(int[] argb, int segments, boolean cube) {
+        int vertices = vertexCount(segments, cube);
+        double red = 0.0;
+        double green = 0.0;
+        double blue = 0.0;
+        double total = 0.0;
+        for (int v = 0; v < vertices; v++) {
+            double weight = cube ? 1.0 : Math.cos(ringLatitude(segments, v / segments));
+            red += weight * (argb[v] >> 16 & 0xFF);
+            green += weight * (argb[v] >> 8 & 0xFF);
+            blue += weight * (argb[v] & 0xFF);
+            total += weight;
+        }
+        return (int) Math.round(red / total) << 16 | (int) Math.round(green / total) << 8 | (int) Math.round(blue / total);
+    }
+
     /** Índices das seis grades do cubo (duas triângulos por célula; orientação irrelevante, sem culling). */
     public static void fillCubeIndices(int segments, int[] out) {
         if (out.length < indexCount(segments, true)) {

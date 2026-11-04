@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -21,6 +22,7 @@ import com.spacehorizons.client.planetmesh.PlanetMeshPalette;
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.PlanetTerrain;
 import com.spacehorizons.planet.PlanetTerrains;
+import com.spacehorizons.planet.SurfaceType;
 
 import org.jspecify.annotations.Nullable;
 
@@ -60,6 +62,14 @@ final class BodyMeshCache {
     private final Map<Key, Mesh> meshes = new HashMap<>();
     /** Versão do mapa do planeta (PlanetTerrains.version) com que cada esfera foi pedida; mapa novo = esfera velha. */
     private final Map<Key, Integer> requestedVersion = new HashMap<>();
+    /** Cor média da superfície de cada planeta, medida na última esfera construída; é a cor do disco de {@link PlanetDisc}. */
+    private final Map<PlanetDefinition, Integer> meanColors = new ConcurrentHashMap<>();
+
+    /** A cor média da superfície do planeta; enquanto a primeira esfera não fica pronta, a cor de reserva da paleta. */
+    int meanColor(PlanetDefinition planet) {
+        Integer mean = meanColors.get(planet);
+        return mean != null ? mean : PlanetMeshPalette.of(planet).land()[SurfaceType.REGOLITH.ordinal()] & 0xFFFFFF;
+    }
 
     /** Pede (se faltar) o nível {@code segments} do planeta, e antes dele o nível pequeno se ainda não há nada. */
     void ensure(PlanetDefinition planet, int segments) {
@@ -113,6 +123,7 @@ final class BodyMeshCache {
         int[] argb = new int[vertexCount];
         long start = System.nanoTime();
         BodyMeshGeometry.fill(terrain, colors, segments, positions, argb, pool);
+        meanColors.put(key.planet(), BodyMeshGeometry.meanColor(argb, segments, cube));
         int[] indices = new int[indexCount];
         if (cube) {
             BodyMeshGeometry.fillCubeIndices(segments, indices);
@@ -193,6 +204,7 @@ final class BodyMeshCache {
             mesh.indices().close();
         }
         meshes.clear();
+        meanColors.clear();
         requestedVersion.clear();
         ready.clear();
         pending.clear();

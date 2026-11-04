@@ -24,13 +24,13 @@ import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 
 /**
- * O disco de um planeta do sistema solar que ainda não tem esfera no céu (Vênus e Mercúrio na F1 dos planetas distantes): um disco
- * plano de frente para a câmera, com o tamanho angular real do corpo, FASE (a parte iluminada pelo sol, com terminador suave) e um
- * halo de borda que cai a zero. Desenha-se como o {@link SunDisc}: o mesmo pipeline de cor por vértice ({@link BodyPipelines#SUN_DISC}),
- * a mesma distância do céu ({@link SunDisc#SKY_RADIUS}), na direção do corpo nos eixos da câmera.
+ * O disco de um corpo de {@link SolarSystem#SKY_PLANETS} tão pequeno no céu que a esfera não vale o desenho (ver
+ * {@link BodyRenderer#SPHERE_MIN_ANGULAR_RADIUS}): um disco plano de frente para a câmera, com o tamanho angular real do corpo, FASE (a parte
+ * iluminada pelo sol, com terminador suave) e um halo de borda que cai a zero. Desenha-se como o {@link SunDisc}: o mesmo pipeline de cor por
+ * vértice ({@link BodyPipelines#SUN_DISC}), a mesma distância do céu ({@link SunDisc#SKY_RADIUS}), na direção do corpo nos eixos da câmera.
  *
- * <p><b>Arte provisória</b>: cor chapada (o {@link #rgb()} de cada planeta) e sombreado de Lambert por vértice. A arte final (textura
- * de nuvens de Vênus e de crateras de Mercúrio) é de outra etapa, pela skill {@code minecraft-entity}, como toda arte nova.
+ * <p>A cor é a média da superfície do próprio corpo (a esfera dele, {@link BodyMeshCache#meanColor}), para o corpo não mudar de cor quando o
+ * disco vira esfera. Nesse tamanho, de poucos pixels, a superfície não precisa de textura.
  *
  * <p>A malha é refeita a cada quadro (é pequena: {@link #VERTEX_COUNT} vértices) porque o sol muda de lado do disco com a órbita
  * do observador. O buffer é fixo e recebe a malha por {@code writeToBuffer}.
@@ -49,23 +49,7 @@ public final class PlanetDisc {
     /** Vértices de um disco: um leque no centro e dois triângulos por segmento em cada anel seguinte. */
     static final int VERTEX_COUNT = SEGMENTS * 3 + (RING.length - 2) * SEGMENTS * 6;
 
-    /** Cor (0xRRGGBB) de cada planeta do céu, provisória. */
-    private static final Map<SolarSystem.Body, Integer> RGB = new java.util.IdentityHashMap<>();
-
-    static {
-        RGB.put(SolarSystem.VENUS, 0xF5E6B3);
-        RGB.put(SolarSystem.MERCURY, 0xB8B0A2);
-        // provisórias (F3): Júpiter bege-ocre e as luas de Júpiter (a arte final vem da skill minecraft-entity)
-        RGB.put(SolarSystem.JUPITER, 0xC9A27A);
-        RGB.put(SolarSystem.IO, 0xD8C24A);
-        RGB.put(SolarSystem.EUROPA, 0xDDE6EA);
-        RGB.put(SolarSystem.GANYMEDE, 0xB8B4AE);
-        RGB.put(SolarSystem.CALLISTO, 0x6E6A66);
-        // provisória (F4): Ceres cinza-claro
-        RGB.put(SolarSystem.CERES, 0x8E8B85);
-    }
-
-    /** Só autoteste: desliga o desenho dos discos para medir o quadro com e sem eles ({@code skydiscs}). */
+    /** Só autoteste: desliga o desenho dos discos (e das esferas dos mesmos corpos) para medir o quadro com e sem eles ({@code skydiscs}). */
     private static volatile boolean enabled = true;
 
     public static void setEnabled(boolean on) {
@@ -78,20 +62,17 @@ public final class PlanetDisc {
 
     private static final Map<SolarSystem.Body, PlanetDisc> DISCS = new java.util.IdentityHashMap<>();
 
-    private final int rgb;
     private @Nullable GpuBuffer buffer;
 
-    private PlanetDisc(int rgb) {
-        this.rgb = rgb;
+    private PlanetDisc() {
     }
 
     /** O disco de {@code body} (criado na primeira vez), ou null se o corpo não tem disco no céu. */
     static @Nullable PlanetDisc of(SolarSystem.Body body) {
-        Integer rgb = RGB.get(body);
-        if (rgb == null) {
+        if (!SolarSystem.SKY_PLANETS.contains(body)) {
             return null;
         }
-        return DISCS.computeIfAbsent(body, b -> new PlanetDisc(rgb));
+        return DISCS.computeIfAbsent(body, b -> new PlanetDisc());
     }
 
     /** Libera os buffers (saída do mundo); o próximo desenho os recria. */
@@ -131,10 +112,10 @@ public final class PlanetDisc {
 
     /**
      * Desenha o disco de {@code body} no céu. {@code center} é a direção do corpo nos eixos da VISTA da câmera (unitária, z negativo
-     * para a frente), {@code sun} a do sol vista do corpo (nos mesmos eixos), {@code angular} o raio angular (rad) e {@code fade} a
-     * opacidade geral (o céu claro de dia apaga o corpo visto de dentro de uma atmosfera).
+     * para a frente), {@code sun} a do sol vista do corpo (nos mesmos eixos), {@code angular} o raio angular (rad), {@code rgb} a cor
+     * (0xRRGGBB) e {@code fade} a opacidade geral (o céu claro de dia apaga o corpo visto de dentro de uma atmosfera).
      */
-    public static void draw(RenderTarget main, SolarSystem.Body body, double[] center, double[] sun, double angular, float fade) {
+    public static void draw(RenderTarget main, SolarSystem.Body body, double[] center, double[] sun, double angular, int rgb, float fade) {
         PlanetDisc disc = of(body);
         if (disc == null || center[2] >= 0.0) {
             return;
@@ -148,7 +129,7 @@ public final class PlanetDisc {
         Matrix4f modelView = new Matrix4f().translation((float) (center[0] / len * distance), (float) (center[1] / len * distance),
                 (float) (center[2] / len * distance)).scale((float) distance);
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        GpuBuffer vertices = disc.upload(encoder, angular, sun);
+        GpuBuffer vertices = disc.upload(encoder, angular, sun, rgb);
         GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(modelView, new Vector4f(1.0F, 1.0F, 1.0F, fade));
         try (RenderPass pass = encoder.createRenderPass(() -> "SpaceHorizons planet disc " + body.planet().id().getPath(),
                 main.getColorTextureView(), Optional.empty())) {
@@ -162,8 +143,8 @@ public final class PlanetDisc {
         }
     }
 
-    /** Escreve a malha deste disco (tamanho {@code angular} e sombra {@code sun}) no buffer e o devolve. */
-    private GpuBuffer upload(CommandEncoder encoder, double angular, double[] sun) {
+    /** Escreve a malha deste disco (tamanho {@code angular}, sombra {@code sun} e cor {@code rgb}) no buffer e o devolve. */
+    private GpuBuffer upload(CommandEncoder encoder, double angular, double[] sun, int rgb) {
         int size = VERTEX_COUNT * DefaultVertexFormat.POSITION_COLOR.getVertexSize();
         GpuBuffer existing = buffer;
         if (existing == null) {
@@ -177,16 +158,16 @@ public final class PlanetDisc {
             for (int j = 0; j < SEGMENTS; j++) {
                 double a0 = 2.0 * Math.PI * j / SEGMENTS;
                 double a1 = 2.0 * Math.PI * (j + 1) / SEGMENTS;
-                vertex(builder, 0, 0.0, t, sun);
-                vertex(builder, 1, a0, t, sun);
-                vertex(builder, 1, a1, t, sun);
+                vertex(builder, 0, 0.0, t, sun, rgb);
+                vertex(builder, 1, a0, t, sun, rgb);
+                vertex(builder, 1, a1, t, sun, rgb);
                 for (int r = 1; r < RING.length - 1; r++) {
-                    vertex(builder, r, a0, t, sun);
-                    vertex(builder, r + 1, a0, t, sun);
-                    vertex(builder, r, a1, t, sun);
-                    vertex(builder, r, a1, t, sun);
-                    vertex(builder, r + 1, a0, t, sun);
-                    vertex(builder, r + 1, a1, t, sun);
+                    vertex(builder, r, a0, t, sun, rgb);
+                    vertex(builder, r + 1, a0, t, sun, rgb);
+                    vertex(builder, r, a1, t, sun, rgb);
+                    vertex(builder, r, a1, t, sun, rgb);
+                    vertex(builder, r + 1, a0, t, sun, rgb);
+                    vertex(builder, r + 1, a1, t, sun, rgb);
                 }
             }
             try (MeshData data = builder.buildOrThrow()) {
@@ -197,7 +178,7 @@ public final class PlanetDisc {
         return existing;
     }
 
-    private void vertex(BufferBuilder builder, int ring, double azimuth, double tan, double[] sun) {
+    private static void vertex(BufferBuilder builder, int ring, double azimuth, double tan, double[] sun, int rgb) {
         double rho = RING[ring] * tan;
         builder.addVertex((float) (rho * Math.cos(azimuth)), (float) (rho * Math.sin(azimuth)), 0.0F)
                 .setColor(color(rgb, ring, azimuth, sun));
