@@ -211,11 +211,69 @@ final class ShipSkyDevtest {
     }
 
     private static int bobTicks;
+    private static boolean haloPending;
+    private static int haloBase = -1;
+    private static int haloMaxDeviation;
+    private static int haloSamples;
+
+    /** Um passo da medida do halo: lê o quadro pedido no tick anterior (parado: a referência; andando: o desvio) e pede o próximo. */
+    private static void haloStep(Minecraft mc, String name, int mode, boolean more) {
+        if (haloPending && ShipSeeDevtest.captured()) {
+            haloPending = false;
+            int gap = haloGap(ShipSeeDevtest.take());
+            SpaceHorizons.LOGGER.info(TAG + "{}: topo do halo a {} px da borda da Terra", name, gap);
+            if (mode == 0) {
+                haloBase = gap;
+            } else if (gap >= 0) {
+                haloMaxDeviation = Math.max(haloMaxDeviation, Math.abs(gap - haloBase));
+                haloSamples++;
+            }
+        }
+        if (more && !haloPending) {
+            ShipSeeDevtest.capture(mc);
+            haloPending = true;
+        }
+    }
+
+    /**
+     * Distância, em pixels, do topo do halo à borda do terreno, com a Terra à esquerda e o céu à direita ({@link #aimAtLimb}); a mediana de 5 linhas (uma
+     * delas pode passar pela Lua), -1 se nenhuma serve. Vindo da direita: o topo do halo é o primeiro trecho claro de 8 pixels (estrela não chega a isso) e
+     * a borda é o primeiro pixel de terra (verde ou areia: mais verde que azul).
+     */
+    static int haloGap(ShipSeeDevtest.Frame frame) {
+        java.util.List<Integer> gaps = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            int y = frame.h() * (30 + i * 7) / 100;
+            int outer = -1;
+            int run = 0;
+            // começa antes da beirada da tela: o gelo do traje cobre as bordas e seria lido como halo
+            for (int x = frame.w() * 82 / 100; x >= 0 && outer < 0; x--) {
+                int p = frame.px()[y * frame.w() + x];
+                run = (p & 0xFF) + (p >> 8 & 0xFF) + (p >> 16 & 0xFF) > 60 ? run + 1 : 0;
+                if (run >= 8) {
+                    outer = x + 7;
+                }
+            }
+            for (int x = outer; x >= 0 && outer >= 0; x--) {
+                int p = frame.px()[y * frame.w() + x];
+                // o quadro vem em ABGR: o byte baixo é o vermelho
+                if ((p >> 8 & 0xFF) > (p >> 16 & 0xFF) + 8 && (p >> 8 & 0xFF) > 40) {
+                    gaps.add(outer - x);
+                    break;
+                }
+            }
+        }
+        if (gaps.isEmpty()) {
+            return -1;
+        }
+        java.util.Collections.sort(gaps);
+        return gaps.get(gaps.size() / 2);
+    }
 
     /**
      * Balanço de passos e tranco de dano (o bug de 28/10/2026): com o limbo da Terra no centro da tela, tira um print por tick (modo 0 parado, 1
-     * andando, 2 levando dano) e registra a matriz de balanço do quadro; a posição do disco contra a do halo é medida nos prints
-     * (autoteste de pixels em scratch). {@code SH_NOBOB=1} reproduz o comportamento de antes da correção.
+     * andando, 2 levando dano) e registra a matriz de balanço do quadro; em 1ª pessoa, mede a distância do halo à borda da Terra parado e andando
+     * ({@link #haloGap}). {@code SH_NOBOB=1} reproduz o comportamento de antes da correção.
      */
     static boolean bobShots(Minecraft mc, String tag, int mode, int ticks) {
         FrameBob.disabled = "1".equals(System.getenv("SH_NOBOB"));
@@ -233,8 +291,18 @@ final class ShipSkyDevtest {
                 f(Math.toDegrees(Math.atan2(m.m01(), m.m00()))), mc.player.hurtTime);
         SpaceHorizons.LOGGER.info(TAG + "{}: DH recebeu projeção roll {} graus, vista roll {} graus ({} quadros do DH)", name, f(dhProjRoll), f(dhViewRoll), dhFrames);
         net.minecraft.client.Screenshot.grab(mc.gameDirectory, "autotest_" + name + ".png", mc.gameRenderer.mainRenderTarget(), 1, msg -> { });
+        if ("1P".equals(tag) && mode <= 1) {
+            haloStep(mc, name, mode, bobTicks < ticks);
+        }
         if (bobTicks < ticks) {
             return false;
+        }
+        if ("1P".equals(tag) && mode == 1) {
+            // o balanço leva o disco e o halo juntos: a distância entre os dois não muda; o limite é folgado para o ruído dos pixels, não para o halo sair do lugar
+            double limit = Math.max(6.0, haloBase * 0.5);
+            // referência fora de 5 a 150 px é leitura errada (outra coisa na tela), não um halo: falha em vez de aceitar um limite folgado demais
+            check(tag + " órbita: andando, o halo não sai da borda da Terra", haloBase >= 5 && haloBase <= 150 && haloSamples >= 4 && haloMaxDeviation <= limit,
+                    "topo do halo a " + haloBase + " px da borda parado; desvio máximo andando " + haloMaxDeviation + " px (limite " + f(limit) + ") em " + haloSamples + " quadros");
         }
         bobTicks = 0;
         mc.options.keyUp.setDown(false);

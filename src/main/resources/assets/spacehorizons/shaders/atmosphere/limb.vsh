@@ -22,6 +22,10 @@ void main() {
 
     // Direção do raio de cada pixel. A direção é linear em ndc (w constante para z fixo), então a
     // interpolação entre os 3 vértices é exata; z = 0.5 está dentro do frustum em qualquer convenção de profundidade.
-    vec4 viewPoint = inverse(ProjMat) * vec4(ndc, 0.5, 1.0);
-    rayDir = mat3(InvView) * (viewPoint.xyz / viewPoint.w);
+    // ProjMat traz o balanço dos passos (FrameBob), que desloca o olho: o raio sai do olho, não da origem. O ponto de z = 0.5 fica a ~0,1 bloco do
+    // olho, então um balanço de 0,05 bloco tiraria o raio do lugar em dezenas de graus. O olho é o ponto que vai a (0, 0, z, 0) no clip.
+    mat4 invProj = inverse(ProjMat);
+    vec4 viewPoint = invProj * vec4(ndc, 0.5, 1.0);
+    vec4 eye = invProj * vec4(0.0, 0.0, 1.0, 0.0);
+    rayDir = mat3(InvView) * (viewPoint.xyz / viewPoint.w - eye.xyz / eye.w);
 }
