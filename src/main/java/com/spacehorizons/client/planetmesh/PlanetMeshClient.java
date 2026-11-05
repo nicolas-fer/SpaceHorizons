@@ -10,6 +10,9 @@ import net.neoforged.neoforge.common.NeoForge;
  * {@code PlanetMeshClient.init(modEventBus);}
  */
 public final class PlanetMeshClient {
+    /** Só autoteste: desliga o desenho da malha, para medir o custo dela na mesma cena. */
+    public static boolean enabled = true;
+
     private PlanetMeshClient() {
     }
 
@@ -21,7 +24,9 @@ public final class PlanetMeshClient {
     }
 
     private static void onAfterSky(RenderLevelStageEvent.AfterSky event) {
-        PlanetMeshRenderer.INSTANCE.render(event.getLevelRenderState());
+        if (enabled) {
+            PlanetMeshRenderer.INSTANCE.render(event.getLevelRenderState());
+        }
     }
 
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {

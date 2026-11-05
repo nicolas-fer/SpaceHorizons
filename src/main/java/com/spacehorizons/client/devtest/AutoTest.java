@@ -379,7 +379,12 @@ public final class AutoTest {
             // o voo D num mundo em que os mapas já terminaram: o custo dos tiles sem o cálculo dos mapas misturado (compare com SH_NOTILES=1)
             tickerStep(0, waitForMap(24000));
             tickerStep(100, mc -> com.spacehorizons.planet.map.PlanetMapService.bakesRunning() == 0);
+            step(1, mc -> FrameProbe.logEvery(100));
             flightScenario("d");
+            return;
+        }
+        if ("fps".equals(ONLY)) {
+            fpsScenario();
             return;
         }
         if ("lodedge".equals(ONLY)) {
@@ -8226,6 +8231,62 @@ public final class AutoTest {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    /**
+     * O FPS da vista do planeta ({@code -PshOnly=fps}; para comparar, {@code SH_NOTILES=1} ou {@code -PshDh=false}): sem vsync e sem limite de quadros, no chão, a 1.000, 2.500 e 4.900 de altitude, em voo de 100 blocos/tick e
+     * do espaço a 10.000 e 30.000. Depois de cada vista parada, a mesma cena sem a malha (ou sem a calota, no espaço) dá o custo dela. Só mede quando os mapas terminaram: o cálculo deles ocupa metade dos núcleos.
+     */
+    private void fpsScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "gamerule advance_time false");
+        cmd(5, "time set 6000");
+        fly(10);
+        step(5, mc -> {
+            mc.options.fov().set(70);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            mc.options.enableVsync().set(false);
+            mc.options.framerateLimit().set(260);
+        });
+        tickerStep(0, waitForMap(24000));
+        tickerStep(100, mc -> com.spacehorizons.planet.map.PlanetMapService.bakesRunning() == 0);
+        cmd(100, "spacehorizons goto earth latlon 20 40");
+        fly(5);
+        look(5, 90f, 5f);
+        fpsView("chão", 1200, on -> com.spacehorizons.client.planetmesh.PlanetMeshClient.enabled = on, "sem malha");
+        for (int altitude : new int[] {1000, 2500, 4900}) {
+            cmd(5, "tp @s ~ " + (Planets.EARTH.seaLevel() + altitude) + " ~ 90 25");
+            fly(5);
+            fpsView("altitude " + altitude, 900, on -> com.spacehorizons.client.planetmesh.PlanetMeshClient.enabled = on, "sem malha");
+        }
+        // o mesmo voo do cenário lod: 100 blocos/tick a 2.000 de altitude
+        cmd(20, "tp @s ~ " + (Planets.EARTH.seaLevel() + 2000) + " ~ 90 25");
+        step(100, mc -> FrameProbe.begin());
+        for (int i = 0; i < 30; i++) {
+            step(20, mc -> mc.player.connection.sendCommand("tp @s ~-2000 ~ ~"));
+        }
+        step(2, mc -> FrameProbe.report(mc, "voo a 100 blocos/tick"));
+        for (int altitude : new int[] {10_000, 30_000}) {
+            cmd(60, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + altitude + SpaceDimension.Y_BIAS));
+            cmd(5, "tp @s ~ ~ ~ 90 25");
+            fpsView("espaço a " + altitude, 400, com.spacehorizons.client.space.BodyClient::setCapEnabled, "sem calota");
+        }
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** Dez segundos de quadros numa vista parada e cinco com {@code part} desligado. */
+    private void fpsView(String label, int settle, java.util.function.Consumer<Boolean> part, String without) {
+        step(settle, mc -> FrameProbe.begin());
+        step(200, mc -> FrameProbe.report(mc, label));
+        step(1, mc -> part.accept(false));
+        step(20, mc -> FrameProbe.begin());
+        step(100, mc -> FrameProbe.report(mc, label + " " + without));
+        step(1, mc -> part.accept(true));
     }
 
     /**
