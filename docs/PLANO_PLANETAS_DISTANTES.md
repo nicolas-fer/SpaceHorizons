@@ -858,7 +858,7 @@ do mês: a primeira tentativa, sem esse cuidado, trocou Terra → Lua). O foguet
 Mercúrio. O destino mora no foguete (`RocketEntity.destination()`, NBT `Destination`, só do servidor); a borda `FLAG_NEXT_DESTINATION` do pacote
 de controle o troca. A telemetria leva o destino e o tempo de voo (`marsDestination`, `marsTransferTicks`; os campos `mars*` ficam com o nome de
 quando só havia Marte); o painel mostra "Planejador · <destino>", fase atual/ideal, Δv da injeção, tempo de voo, próxima queima e a dica da tecla. O
-`RocketTelemetryBuilder` guarda o último plano por par, relógio e ponto da órbita (`PlanCache`), para a conta (1 a 40 ms) não se repetir a cada
+(Atualizado em 05/11/2026: em voo, o `PlanCache` nunca acertava, porque exigia a posição a menos de 1 bloco. Agora o plano vale 20 ticks enquanto a órbita for a mesma, e o que o painel mostra é posto em dia sem refazer a conta: 5,4 a 6,0 vezes menos contas num voo simulado.) `RocketTelemetryBuilder` guarda o último plano por par, relógio e ponto da órbita (`PlanCache`), para a conta (1 a 40 ms) não se repetir a cada
 telemetria. Testes: `RocketTelemetryBuilderTest` (3 novos: plano por destino, só na Terra, cache), `RocketPanelModelTest` (2 novos),
 `RocketControlPayloadTest`/`RocketFlightControlTest` (o sexto bit).
 

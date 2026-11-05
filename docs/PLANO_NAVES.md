@@ -150,6 +150,8 @@ Relato: dentro da nave em órbita, ao andar (1ª e 3ª pessoa), a borda da atmos
 
 ### Desempenho
 - Naves no estaleiro custam chunks carregados (64+ por nave grande) e block entities ticando. Limites: nº de naves ativas por servidor, `ShipChunkTickets` com expiração, `ShipFlightTicker` com passo grosso para naves vazias.
+- **Medido em 05/11/2026 (`-PshOnly=shipmany`, naves vazias, sem jogador dentro):** o tick do estaleiro foi de 0,010 ms sem naves a 0,014, 0,033 e 0,478 ms com 10, 50 e 200 (máximo 3,4 ms); o tick do servidor continuou entre 4,6 e 6,6 ms, dentro do ruído, com máximo de 33,9 ms em 200. Pelo tick, não há motivo para limite até 200 naves vazias. A memória não foi medida: a rodada foi interrompida pelo sistema, por pouca memória na máquina, logo depois da medida de 200 naves. Sem limite de naves por enquanto.
+- **Casco de nave grande (05/11/2026, `-PshOnly=shiphullscan`):** a varredura agora é em lotes (`VesselHullScan`, 20 ms por tick). Numa caixa de 128x256x128: 203,8 ms de trabalho em 10 ticks, maior tick 21,5 ms, 39.944 células de casco (de uma só vez, seriam os ~200 ms num tick). A estimativa antiga, de ~3 s, era exagerada.
 - Pacote de conversão grande: gravar a nave em lotes por seção em vários ticks com "porta" de entrada fechada e jogador congelado ("tela de salto", ~1 s) em vez de bloquear o tick; fase 1 aceita um hitch.
 - Render de naves alheias: retrato esparso + LOD. Interior da própria nave é mundo normal (sem custo especial).
 
@@ -529,7 +531,7 @@ Também verificados: cada observador recebe só os OUTROS (o piloto do foguete s
 - O casco é de cor chapada por bloco (cor de mapa), não o `PortraitMesh` com textura do atlas: o `PortraitMesh` precisa do pipeline de entidades do vanilla (`submitCustomGeometry`), que não roda no estágio do céu, e longe a textura não se distingue. Foguetes e naves usam o mesmo casco esparso; o `RocketMeshCache` não é usado para os outros veículos.
 - Sem paralaxe da câmera: o céu todo é visto do ponto virtual do veículo (o pivô: centro da caixa), como já era o dos corpos. Um observador a 10 blocos do pivô vê um veículo a 300 blocos deslocado até ~2 graus em relação à posição física.
 - O foguete só é desenhado para os outros enquanto `isVirtual`; o piloto automático do jogador (`fly`) não recebe os outros veículos. Os veículos aparecem por cima dos corpos sem teste de profundidade contra eles (a 20 km da Terra nunca fica atrás dela).
-- Não verificado: servidor dedicado e vários jogadores; naves de 128x256x128 (varredura do casco no thread do servidor, medida só para 32x20x56); tremor entre pacotes com o veículo em órbita real (o autoteste congela os veículos para medir a geometria; o ajuste quadrático só tem teste da conta, não medida de quadro a quadro); impostor além de 5 km e a inclusão do estado a 20 km só por leitura de código.
+- Não verificado: servidor dedicado e vários jogadores; tremor entre pacotes com o veículo em órbita real (o autoteste congela os veículos para medir a geometria; o ajuste quadrático só tem teste da conta, não medida de quadro a quadro); impostor além de 5 km e a inclusão do estado a 20 km só por leitura de código.
 - No autoteste a distância entre nave e foguete, pedida a 306 blocos, saiu 228: a nave anda 60 blocos por tick até o `freeze` pegar e o foguete fica retido na chegada. A conta usa as posições reais do servidor.
 
 ## Resultado da fase 2c (27/10/2026): EVA perto do casco e jogador livre ligado à nave
