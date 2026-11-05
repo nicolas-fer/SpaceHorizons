@@ -216,6 +216,10 @@ public final class AutoTest {
             shipFlightScenario();
             return;
         }
+        if ("shipmany".equals(ONLY)) {
+            shipManyScenario();
+            return;
+        }
         if ("shipascent".equals(ONLY)) {
             shipAscentScenario();
         }
@@ -4922,6 +4926,37 @@ public final class AutoTest {
                 return ShipFlightDevtest.done();
             }
         });
+        cmd(5, "gamerule send_command_feedback true");
+        cmd(5, "gamerule show_advancement_messages true");
+        step(20, mc -> {
+            ShipDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * Custo de naves em voo (docs/PLANO_NAVES.md, limite de naves ativas): {@code -PshOnly=shipmany}. Cria naves de voo vazias até 10, 50 e 200 e,
+     * a cada marco, mede o tempo de tick do servidor por 220 ticks (a janela de {@code getTickTimesNanos} é de 100). Não decide limite nenhum:
+     * só registra as linhas {@code SHIPMANY} (com 0 naves como linha de base) para a decisão. Leitura do servidor em {@link ShipManyDevtest}.
+     */
+    private void shipManyScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(220, mc -> ShipManyDevtest.log(mc, 0));
+        int created = 0;
+        for (int target : new int[] {10, 50, 200}) {
+            for (; created < target; created++) {
+                cmd(3, "spacehorizons ship create flight");
+            }
+            final int n = target;
+            step(100, mc -> {
+                ShipDevtest.check("SHIPMANY: " + n + " naves registradas", ShipDevtest.shipCount(mc) == n, "naves=" + ShipDevtest.shipCount(mc));
+            });
+            step(220, mc -> ShipManyDevtest.log(mc, n));
+        }
         cmd(5, "gamerule send_command_feedback true");
         cmd(5, "gamerule show_advancement_messages true");
         step(20, mc -> {
