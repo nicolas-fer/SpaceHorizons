@@ -2,7 +2,6 @@ package com.spacehorizons.rocket;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -157,18 +156,93 @@ class RocketTelemetryBuilderTest {
     }
 
     @Test
-    void theExpensivePlanIsReusedWithinTheSameTickAndRebuiltAfter() {
+    void theExpensivePlanIsReusedWithinTheWindowAndRebuiltWhenSomethingChanges() {
         RocketTelemetryBuilder.PlanCache cache = new RocketTelemetryBuilder.PlanCache();
         double clock = 2_000.0;
         FlightState s = lowOrbit(clock);
         var venus = com.spacehorizons.space.flight.Planner.EARTH_TO_VENUS;
         var first = cache.get(venus, s, clock, 1.0);
-        assertSame(first, cache.get(venus, s, clock, 1.0), "mesmo par, relógio e ponto: a mesma conta");
-        assertSame(first, cache.get(venus, s, clock + RocketTelemetryBuilder.PlanCache.REUSE_TICKS, 1.0));
+        cache.get(venus, s, clock, 1.0);
         assertEquals(1, cache.computations);
+        // a nave andou na órbita (posição diferente, mesma órbita): sem conta nova
+        cache.get(venus, lowOrbit(clock + 8.0), clock + 8.0, 1.0);
+        assertEquals(1, cache.computations, "mesma órbita em outro ponto: reaproveita");
         cache.get(com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, s, clock, 1.0);
         assertEquals(2, cache.computations, "outro destino: conta nova");
-        cache.get(com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, s, clock + 50.0, 1.0);
+        cache.get(com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, lowOrbit(clock + 50.0), clock + 50.0, 1.0);
         assertEquals(3, cache.computations, "relógio adiante demais: conta nova");
+        // uma queima (0,02 b/t a mais) muda a energia: conta nova, mesmo no mesmo relógio
+        FlightState burnt = lowOrbit(clock + 50.0);
+        burnt = burnt.withRV(burnt.r(), burnt.v().plus(burnt.v().unit().times(0.02)));
+        cache.get(com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, burnt, clock + 51.0, 1.0);
+        assertEquals(4, cache.computations, "órbita mudou de verdade: conta nova");
+        // outro corpo (a Lua) não herda o plano da Terra
+        double rm = BodyPhysics.of(SolarSystem.MOON).radius() + 1_000.0;
+        FlightState moon = new FlightState(SolarSystem.MOON, new V3(rm, 0, 0), new V3(0, 0, BodyPhysics.of(SolarSystem.MOON).circularSpeed(rm)),
+                20_000.0, 0.0, 0.0);
+        cache.get(com.spacehorizons.space.flight.Planner.EARTH_TO_MERCURY, moon, clock + 52.0, 1.0);
+        assertEquals(5, cache.computations, "outro corpo: conta nova");
+    }
+
+    /** Voo simulado: telemetria a cada 4 ticks por milhares de ticks; as contas caem pelo menos 5 vezes e o que o painel mostra quase não muda. */
+    @Test
+    void inSimulatedFlightTheComputationsDropAtLeastFiveFoldAndTheShownNumbersBarelyChange() {
+        for (var planner : com.spacehorizons.space.flight.Planner.DESTINATIONS) {
+            RocketTelemetryBuilder.PlanCache cache = new RocketTelemetryBuilder.PlanCache();
+            int samples = 0;
+            double worstPhaseNow = 0.0;
+            double worstPhaseIdeal = 0.0;
+            java.util.List<Double> waitErrors = new java.util.ArrayList<>();
+            java.util.List<Double> baselineErrors = new java.util.ArrayList<>();
+            int burnMismatches = 0;
+            int compared = 0;
+            for (double clock = 20.0; clock < 8_000.0; clock += 4.0) {
+                FlightState s = lowOrbit(clock);
+                var cached = cache.get(planner, s, clock, 1.0);
+                samples++;
+                if (samples % 4 != 0) {
+                    continue; // a conta de verdade custa até 40 ms: compara com 1 em 4
+                }
+                var fresh = planner.plan(s, clock, 1.0);
+                compared++;
+                assertEquals(fresh.status(), cached.status());
+                if (!fresh.usable()) {
+                    continue;
+                }
+                worstPhaseNow = Math.max(worstPhaseNow, Math.abs(fresh.currentPhaseDeg() - cached.currentPhaseDeg()));
+                if (!Double.isNaN(fresh.idealPhaseDeg())) {
+                    worstPhaseIdeal = Math.max(worstPhaseIdeal, Math.abs(fresh.idealPhaseDeg() - cached.idealPhaseDeg()));
+                }
+                if (!Double.isNaN(fresh.timeToWindowTicks())) {
+                    double cachedError = Math.abs(fresh.timeToWindowTicks() - cached.timeToWindowTicks());
+                    waitErrors.add(cachedError);
+                    // linha de base: a conta exata de 20 ticks antes, descontada do relógio (o pior caso do cache); o salto entre janelas é do próprio planejador
+                    var old = planner.plan(lowOrbit(clock - 20.0), clock - 20.0, 1.0);
+                    if (old.usable() && !Double.isNaN(old.timeToWindowTicks())) {
+                        baselineErrors.add(Math.abs(fresh.timeToWindowTicks() - (old.timeToWindowTicks() - 20.0)));
+                    }
+                }
+                if (fresh.burnNow() != cached.burnNow()) {
+                    burnMismatches++;
+                }
+            }
+            // sem cache seria uma conta por telemetria (samples)
+            assertTrue(cache.computations * 5 <= samples, planner.destination() + ": " + cache.computations + " contas em " + samples + " telemetrias");
+            assertTrue(compared > 100);
+            assertEquals(0, burnMismatches, "burnNow igual ao da conta de verdade");
+            assertTrue(worstPhaseNow < 0.01, "fase atual: erro máximo " + worstPhaseNow + " grau");
+            assertTrue(worstPhaseIdeal < 1.0e-9, "fase ideal: erro máximo " + worstPhaseIdeal + " grau");
+            // a contagem descontada pelo relógio: os saltos grandes são do planejador, que troca de janela
+            // entre uma conta e outra com a mesma frequência com ou sem cache (a fração acima de 60 ticks não passa da da linha de base)
+            java.util.Collections.sort(waitErrors);
+            double medianWait = waitErrors.get(waitErrors.size() / 2);
+            long bad = waitErrors.stream().filter(e -> e > 60.0).count();
+            long baselineBad = baselineErrors.stream().filter(e -> e > 60.0).count();
+            assertTrue(bad <= 1.25 * baselineBad * waitErrors.size() / Math.max(1, baselineErrors.size()) + 3, "saltos de janela: " + bad + "/" + waitErrors.size()
+                    + " com cache contra " + baselineBad + "/" + baselineErrors.size() + " na linha de base");
+            System.out.println("PlanCache " + planner.destination() + ": " + cache.computations + " contas em " + samples + " telemetrias; erro máximo fase atual "
+                    + worstPhaseNow + " grau, fase ideal " + worstPhaseIdeal + " grau, contagem mediana " + medianWait + " ticks, saltos de janela " + bad + "/"
+                    + waitErrors.size() + " (linha de base " + baselineBad + "/" + baselineErrors.size() + "), burnNow diferente " + burnMismatches);
+        }
     }
 }

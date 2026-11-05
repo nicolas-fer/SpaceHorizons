@@ -912,6 +912,18 @@ public final class Planner {
                 burnNow, Double.isNaN(burnAngle) ? Double.NaN : Math.toDegrees(wrap2Pi(burnAngle)));
     }
 
+    /**
+     * Só a fase ideal (graus) do ponto da órbita em que {@code s} está, a mesma de {@link #plan(FlightState, double, double)} mas sem varrer a
+     * próxima janela: uma consulta à tabela já montada (barata). NaN fora da faixa de queima ou fora de uma órbita baixa da origem.
+     */
+    public double idealPhaseDeg(FlightState s) {
+        if (s.body() != origin || moonLeg) {
+            return Double.NaN;
+        }
+        double needed = table(s.r().length()).needed(Math.atan2(s.r().z(), s.r().x()));
+        return Double.isNaN(needed) ? Double.NaN : Math.toDegrees(needed);
+    }
+
     /** Quanto o destino está à frente da origem na órbita em volta do sol (rad, em [0, 2π)) no relógio {@code clock}. */
     public double phaseAhead(double clock) {
         double a = toOrbit.angle(clock) - fromOrbit.angle(clock);

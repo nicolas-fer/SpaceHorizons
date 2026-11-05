@@ -72,12 +72,13 @@ final class EmptyLodGenerator implements IDhApiWorldGenerator {
                     }
                 }
             }
+            // uma coluna de ar só para o pedido inteiro: o ponto é imutável (campos final) e o DH não guarda a lista (setApiDataPointColumn a converte
+            // em longs empacotados; com um ponto só nem a reordena), então reaproveitar a mesma lista nas ~4.000 colunas não aloca nada por coluna
+            List<DhApiTerrainDataPoint> column = List.of(DhApiTerrainDataPoint.create(detailLevel, 0, FULL_SKY_LIGHT, 0,
+                    level.getHeight(), air, biome));
             int width = dataSource.getWidthInDataColumns();
             for (int i = 0; i < width; i++) {
                 for (int j = 0; j < width; j++) {
-                    // uma lista por coluna: o DH pode guardar a referência
-                    List<DhApiTerrainDataPoint> column = List.of(DhApiTerrainDataPoint.create(detailLevel, 0, FULL_SKY_LIGHT, 0,
-                            level.getHeight(), air, biome));
                     dataSource.setApiDataPointColumn(i, j, EDhApiWorldGenerationStep.SURFACE, column);
                 }
             }
