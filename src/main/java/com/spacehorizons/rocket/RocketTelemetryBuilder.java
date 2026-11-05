@@ -18,40 +18,93 @@ import com.spacehorizons.space.flight.V3;
 public final class RocketTelemetryBuilder {
     /**
      * O plano do painel custa de 1 a 40 ms por conta (a tabela de fase ideal de cada par é montada na primeira vez e guardada): o cache refaz a
-     * conta só quando o par, o relógio ou o ponto da órbita mudam o bastante para o resultado mudar, e não a cada telemetria de cada foguete.
+     * conta só quando o par, o destino, a órbita ou o relógio mudam o bastante para o resultado mudar, e não a cada telemetria de cada foguete.
      */
     static final PlanCache PLAN_CACHE = new PlanCache();
 
     private RocketTelemetryBuilder() {
     }
 
-    /** Guarda o último plano calculado de um par: vale para o mesmo par, no mesmo relógio (ou até {@link #REUSE_TICKS} depois) e no mesmo ponto da órbita. */
+    /**
+     * Guarda o último plano calculado de um par e o reaproveita por até {@link #REUSE_TICKS} de relógio, desde que a órbita seja a mesma (energia
+     * e momento angular específicos e raio quase iguais: uma queima muda a energia, o voo livre não). O que o painel mostra é corrigido a cada
+     * telemetria sem refazer a conta: a fase atual do destino (uma chamada barata ao relógio), a fase ideal do ponto da órbita (uma consulta à
+     * tabela já montada) e a contagem até a janela, que desconta o relógio decorrido. Perto da janela (ou com a queima valendo) a conta é refeita.
+     */
     static final class PlanCache {
-        /** Quantos ticks de relógio o plano guardado vale (a telemetria sai a cada 4 ticks; vários pilotos no mesmo ponto dividem a conta). */
-        static final double REUSE_TICKS = 2.0;
+        /**
+         * Quantos ticks de relógio o plano guardado vale: 1 s. O painel mostra a contagem em segundos inteiros e a fase em décimos de grau, e a
+         * fase do destino anda ~0,0003 grau por tick, então nada que vem da conta pesada muda de modo visível em 20 ticks; o que muda mais
+         * depressa (o ponto da nave na órbita) vem da consulta barata.
+         */
+        static final double REUSE_TICKS = 20.0;
+        /** Tolerância relativa da energia e do momento angular específicos: uma queima de 0,01 b/t já passa disso por uma ordem de grandeza. */
+        static final double ORBIT_TOLERANCE = 1.0e-4;
+        /** Quanto o raio pode variar (blocos) numa órbita elíptica: o plano trata a órbita como circular no raio de agora. */
+        static final double RADIUS_TOLERANCE = 100.0;
         private Planner planner;
+        private SolarSystem.Body body;
         private double clock = Double.NaN;
-        private double rx;
-        private double ry;
-        private double rz;
+        private double clockRate;
+        private double energy;
+        private double momentum;
+        private double radius;
         private Planner.Plan plan;
         /** Quantas contas de verdade foram feitas (testes). */
         int computations;
 
         synchronized Planner.Plan get(Planner planner, FlightState s, double clock, double clockRate) {
-            V3 r = s.r();
-            if (this.plan != null && planner == this.planner && clock >= this.clock && clock - this.clock <= REUSE_TICKS
-                    && Math.abs(r.x() - this.rx) < 1.0 && Math.abs(r.y() - this.ry) < 1.0 && Math.abs(r.z() - this.rz) < 1.0) {
-                return this.plan;
+            double mu = BodyPhysics.of(s.body()).mu();
+            double r = s.r().length();
+            double energy = 0.5 * s.v().lengthSquared() - mu / r;
+            double momentum = s.r().cross(s.v()).length();
+            if (this.plan != null && planner == this.planner && s.body() == this.body && clockRate == this.clockRate
+                    && clock >= this.clock && clock - this.clock <= REUSE_TICKS
+                    && Math.abs(energy - this.energy) <= ORBIT_TOLERANCE * Math.abs(this.energy)
+                    && Math.abs(momentum - this.momentum) <= ORBIT_TOLERANCE * this.momentum
+                    && Math.abs(r - this.radius) <= RADIUS_TOLERANCE) {
+                Planner.Plan reused = advance(planner, s, clock);
+                if (reused != null) {
+                    return reused;
+                }
             }
             this.plan = planner.plan(s, clock, clockRate);
             this.planner = planner;
+            this.body = s.body();
             this.clock = clock;
-            this.rx = r.x();
-            this.ry = r.y();
-            this.rz = r.z();
+            this.clockRate = clockRate;
+            this.energy = energy;
+            this.momentum = momentum;
+            this.radius = r;
             this.computations++;
             return this.plan;
+        }
+
+        /** O plano guardado posto em dia para {@code clock}, ou null se está perto demais da janela (ou fora de órbita) para valer sem refazer. */
+        private Planner.Plan advance(Planner planner, FlightState s, double clock) {
+            Planner.Plan p = this.plan;
+            if (!p.usable()) {
+                return p;
+            }
+            double ideal = planner.idealPhaseDeg(s);
+            if (p.burnNow() || Double.isNaN(ideal) != Double.isNaN(p.idealPhaseDeg())) {
+                return null;
+            }
+            double current = Math.toDegrees(planner.phaseAhead(clock));
+            double error = Double.NaN;
+            if (!Double.isNaN(ideal)) {
+                error = (current - ideal) % 360.0;
+                error = error > 180.0 ? error - 360.0 : error <= -180.0 ? error + 360.0 : error;
+                if (Math.abs(error) <= Planner.WINDOW_HALF_ANGLE_DEG + 1.0) {
+                    return null;
+                }
+            }
+            double wait = p.timeToWindowTicks() - (clock - this.clock);
+            if (!Double.isNaN(wait) && wait < 2.0 * REUSE_TICKS) {
+                return null;
+            }
+            return new Planner.Plan(p.status(), p.prograde(), current, ideal, error, p.injectionDeltaV(), p.transferTicks(), wait, false,
+                    p.burnAngleDeg());
         }
     }
 
