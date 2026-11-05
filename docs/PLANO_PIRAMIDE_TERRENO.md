@@ -1,0 +1,67 @@
+# Plano: pirâmide de dados do terreno (vista de longe nítida na Terra)
+
+Decidido com o usuário em 05/11/2026: seguir rumo ao melhor resultado final, sem pressa, na ordem recomendada. Substitui as etapas do gerador híbrido de `PLANO_LOD_PLANETA.md`, que
+foi descartado pelas medições do spike S1 (seção "Spike S1" daquele arquivo e "Medições" abaixo).
+
+## Problema
+
+De longe, a Terra é a malha orbital sobre um mapa global de 320 blocos. Em voo rápido é só isso que aparece (o DH não acompanha, nem deve), e parado o trecho nítido do DH termina numa
+borda reta contra a malha borrada, com cores que não batem. As costas ficam serrilhadas.
+
+## Medições (04/11/2026, autoteste `-PshOnly=lod`, cubo, um ponto da Terra)
+
+| Medida | Resultado |
+|---|---|
+| Erro de altura do DH contra o gerador de chunks | mediana 0, p90 1 (perto) a 4 (longe); extremos -11 a +59 |
+| Erro de altura do mapa de 320 blocos | mediana 1, p90 12 (perto) a 23 (longe); extremos -70 a +56 |
+| Tick do servidor parado, em 3 altitudes | 6,1 a 8,0 ms, nenhum "Can't keep up" |
+| Tick do servidor a 100 blocos/tick, sem a pausa do foguete | 6,2 a 7,6 ms, nenhum "Can't keep up" |
+| Vista a 100 blocos/tick | só a malha borrada; 10 s depois de parar, o trecho do DH ainda não veio |
+| Taxa do bake do mapa | ~11.000 nós/s somando 14 threads, ~800 nós/s por thread (dos tempos do mapa, a medir em F0) |
+
+Conclusões: o gerador próprio do DH não tem erro nem lentidão para consertar e fica fora. A CPU do servidor sobra. O que falta é dado de terreno com mais resolução.
+
+## Ideia
+
+A malha orbital já é adaptativa (células de ~1,5 pixel na tela) e lê o terreno por `PlanetTerrain`. O gargalo é o dado, não a geometria. Em vez de seis quadtrees de malhas, uma
+**pirâmide de dados**: blocos de dados (tiles) de `N x N` nós por face do cubo, com célula de 160, 80, 40, 20 e 10 blocos, calculados sob demanda perto da câmera. `PlanetMapTerrain` responde pelo
+tile mais fino pronto naquele ponto e cai para o mapa de 320 blocos, que continua sendo a base. Quem lê o terreno (malha, esfera do corpo) ganha sem mudar de desenho.
+
+- **Quem calcula:** o servidor, com o gerador real, como o bake do mapa (o cliente não tem o gerador em servidor dedicado). O cliente pede, o servidor responde por pacote.
+- **Cache em disco** no mundo, por tile, para só calcular uma vez.
+- **Outros planetas:** os por parâmetros já são analíticos e a malha já os amostra direto: nada a fazer na malha. A pirâmide vale para quem tem gerador vanilla, com um mapa por planeta, inclusive
+  um procedural desse tipo. O código não pode ter nada específico da Terra.
+
+## Fases
+
+Cada fase termina verificada em jogo e commitada; o `STATUS.md` acompanha.
+
+- **F0, custo (spike):** medir nós/s do gerador real em 1 e 4 threads, com altura só e com altura e bioma. Decide `N` e quantos níveis cabem. Critério para seguir: um tile perto da câmera em menos de ~2 s.
+- **F1, prova visual:** só em integrado, sem rede nem disco: calcular os tiles em volta do jogador e consultá-los em `PlanetMapTerrain`. Prints a 1.000, 2.500 e 4.900 contra a linha de base
+  do `lod`. Critério: as costas deixam de ser serrilhadas e o erro de altura cai (p90 abaixo de 5 em volta da câmera). Se não melhorar o que se vê, o plano para aqui.
+- **F2, de verdade:** pedidos por pacote, fila com prioridade por distância e direção do movimento, cancelamento, cache em disco, limite de memória, invalidação por `version()` sem reconstruir a malha a cada tile.
+- **F3, a borda com o DH:** cor da malha igual à do DH (hoje a cor é a média do bioma, o DH usa o bloco e a tinta) e a área azul lisa a 1.000 de altitude nos primeiros 20 s.
+- **F4, voo:** em voo rápido, pedir só níveis grossos à frente da trajetória; medir com o foguete de verdade, com a pausa de geração do DH.
+- **F5, esfera do corpo:** decidir se a esfera vista do espaço (`BodyMeshGeometry`, até 2.048 segmentos) também precisa de detalhe adaptativo; ela é fixa no corpo, então pede outra solução.
+- **F6, regressão e documentação:** nos dois presets (no cilindro os tiles são por faixa de latitude ou a pirâmide fica só no cubo: decidir em F2).
+
+## Verificação
+
+- `lod` ganha os mesmos prints e a medida de erro de altura do mapa, antes e depois.
+- Regressão de quem lê o terreno: `cubemap`, `cubeworld`, `overlap`, `skydiscs`, `shipsky`, `marsorbit`.
+- JUnit da pirâmide sem Minecraft: escolha do tile, volta da face, interpolação na borda entre níveis (sem degrau).
+
+## Riscos
+
+- Custo do gerador real: se F0 der muito caro, menos níveis ou tiles menores.
+- Degrau visual entre níveis e entre tiles de faces diferentes (interpolar nas bordas; é o mesmo problema da aresta do cubo).
+- Reconstruir a malha a cada tile que chega (limite já existe: `MIN_REBUILD_NANOS`).
+- O mapa carrega a cor por média de bioma: mais resolução não resolve sozinha a diferença de cor com o DH (por isso F3).
+
+## Decisões provisórias (seguem até o usuário dizer outra coisa)
+
+| | Decisão |
+|---|---|
+| P1 | Pirâmide de dados em vez de quadtrees de malhas, pelas medições acima |
+| P2 | Gerador próprio do DH fora; volta só se uma medição futura mostrar erro ou lentidão |
+| P3 | Sem mudar o alcance do DH nesta etapa |

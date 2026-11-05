@@ -57,8 +57,8 @@ Lido no bytecode do DH 3.3.4-26.3 (`DhWorldGenerator`, `WorldGenerationQueue`, `
 - **O problema de 19/10 não é o que aparece hoje:** tick do servidor de 6,4 a 8,0 ms e nenhum "Can't keep up" (parado no ar). O horizonte fica completo, porque a malha orbital o cobre.
 - **O que aparece hoje:** a 1.000 de altitude, aos 20 s, uma área azul lisa no lugar do terreno perto do jogador, preenchida até os 60 s; a 2.500 e 4.900, o trecho do DH já pronto aos 20 s;
   em todas, o trecho nítido do DH termina em borda reta contra a malha borrada (célula de 320 blocos), e as cores não batem nessa borda.
-- **Consequência:** trocar a superfície bruta pelo mapa de 320 blocos deixaria o trecho do DH mais borrado. O gerador híbrido das etapas abaixo fica em espera até a decisão do usuário.
-- **Não medido:** voo rápido de foguete, se a superfície bruta bate com os chunks reais, outros pontos do planeta.
+- **Consequência:** trocar a superfície bruta pelo mapa de 320 blocos deixaria o trecho do DH mais borrado. O gerador híbrido das etapas abaixo foi descartado em 05/11/2026 pelas medições; o caminho seguido está em `docs/PLANO_PIRAMIDE_TERRENO.md`.
+- **Medido depois (`lod`):** o DH bate com o gerador de chunks (erro mediano 0, p90 até 4). Ainda não medido: voo de foguete de verdade, outros pontos do planeta.
 
 ## Etapas
 

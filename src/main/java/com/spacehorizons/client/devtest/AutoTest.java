@@ -367,6 +367,10 @@ public final class AutoTest {
             mercuryLandScenario();
             return;
         }
+        if ("lodrate".equals(ONLY)) {
+            lodRateScenario();
+            return;
+        }
         if ("lod".equals(ONLY)) {
             lodScenario();
             return;
@@ -8065,8 +8069,38 @@ public final class AutoTest {
                         String.format(java.util.Locale.ROOT, "%.1f", mc.getSingleplayerServer().getAverageTickTimeNanos() / 1.0e6), (int) mc.player.getY()));
                 shot(2, "lod_" + altitude + "_" + seconds + "s");
             }
+            // o erro de altura do que o DH guardou e do mapa contra o gerador de chunks: perto (o trecho nítido) e longe
+            step(20, mc -> LodFidelityDevtest.measure(mc, "altitude " + altitude + " perto", 21, 128));
+            step(60, mc -> LodFidelityDevtest.measure(mc, "altitude " + altitude + " longe", 21, 512));
         }
+        // voo rápido sem a pausa do foguete (o pior caso): 100 blocos/tick a 2.000 de altitude, 60 km em direção ao centro da face
+        cmd(20, "tp @s ~ " + (Planets.EARTH.seaLevel() + 2000) + " ~");
+        for (int i = 0; i < 30; i++) {
+            int leg = i;
+            step(20, mc -> {
+                mc.player.connection.sendCommand("tp @s ~-2000 ~ ~");
+                if (leg % 5 == 0) {
+                    SpaceHorizons.LOGGER.info(TAG + "LOD voo trecho {}: tick do servidor {} ms", leg, String.format(java.util.Locale.ROOT, "%.1f", mc.getSingleplayerServer().getAverageTickTimeNanos() / 1.0e6));
+                }
+            });
+            if (i % 10 == 9) {
+                shot(2, "lod_voo_" + (i + 1));
+            }
+        }
+        shot(200, "lod_voo_chegada_10s");
         step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** Fase F0 da pirâmide de dados ({@code -PshOnly=lodrate}): a taxa do gerador real, sem esperar o mapa. */
+    private void lodRateScenario() {
+        java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+        cmd(100, "spacehorizons goto earth latlon 20 40");
+        step(100, mc -> LodFidelityDevtest.rate(mc, done));
+        tickerStep(0, mc -> done.get());
+        step(20, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
