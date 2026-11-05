@@ -239,6 +239,25 @@ public final class PlanetMap {
         return SurfaceType.values()[flags[(face * height + row) * width + column] >> TYPE_SHIFT & TYPE_MASK];
     }
 
+    /**
+     * Leva o ponto do plano ao ponto canônico, onde um tile da pirâmide o encontra: no cubo, a face da direção dele (a zona fantasma e a lacuna caem na face vizinha certa); no cilindro, o X dentro da volta.
+     * Devolve o X canônico em {@code out[0]} e o Z em {@code out[1]}.
+     */
+    public void canonical(double x, double z, double[] out) {
+        if (cube != null) {
+            double[] dir = new double[3];
+            cube.toDirection(x, z, dir);
+            double[] point = new double[3];
+            cube.fromDirection(dir[0], dir[1], dir[2], point);
+            out[0] = point[1];
+            out[1] = point[2];
+            return;
+        }
+        double wrapped = x + circumference / 2.0;
+        out[0] = wrapped - Math.floor(wrapped / circumference) * circumference - circumference / 2.0;
+        out[1] = z;
+    }
+
     /** Altura (Y do bloco sólido mais alto) interpolada bilinearmente. */
     public double heightAt(double x, double z) {
         Cursor c = cursor(x, z);

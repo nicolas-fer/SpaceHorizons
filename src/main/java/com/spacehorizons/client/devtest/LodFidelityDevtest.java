@@ -32,19 +32,17 @@ final class LodFidelityDevtest {
     static void measure(Minecraft mc, String label, int n, int spacing) {
         int cx = mc.player.getBlockX();
         int cz = mc.player.getBlockZ();
-        IDhApiLevelWrapper wrapper = DhApi.Delayed.worldProxy.getSinglePlayerLevel();
+        java.util.function.IntBinaryOperator dhTop = net.neoforged.fml.ModList.get().isLoaded("distanthorizons") ? Dh.reader() : (x, z) -> Integer.MIN_VALUE;
         var server = mc.getSingleplayerServer();
         var dimension = mc.level.dimension();
         Thread thread = new Thread(() -> {
             ServerLevel level = server.getLevel(dimension);
-            var cache = DhApi.Delayed.terrainRepo.createSoftCache();
             PlanetTerrain map = PlanetTerrains.get(Planets.EARTH);
             int sea = Planets.EARTH.seaLevel();
             var generator = level.getChunkSource().getGenerator();
             var random = level.getChunkSource().randomState();
             List<Integer> dhErrors = new ArrayList<>();
             List<Integer> mapErrors = new ArrayList<>();
-            int[] detailCount = new int[16];
             int missing = 0;
             for (int i = 0; i < n; i++) {
                 for (int j = 0; j < n; j++) {
@@ -52,33 +50,16 @@ final class LodFidelityDevtest {
                     int z = cz + (j - n / 2) * spacing;
                     int real = generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random) - 1;
                     mapErrors.add(Math.max(map.surfaceHeight(x, z), sea) - real);
-                    DhApiResult<DhApiTerrainDataPoint[]> column = wrapper == null ? null : DhApi.Delayed.terrainRepo.getColumnDataAtBlockPos(wrapper, x, z, cache);
-                    int top = Integer.MIN_VALUE;
-                    int detail = 0;
-                    if (column != null && column.success && column.payload != null) {
-                        for (DhApiTerrainDataPoint point : column.payload) {
-                            if (point != null && !point.blockStateWrapper.isAir() && point.topYBlockPos > top) {
-                                top = point.topYBlockPos;
-                                detail = point.detailLevel;
-                            }
-                        }
-                    }
+                    int top = dhTop.applyAsInt(x, z);
                     if (top == Integer.MIN_VALUE) {
                         missing++;
                     } else {
                         // o repositório do DH já devolve o Y absoluto (medido: com a conversão de minY o erro era 64 em toda a grade)
                         dhErrors.add(top - 1 - real);
-                        detailCount[Math.min(detail, 15)]++;
                     }
                 }
             }
-            StringBuilder details = new StringBuilder();
-            for (int d = 0; d < detailCount.length; d++) {
-                if (detailCount[d] > 0) {
-                    details.append(' ').append(d).append(':').append(detailCount[d]);
-                }
-            }
-            SpaceHorizons.LOGGER.info("{}{}: grade {}x{} a cada {} blocos | DH {} | sem dado no DH {} | detalhe do DH{} | mapa {}", TAG, label, n, n, spacing, summary(dhErrors), missing, details,
+            SpaceHorizons.LOGGER.info("{}{}: grade {}x{} a cada {} blocos | DH {} | sem dado no DH {} | mapa {}", TAG, label, n, n, spacing, summary(dhErrors), missing,
                     summary(mapErrors));
         }, "SpaceHorizons-LodFidelity");
         thread.setDaemon(true);
@@ -125,6 +106,26 @@ final class LodFidelityDevtest {
         }, "SpaceHorizons-LodRate");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /** Leitura do DH à parte: esta classe só carrega com o DH presente. O topo não-ar da coluna, em Y absoluto, ou {@code Integer.MIN_VALUE} sem dado. */
+    private static final class Dh {
+        static java.util.function.IntBinaryOperator reader() {
+            IDhApiLevelWrapper wrapper = DhApi.Delayed.worldProxy.getSinglePlayerLevel();
+            var cache = DhApi.Delayed.terrainRepo.createSoftCache();
+            return (x, z) -> {
+                DhApiResult<DhApiTerrainDataPoint[]> column = DhApi.Delayed.terrainRepo.getColumnDataAtBlockPos(wrapper, x, z, cache);
+                int top = Integer.MIN_VALUE;
+                if (column != null && column.success && column.payload != null) {
+                    for (DhApiTerrainDataPoint point : column.payload) {
+                        if (point != null && !point.blockStateWrapper.isAir() && point.topYBlockPos > top) {
+                            top = point.topYBlockPos;
+                        }
+                    }
+                }
+                return top;
+            };
+        }
     }
 
     /** Erro de altura em blocos: mediana e percentil 90 do valor absoluto, e os extremos com sinal (positivo: a vista de longe está acima do real). */

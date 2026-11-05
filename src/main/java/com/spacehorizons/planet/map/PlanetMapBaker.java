@@ -129,23 +129,40 @@ public final class PlanetMapBaker {
     }
 
     private void bakeNode(PlanetMap map, int face, int column, int row, int x, int z) {
-        BiomeResolver resolver = resolvers.get();
-        int spread = Math.max(4, (int) (map.cellSize() / COLOR_SPREAD_FRACTION));
-        {
-            int floor = generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, heightAccessor, randomState);
-            int surface = generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, heightAccessor, randomState);
-            boolean water = surface > floor;
-            int topSolid = floor - 1;
+        sampleNode(x, z, Math.max(4, (int) (map.cellSize() / COLOR_SPREAD_FRACTION)),
+                (surfaceY, rgb, water, type) -> map.set(face, column, row, surfaceY, rgb, water, type));
+    }
 
-            Holder<Biome> biome = biomeAt(resolver, x, surface, z);
-            if (water) {
-                map.set(face, column, row, topSolid, BiomeColors.waterColor(biome), true, SurfaceType.OCEAN);
-                return;
+    /** Calcula um tile da pirâmide de dados, do mesmo jeito que os nós do mapa. Bloqueia a thread chamadora. */
+    public void bakeTile(TerrainTiles.Tile tile) {
+        int spread = Math.max(4, TerrainTiles.cell(tile.level()) / COLOR_SPREAD_FRACTION);
+        for (int row = 0; row < TerrainTiles.NODES; row++) {
+            for (int column = 0; column < TerrainTiles.NODES; column++) {
+                int c = column;
+                int r = row;
+                sampleNode(tile.nodeX(column), tile.nodeZ(row), spread, (surfaceY, rgb, water, type) -> tile.set(c, r, surfaceY, rgb, water, type));
             }
-            SurfaceType type = BiomeColors.surfaceType(biome);
-            int color = averageLandColor(resolver, biome, x, surface, z, spread);
-            map.set(face, column, row, topSolid, color, false, type);
         }
+    }
+
+    /** O que uma amostra do gerador real entrega. */
+    private interface NodeSink {
+        void accept(int surfaceY, int rgb, boolean water, SurfaceType type);
+    }
+
+    private void sampleNode(int x, int z, int spread, NodeSink sink) {
+        BiomeResolver resolver = resolvers.get();
+        int floor = generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, heightAccessor, randomState);
+        int surface = generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, heightAccessor, randomState);
+        boolean water = surface > floor;
+        int topSolid = floor - 1;
+
+        Holder<Biome> biome = biomeAt(resolver, x, surface, z);
+        if (water) {
+            sink.accept(topSolid, BiomeColors.waterColor(biome), true, SurfaceType.OCEAN);
+            return;
+        }
+        sink.accept(topSolid, averageLandColor(resolver, biome, x, surface, z, spread), false, BiomeColors.surfaceType(biome));
     }
 
     /** Média da cor de terra do bioma central e de quatro vizinhos (água é ignorada: a célula é terra). */

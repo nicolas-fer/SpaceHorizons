@@ -367,6 +367,10 @@ public final class AutoTest {
             mercuryLandScenario();
             return;
         }
+        if ("lodtiles".equals(ONLY)) {
+            lodTilesScenario();
+            return;
+        }
         if ("lodrate".equals(ONLY)) {
             lodRateScenario();
             return;
@@ -8089,6 +8093,45 @@ public final class AutoTest {
         }
         shot(200, "lod_voo_chegada_10s");
         step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * Fase F1 da pirâmide de dados ({@code -PshOnly=lodtiles}; com {@code -PshDh=false}, o que se vê em voo rápido): prints e erro de altura antes e depois dos tiles, a 1.000, 2.500 e 4.900 de
+     * altitude no mesmo ponto, longe das arestas da face.
+     */
+    private void lodTilesScenario() {
+        java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "gamerule advance_time false");
+        cmd(5, "time set 6000");
+        fly(10);
+        step(5, mc -> {
+            mc.options.fov().set(70);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        });
+        tickerStep(0, waitForMap(24000));
+        cmd(100, "spacehorizons goto earth latlon 20 15");
+        for (boolean tiles : new boolean[] {false, true}) {
+            String when = tiles ? "depois" : "antes";
+            if (tiles) {
+                step(5, mc -> TerrainTilesDevtest.build(mc, done));
+                tickerStep(0, mc -> done.get());
+            }
+            for (int altitude : new int[] {1000, 2500, 4900}) {
+                cmd(5, "tp @s ~ " + (Planets.EARTH.seaLevel() + altitude) + " ~ 90 25");
+                fly(5);
+                step(tiles ? 200 : 800, mc -> { });
+                shot(2, "lodtiles_" + altitude + "_" + when);
+                step(20, mc -> LodFidelityDevtest.measure(mc, when + " altitude " + altitude + " perto", 21, 128));
+                step(60, mc -> LodFidelityDevtest.measure(mc, when + " altitude " + altitude + " longe", 21, 512));
+            }
+        }
+        step(60, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });

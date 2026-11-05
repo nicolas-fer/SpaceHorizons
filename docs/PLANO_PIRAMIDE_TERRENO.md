@@ -17,7 +17,7 @@ borda reta contra a malha borrada, com cores que não batem. As costas ficam ser
 | Tick do servidor parado, em 3 altitudes | 6,1 a 8,0 ms, nenhum "Can't keep up" |
 | Tick do servidor a 100 blocos/tick, sem a pausa do foguete | 6,2 a 7,6 ms, nenhum "Can't keep up" |
 | Vista a 100 blocos/tick | só a malha borrada; 10 s depois de parar, o trecho do DH ainda não veio |
-| Taxa do bake do mapa | ~11.000 nós/s somando 14 threads, ~800 nós/s por thread (dos tempos do mapa, a medir em F0) |
+| Taxa do bake do mapa | ~11.000 nós/s somando 14 threads, ~800 nós/s por thread (dos tempos do mapa; ver F0 e F1 em "Resultados") |
 
 Conclusões: o gerador próprio do DH não tem erro nem lentidão para consertar e fica fora. A CPU do servidor sobra. O que falta é dado de terreno com mais resolução.
 
@@ -44,6 +44,23 @@ Cada fase termina verificada em jogo e commitada; o `STATUS.md` acompanha.
 - **F4, voo:** em voo rápido, pedir só níveis grossos à frente da trajetória; medir com o foguete de verdade, com a pausa de geração do DH.
 - **F5, esfera do corpo:** decidir se a esfera vista do espaço (`BodyMeshGeometry`, até 2.048 segmentos) também precisa de detalhe adaptativo; ela é fixa no corpo, então pede outra solução.
 - **F6, regressão e documentação:** nos dois presets (no cilindro os tiles são por faixa de latitude ou a pirâmide fica só no cubo: decidir em F2).
+
+## Resultados
+
+**F0 (05/11/2026, `-PshOnly=lodrate`):** 850 a 910 nós/s numa thread, no gerador ainda frio: 1,2 a 1,3 s por tile de 33x33, dentro do critério. A linha de 4 threads desse teste não vale (950 a 1.532 nós/s): o stream paralelo não escalou; F1 mediu com pool explícito.
+
+**F1 (05/11/2026, `-PshOnly=lodtiles`, com e sem `-PshDh=false`, cubo, latitude 20, longitude 15):** 256 tiles (8 x 8 de cada célula: 160, 80, 40 e 20).
+
+| | Antes | Depois |
+|---|---|---|
+| Erro de altura do terreno de longe, grade de 2,7 km | mediana 3, p90 24, de -58 a 46 | mediana 1, p90 3, de -14 a 10 |
+| Erro de altura do terreno de longe, grade de 10,7 km | mediana 4, p90 25, de -56 a 49 | mediana 1, p90 6, de -31 a 51 |
+
+- **Custo:** 11,3 s sem DH (24.603 nós/s com 8 threads, 354 ms por tile numa thread) e 19,4 s com o DH gerando ao mesmo tempo (14.390 nós/s, 605 ms). Nenhum "Can't keep up". Bem mais barato que a estimativa pelo bake.
+- **O que se vê sem DH (o voo rápido):** manchas borradas viram costas, ilhas, lagos e relevo. Critério da fase cumprido: o plano segue.
+- **O que continua com DH:** a borda reta do trecho do DH a 2.500 e 4.900, com o DH mais escuro e a malha mais viva: é cor, não resolução (F3).
+- **Sem conclusão:** a área azul lisa a 1.000 só aparece no print de antes, mas o de depois é bem mais tarde, com o DH completo. Riscos brancos a 1.000 sem DH aparecem antes e depois (parecem nuvens; não confirmado).
+- **Limite:** tiles só em autoteste, entregues de uma vez, sem mistura na borda entre níveis.
 
 ## Verificação
 

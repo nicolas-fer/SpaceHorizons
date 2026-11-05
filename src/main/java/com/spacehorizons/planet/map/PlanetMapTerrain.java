@@ -18,6 +18,7 @@ public final class PlanetMapTerrain implements PlanetTerrain {
     private final PlanetDefinition planet;
     private final PlanetTerrain fallback;
     private volatile @Nullable PlanetMap map;
+    private volatile @Nullable TerrainTiles tiles;
     private volatile int version;
 
     public PlanetMapTerrain(PlanetDefinition planet, PlanetTerrain fallback) {
@@ -51,30 +52,68 @@ public final class PlanetMapTerrain implements PlanetTerrain {
 
     public synchronized void setMap(@Nullable PlanetMap newMap) {
         this.map = newMap;
+        this.tiles = null;
         this.version++;
     }
+
+    /** Entrega os tiles da pirâmide de dados, que valem por cima do mapa; a vista de longe se reconstrói ({@link #version()}). */
+    public synchronized void setTiles(@Nullable TerrainTiles newTiles) {
+        this.tiles = newTiles;
+        this.version++;
+    }
+
+    /** O tile mais fino pronto no ponto; {@code canonical} recebe o ponto canônico que se consulta nele. Null sem mapa ou sem tile. */
+    private TerrainTiles.@Nullable Tile tileAt(@Nullable PlanetMap m, int blockX, int blockZ, double[] canonical) {
+        TerrainTiles t = tiles;
+        if (t == null || m == null) {
+            return null;
+        }
+        m.canonical(blockX, blockZ, canonical);
+        return t.finestAt(canonical[0], canonical[1]);
+    }
+
 
     @Override
     public int surfaceHeight(int blockX, int blockZ) {
         PlanetMap m = map;
+        double[] c = new double[2];
+        TerrainTiles.Tile tile = tileAt(m, blockX, blockZ, c);
+        if (tile != null) {
+            return (int) Math.round(tile.heightAt(c[0], c[1]));
+        }
         return m == null ? fallback.surfaceHeight(blockX, blockZ) : (int) Math.round(m.heightAt(wrap(m, blockX), blockZ));
     }
 
     @Override
     public SurfaceType surfaceType(int blockX, int blockZ) {
         PlanetMap m = map;
+        double[] c = new double[2];
+        TerrainTiles.Tile tile = tileAt(m, blockX, blockZ, c);
+        if (tile != null) {
+            return tile.typeAt(c[0], c[1]);
+        }
         return m == null ? fallback.surfaceType(blockX, blockZ) : m.typeAt(wrap(m, blockX), blockZ);
     }
 
     @Override
     public int surfaceColor(int blockX, int blockZ) {
         PlanetMap m = map;
+        double[] c = new double[2];
+        TerrainTiles.Tile tile = tileAt(m, blockX, blockZ, c);
+        if (tile != null) {
+            return tile.colorAt(c[0], c[1]);
+        }
         return m == null ? fallback.surfaceColor(blockX, blockZ) : m.colorAt(wrap(m, blockX), blockZ);
     }
 
     @Override
     public boolean isWater(int blockX, int blockZ) {
         PlanetMap m = map;
+        double[] c = new double[2];
+        TerrainTiles.Tile tile = tileAt(m, blockX, blockZ, c);
+        if (tile != null) {
+            return tile.waterAt(c[0], c[1]);
+        }
         return m == null ? fallback.isWater(blockX, blockZ) : m.waterAt(wrap(m, blockX), blockZ);
     }
 
