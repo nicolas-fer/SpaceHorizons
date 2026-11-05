@@ -62,6 +62,22 @@ Cada fase termina verificada em jogo e commitada; o `STATUS.md` acompanha.
 - **Sem conclusão:** a área azul lisa a 1.000 só aparece no print de antes, mas o de depois é bem mais tarde, com o DH completo. Riscos brancos a 1.000 sem DH aparecem antes e depois (parecem nuvens; não confirmado).
 - **Limite:** tiles só em autoteste, entregues de uma vez, sem mistura na borda entre níveis.
 
+**F2 (05/11/2026, `-PshOnly=lod`, cubo):** de verdade, por pacote. `TerrainTileClient` pede a cada meio segundo o que falta (`TerrainTilePlanner`: nível mais grosso primeiro, do perto ao longe, 8 x 8 tiles de 160, 80, 40 e 20 blocos), e cada lista substitui a anterior. `TerrainTileService` responde do disco (`data/spacehorizons/tiles_<planeta>/<impressão digital>/`) ou do gerador, em até 4 threads de baixa prioridade. Até 2.000 tiles na memória do cliente. A malha orbital tem versão própria (`detailVersion`) e reconstrói no máximo uma vez por segundo; as esferas do céu não refazem.
+
+- Erro de altura da vista de longe: mediana 1, p90 2 perto e 5 longe, de -30 a 50.
+- Tick do servidor de 4,8 a 8,3 ms, nenhum "Can't keep up", a 100 blocos/tick inclusive. Malha em ~40 ms por reconstrução.
+- Depois de esquecer tudo na memória: 256 do disco, 0 calculados (verificação no `lod`).
+- Pedidos repetidos corrigidos: 401 recebidos para 256 queridos antes, 279 para 279 depois.
+- **Limites:** só no cubo em jogo (o cilindro passa pelo mesmo código, sem teste); servidor dedicado e dois jogadores não testados; sem mistura na borda entre níveis; em voo a 2 km/s só chegam os níveis grossos.
+
+**F3 (05/11/2026), a borda com o DH:**
+
+- **Área azul lisa:** abaixo de 2.000 de altitude a malha abria um buraco até o alcance do DH, contando com ele antes de chegar, e o céu aparecia ali. Agora só conta com os chunks. Sumiu do print a 1.000 de altitude aos 20 s. Era também por esse buraco que Júpiter aparecia abaixo do horizonte de Io nas visadas antigas do `skydiscs`, que mudavam o relógio depois de escolher o lugar: o teste foi corrigido (relógio primeiro, 8 longitudes, Júpiter a 82 graus).
+- **Cor:** a tinta do bioma é a cor pura, e o bloco é a textura vezes ela. Medido dos dois lados da borda, em `BiomeColors` entram `WATER_TEXTURE = 0,67` e `VEGETATION_TEXTURE = 0,75`, e a água rasa dos dois shaders ganhou o mesmo fator (versão do gerador 2: mapas e tiles recalculam uma vez). Vegetação: malha (82, 120, 68) contra DH (75, 108, 59), antes (104, 150, 74). Água: (50, 94, 171) contra (40, 71, 128), antes (58, 107, 200): melhorou, mas segue uns 25% mais clara. Neve, areia e rocha não foram medidas nem mudadas.
+- **Efeito colateral:** a Terra vista de longe fica mais escura também da órbita. Pendente de o usuário olhar.
+
+Regressão depois de F2 e F3 (cubo, um cliente por vez): `cubemap` 8/0, `cubeworld` 61/0, `overlap` 11/0, `skydiscs` 16/0, `shipsky` 58/0, `marsorbit` 9/0, `./gradlew test` verde.
+
 ## Verificação
 
 - `lod` ganha os mesmos prints e a medida de erro de altura do mapa, antes e depois.

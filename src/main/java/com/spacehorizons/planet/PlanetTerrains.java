@@ -88,6 +88,11 @@ public final class PlanetTerrains {
         return get(planet) instanceof PlanetMapTerrain terrain ? terrain.version() : 0;
     }
 
+    /** Número que muda quando chegam tiles da pirâmide de dados do planeta; 0 para planetas sem mapa. */
+    public static int detailVersion(PlanetDefinition planet) {
+        return get(planet) instanceof PlanetMapTerrain terrain ? terrain.detailVersion() : 0;
+    }
+
     /** O terreno com mapa da forma do mapa (a forma da sessão pode ainda não ter chegado ao cliente). */
     private static PlanetMapTerrain mapTerrain(PlanetDefinition planet, WorldShape shape) {
         if (get(planet, shape) instanceof PlanetMapTerrain terrain) {

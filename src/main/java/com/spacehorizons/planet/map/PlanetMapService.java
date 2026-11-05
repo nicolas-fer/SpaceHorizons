@@ -52,7 +52,7 @@ public final class PlanetMapService {
     /** Bytes serializados do mapa de cada planeta pronto, para enviar a quem entra. */
     private static final Map<PlanetDefinition, byte[]> SERIALIZED = new ConcurrentHashMap<>();
     /** Versão do conteúdo gerado: incremente a cada mudança de worldgen (ruído, latitude, costura) que invalide mapas antigos. */
-    private static final int GENERATOR_VERSION = 1;
+    private static final int GENERATOR_VERSION = 2;
     /** Cancelamento do bake em andamento; cada start() cria o seu, para um bake antigo não ser religado por um mundo novo. */
     private static volatile AtomicBoolean cancel = new AtomicBoolean();
     private static volatile @Nullable MinecraftServer server;
@@ -117,9 +117,7 @@ public final class PlanetMapService {
         long seed = level.getSeed();
         // F5 do cubo: no cubo o mapa são seis grades de face (a impressão digital inclui a geometria, então um cache de outra forma não vale)
         boolean cube = PlanetGeometries.isCube(planet) && PlanetGeometries.isRealBody(planet);
-        String fingerprint = generator.getClass().getName() + "#v" + GENERATOR_VERSION + "#"
-                + Integer.toHexString(java.util.Objects.hash(planet.maxLatitudeBlocks(), planet.seaLevel(),
-                        planet.circumferenceBlocks(), SeamMath.DEFAULT_HALF_BAND)) + (cube ? "#cube" + PlanetMap.DEFAULT_CUBE_CELLS : "");
+        String fingerprint = fingerprint(generator, planet, cube);
         Path file = current.getWorldPath(LevelResource.DATA).resolve(CACHE_DIR).resolve("planetmap_" + planet.id().getPath() + ".bin");
         PlanetMapBaker baker = new PlanetMapBaker(planet, generator, level.getChunkSource().randomState(),
                 level.getMinY(), level.getHeight());
@@ -128,6 +126,13 @@ public final class PlanetMapService {
         thread.setDaemon(true);
         thread.setPriority(Thread.MIN_PRIORITY + 1);
         thread.start();
+    }
+
+    /** O que invalida o cache de um terreno calculado: o gerador, a versão dele, a forma e as medidas do planeta (a pirâmide de dados usa a mesma regra). */
+    static String fingerprint(ChunkGenerator generator, PlanetDefinition planet, boolean cube) {
+        return generator.getClass().getName() + "#v" + GENERATOR_VERSION + "#"
+                + Integer.toHexString(java.util.Objects.hash(planet.maxLatitudeBlocks(), planet.seaLevel(),
+                        planet.circumferenceBlocks(), SeamMath.DEFAULT_HALF_BAND)) + (cube ? "#cube" + PlanetMap.DEFAULT_CUBE_CELLS : "");
     }
 
     private static void run(MinecraftServer owner, PlanetDefinition planet, PlanetMapBaker baker, long seed,

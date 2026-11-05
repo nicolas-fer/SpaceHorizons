@@ -75,7 +75,7 @@ float planetDetail(vec3 blockPos) {
 }
 
 // Água rasa da malha (PlanetMeshPalette.WATER_SHALLOW): a cor de uma costa; mar aberto usa a cor do próprio vértice.
-const vec3 PLANET_SHALLOW = vec3(0.247, 0.463, 0.894);
+const vec3 PLANET_SHALLOW = vec3(0.165, 0.310, 0.599);
 
 // Cor da superfície com detalhe. baseColor/waterMask = cor e alfa do vértice (alfa = fração de amostras de água). outWater = a máscara
 // já irregular (para o brilho do sol).

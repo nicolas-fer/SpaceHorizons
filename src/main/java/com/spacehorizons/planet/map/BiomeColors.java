@@ -18,6 +18,12 @@ public final class BiomeColors {
     private static final int SNOW = 0xF2F6F8;
     private static final int STONE = 0x8A8A8A;
     private static final int SAND = 0xDDD0A0;
+    /**
+     * A tinta do bioma é a cor pura; o bloco visto de perto é a textura multiplicada por ela, e o DH mostra isso. Medido dos dois lados da borda do DH (autoteste lod, 05/11/2026): a água
+     * da malha era (58, 107, 200) e a do DH (40, 72, 130); a vegetação, (104, 150, 74) e (78, 109, 59). Sem estes fatores a vista de longe é mais clara e a borda aparece.
+     */
+    static final double WATER_TEXTURE = 0.67;
+    static final double VEGETATION_TEXTURE = 0.75;
 
     private BiomeColors() {
     }
@@ -29,7 +35,7 @@ public final class BiomeColors {
 
     /** Cor 0xRRGGBB da água do bioma (para o mapa; a malha orbital usa a própria paleta de água com a profundidade). */
     public static int waterColor(Holder<Biome> biome) {
-        return biome.value().getWaterColor() & 0xFFFFFF;
+        return scale(biome.value().getWaterColor() & 0xFFFFFF, WATER_TEXTURE);
     }
 
     /** Tipo aproximado da superfície em terra (água é decidida pelas alturas, não pelo bioma). */
@@ -107,18 +113,18 @@ public final class BiomeColors {
         }
         if (path.contains("windswept")) {
             // meio rocha, meio vegetação
-            return mix(grassColor(temperature, downfall, grassOverride), STONE, 0.5);
+            return mix(scale(grassColor(temperature, downfall, grassOverride), VEGETATION_TEXTURE), STONE, 0.5);
         }
         if (biome.is(BiomeTags.IS_JUNGLE)) {
-            return scale(foliageColor(temperature, downfall, foliageOverride), 0.85);
+            return scale(foliageColor(temperature, downfall, foliageOverride), 0.85 * VEGETATION_TEXTURE);
         }
         if (biome.is(BiomeTags.IS_TAIGA) || biome.is(BiomeTags.IS_FOREST)) {
-            return scale(foliageColor(temperature, downfall, foliageOverride), 0.85);
+            return scale(foliageColor(temperature, downfall, foliageOverride), 0.85 * VEGETATION_TEXTURE);
         }
         if (biome.is(BiomeTags.IS_SAVANNA)) {
-            return scale(grassColor(temperature, downfall, grassOverride), 0.95);
+            return scale(grassColor(temperature, downfall, grassOverride), 0.95 * VEGETATION_TEXTURE);
         }
-        return grassColor(temperature, downfall, grassOverride);
+        return scale(grassColor(temperature, downfall, grassOverride), VEGETATION_TEXTURE);
     }
 
     private static boolean isSnowy(String path) {

@@ -1,7 +1,14 @@
 package com.spacehorizons.planet.map;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.InflaterInputStream;
 
 import com.spacehorizons.planet.SurfaceType;
 
@@ -23,6 +30,7 @@ public final class TerrainTiles {
 
     private static final int CELLS = NODES - 1;
     private static final long OFFSET = 1L << 29;
+    private static final long MASK = (1L << 30) - 1;
 
     private final Map<Long, Tile> tiles = new ConcurrentHashMap<>();
     private volatile int finest;
@@ -52,6 +60,37 @@ public final class TerrainTiles {
 
     public int count() {
         return tiles.size();
+    }
+
+    public boolean contains(long key) {
+        return tiles.containsKey(key);
+    }
+
+    public void remove(long key) {
+        tiles.remove(key);
+    }
+
+    /** A chave do tile do nível que cobre o ponto do plano. */
+    public static long keyAt(int level, double x, double z) {
+        int size = size(level);
+        return key(level, Math.floorDiv((long) Math.floor(x), size), Math.floorDiv((long) Math.floor(z), size));
+    }
+
+    /** A chave do tile na posição de grade. */
+    public static long keyOf(int level, int ix, int iz) {
+        return key(level, ix, iz);
+    }
+
+    public static int levelOf(long key) {
+        return (int) (key >>> 60);
+    }
+
+    public static int ixOf(long key) {
+        return (int) ((key >>> 30 & MASK) - OFFSET);
+    }
+
+    public static int izOf(long key) {
+        return (int) ((key & MASK) - OFFSET);
     }
 
     /** O tile mais fino que cobre o ponto do plano, ou null. */
@@ -90,6 +129,43 @@ public final class TerrainTiles {
 
         public int level() {
             return level;
+        }
+
+        public long key() {
+            return TerrainTiles.key(level, ix, iz);
+        }
+
+        /** Os nós comprimidos, para o pacote e o disco. */
+        public byte[] serialize() {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream(8_192);
+            try (DataOutputStream out = new DataOutputStream(new DeflaterOutputStream(bytes))) {
+                for (int i = 0; i < heights.length; i++) {
+                    out.writeShort(heights[i]);
+                    out.writeByte(colors[i] >> 16);
+                    out.writeByte(colors[i] >> 8);
+                    out.writeByte(colors[i]);
+                    out.writeByte((water[i] ? 0x80 : 0) | types[i].ordinal());
+                }
+            } catch (IOException e) {
+                throw new IllegalStateException("falha ao comprimir um tile em memória", e);
+            }
+            return bytes.toByteArray();
+        }
+
+        /** Lê um tile de {@link #serialize}. */
+        public static Tile deserialize(long key, byte[] data) throws IOException {
+            Tile tile = new Tile(levelOf(key), ixOf(key), izOf(key));
+            SurfaceType[] all = SurfaceType.values();
+            try (DataInputStream in = new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(data)))) {
+                for (int i = 0; i < tile.heights.length; i++) {
+                    tile.heights[i] = in.readShort();
+                    tile.colors[i] = in.readUnsignedByte() << 16 | in.readUnsignedByte() << 8 | in.readUnsignedByte();
+                    int flags = in.readUnsignedByte();
+                    tile.water[i] = (flags & 0x80) != 0;
+                    tile.types[i] = all[flags & 0x7F];
+                }
+            }
+            return tile;
         }
 
         /** O X do plano do nó da coluna. */

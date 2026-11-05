@@ -20,6 +20,7 @@ public final class PlanetMapTerrain implements PlanetTerrain {
     private volatile @Nullable PlanetMap map;
     private volatile @Nullable TerrainTiles tiles;
     private volatile int version;
+    private volatile int detailVersion;
 
     public PlanetMapTerrain(PlanetDefinition planet, PlanetTerrain fallback) {
         this.planet = planet;
@@ -56,10 +57,29 @@ public final class PlanetMapTerrain implements PlanetTerrain {
         this.version++;
     }
 
-    /** Entrega os tiles da pirâmide de dados, que valem por cima do mapa; a vista de longe se reconstrói ({@link #version()}). */
+    /** Entrega os tiles da pirâmide de dados, que valem por cima do mapa; a malha orbital se reconstrói ({@link #detailVersion()}). */
     public synchronized void setTiles(@Nullable TerrainTiles newTiles) {
         this.tiles = newTiles;
-        this.version++;
+        this.detailVersion++;
+    }
+
+    /** Os tiles atuais, criados na primeira vez. */
+    public synchronized TerrainTiles tilesOrCreate() {
+        TerrainTiles t = tiles;
+        if (t == null) {
+            t = new TerrainTiles();
+            tiles = t;
+        }
+        return t;
+    }
+
+    /** Avisa que chegaram tiles. À parte de {@link #version()}: quem constrói esferas inteiras não refaz tudo a cada tile, só a malha orbital. */
+    public synchronized void touchDetail() {
+        this.detailVersion++;
+    }
+
+    public int detailVersion() {
+        return detailVersion;
     }
 
     /** O tile mais fino pronto no ponto; {@code canonical} recebe o ponto canônico que se consulta nele. Null sem mapa ou sem tile. */

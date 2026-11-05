@@ -111,6 +111,7 @@ final class PlanetMeshRenderer {
     private int dhPollCountdown;
     /** Versão do mapa do planeta (PlanetTerrains.version) com que a última malha foi pedida. */
     private int builtMapVersion;
+    private int builtDetailVersion;
 
     private PlanetMeshRenderer() {
     }
@@ -230,16 +231,16 @@ final class PlanetMeshRenderer {
         if (altitude > DH_BLIND_ALTITUDE) {
             return MIN_INNER_RADIUS;
         }
-        if (!hasDh) {
-            // Sem DH, o vanilla só desenha seções dentro de render distance em 3D (visto no autoteste: a 600 blocos
-            // o chão não aparece). O alcance horizontal efetivo encolhe com a altura sobre o terreno (~60 blocos).
-            double height = Math.max(0.0, altitude - 60.0);
-            double effective = Math.sqrt(Math.max(0.0, (double) range * range - height * height));
-            if (effective <= MIN_INNER_RADIUS) {
-                return NO_DH_INNER_RADIUS;
-            }
-            range = (int) effective;
+        // Só os chunks estão garantidos: o DH chega depois, e contar com ele deixa um buraco com o céu até ele chegar (visto no autoteste lod: a 1.000 de altitude, 20 s). O que
+        // o DH desenha cobre a malha, então o custo é só usar parte dos vértices embaixo dele. O vanilla só desenha seções dentro de render distance em 3D (a 600 blocos o chão
+        // não aparece): o alcance horizontal efetivo encolhe com a altura sobre o terreno (~60 blocos).
+        int chunks = minecraft.options.renderDistance().get() * 16;
+        double height = Math.max(0.0, altitude - 60.0);
+        double effective = Math.sqrt(Math.max(0.0, (double) chunks * chunks - height * height));
+        if (effective <= MIN_INNER_RADIUS) {
+            return hasDh ? MIN_INNER_RADIUS : NO_DH_INNER_RADIUS;
         }
+        range = (int) effective;
         double overlap = Math.min(MAX_OVERLAP, range * 0.25);
         // múltiplo de 16 para que o raio interno não oscile à toa e dispare reconstruções
         return Math.max(MIN_INNER_RADIUS, Math.floor((range - overlap) / 16.0) * 16.0);
@@ -290,7 +291,7 @@ final class PlanetMeshRenderer {
         }
         Mesh current = mesh;
         // mapa do mundo novo (ou removido): reconstrói já, sem esperar a câmera andar
-        boolean mapChanged = PlanetTerrains.version(planet) != builtMapVersion;
+        boolean mapChanged = PlanetTerrains.version(planet) != builtMapVersion || PlanetTerrains.detailVersion(planet) != builtDetailVersion;
         if (current != null && current.planet() == planet && !mapChanged) {
             double spacing = current.innerRadius() * (2.0 * Math.PI / current.firstRingSegments());
             double moveThreshold = Math.max(MOVE_MIN, Math.min(MOVE_MAX, spacing * MOVE_FRACTION));
@@ -312,6 +313,7 @@ final class PlanetMeshRenderer {
                 camY - planet.seaLevel(), inner, outer, pixelAngle(camera), MAX_VERTICES);
         lastBuildStart = System.nanoTime();
         builtMapVersion = PlanetTerrains.version(planet);
+        builtDetailVersion = PlanetTerrains.detailVersion(planet);
         builder.submit(new PlanetMeshBuilder.Request(planet, camX, camY, camZ, nearRadius, layout, colors));
     }
 

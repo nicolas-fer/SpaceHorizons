@@ -8017,10 +8017,16 @@ public final class AutoTest {
         step(300, mc -> logSpace(mc, "skydiscs no espaço"));
         discView("b1_venus_espaco", SolarSystem.VENUS, () -> skyVenusClock);
         discView("b2_mercurio_espaco", SolarSystem.MERCURY, () -> skyMercuryClock);
-        // Júpiter visto de Io: a lua gira sincronizada, então ele fica parado no céu; acha a longitude em que ele está mais alto
-        for (int longitude : new int[] {0, 90, 180, -90}) {
-            cmd(100, "spacehorizons goto io latlon 0 " + longitude);
-            step(5, mc -> {
+        // Júpiter visto de Io. Primeiro o relógio em que ele está cheio (não depende de onde se está); só depois a longitude em que ele fica alto, porque mudar o relógio gira o chão
+        cmd(100, "spacehorizons goto io latlon 0 0");
+        step(5, mc -> {
+            skyJupiterClock = SkyDiscDevtest.litClock(mc, SolarSystem.JUPITER, -90.0);
+            mc.player.connection.sendCommand("time set " + skyJupiterClock);
+        });
+        for (int longitude : new int[] {0, 45, 90, 135, 180, -135, -90, -45}) {
+            cmd(5, "spacehorizons goto io latlon 0 " + longitude);
+            // o teleporte leva alguns ticks: medir antes lê a altura no ponto anterior
+            step(100, mc -> {
                 double altitude = SkyDiscDevtest.altitude(mc, SolarSystem.JUPITER);
                 if (altitude > skyJupiterAltitude) {
                     skyJupiterAltitude = altitude;
@@ -8028,13 +8034,12 @@ public final class AutoTest {
                 }
             });
         }
-        step(100, mc -> {
-            ShipDevtest.check("SKYDISC Júpiter fica acima do horizonte em alguma longitude de Io", skyJupiterAltitude > 10.0, "altura " + skyJupiterAltitude);
+        step(5, mc -> {
+            ShipDevtest.check("SKYDISC Júpiter fica alto em alguma longitude de Io", skyJupiterAltitude > 45.0, "altura " + skyJupiterAltitude);
             mc.player.connection.sendCommand("spacehorizons goto io latlon 0 " + skyJupiterLongitude);
         });
-        step(5, mc -> skyJupiterClock = SkyDiscDevtest.litClock(mc, SolarSystem.JUPITER, 35.0));
-        // o terreno em volta precisa carregar antes dos prints (senão aparecem as paredes escuras dos chunks que faltam)
-        step(300, mc -> SpaceHorizons.LOGGER.info(TAG + "SKYDISC Io: terreno em volta carregado, Júpiter a {} graus", String.format(java.util.Locale.ROOT, "%.1f",
+        // o terreno em volta precisa carregar antes dos prints
+        step(300, mc -> SpaceHorizons.LOGGER.info(TAG + "SKYDISC Io: longitude {}, Júpiter a {} graus", skyJupiterLongitude, String.format(java.util.Locale.ROOT, "%.1f",
                 SkyDiscDevtest.altitude(mc, SolarSystem.JUPITER))));
         // três visadas a 1/3 do dia de Júpiter: a Grande Mancha aparece de frente em pelo menos uma
         for (int view = 0; view < 3; view++) {
@@ -8051,6 +8056,9 @@ public final class AutoTest {
      * OS LODs DA TERRA (linha de base do {@code docs/PLANO_LOD_PLANETA.md}; {@code -PshOnly=lod}): num ponto nunca visitado, sobe a 1.000, 2.500 e 4.900 de altitude e
      * tira prints do horizonte a 20 s e a 60 s de cada altura, com o tempo de tick do servidor no log. Mostra o que o DH entrega hoje, sem gerador próprio.
      */
+    private static long lodBakedBefore;
+    private static long lodDiskBefore;
+
     private void lodScenario() {
         cmd(5, "gamerule send_command_feedback false");
         cmd(20, "weather clear 1000000");
@@ -8069,8 +8077,10 @@ public final class AutoTest {
             fly(5);
             for (int seconds : new int[] {20, 60}) {
                 int wait = seconds == 20 ? 400 : 800;
-                step(wait, mc -> SpaceHorizons.LOGGER.info(TAG + "LOD altitude {} a {} s: tick do servidor {} ms, y {}", altitude, seconds,
-                        String.format(java.util.Locale.ROOT, "%.1f", mc.getSingleplayerServer().getAverageTickTimeNanos() / 1.0e6), (int) mc.player.getY()));
+                step(wait, mc -> SpaceHorizons.LOGGER.info(TAG + "LOD altitude {} a {} s: tick do servidor {} ms, y {}; tiles: {} recebidos, {} calculados, {} do disco", altitude, seconds,
+                        String.format(java.util.Locale.ROOT, "%.1f", mc.getSingleplayerServer().getAverageTickTimeNanos() / 1.0e6), (int) mc.player.getY(),
+                        com.spacehorizons.network.TerrainTileClient.received, com.spacehorizons.planet.map.TerrainTileService.BAKED.get(),
+                        com.spacehorizons.planet.map.TerrainTileService.DISK_HITS.get()));
                 shot(2, "lod_" + altitude + "_" + seconds + "s");
             }
             // o erro de altura do que o DH guardou e do mapa contra o gerador de chunks: perto (o trecho nítido) e longe
@@ -8092,6 +8102,23 @@ public final class AutoTest {
             }
         }
         shot(200, "lod_voo_chegada_10s");
+        shot(600, "lod_voo_chegada_40s");
+        // volta ao ponto de partida e esquece os tiles da memória: a próxima leva tem de vir do disco, sem calcular de novo
+        cmd(20, "tp @s ~60000 ~ ~");
+        step(600, mc -> SpaceHorizons.LOGGER.info(TAG + "LOD de volta: {} recebidos, {} calculados, {} do disco", com.spacehorizons.network.TerrainTileClient.received,
+                com.spacehorizons.planet.map.TerrainTileService.BAKED.get(), com.spacehorizons.planet.map.TerrainTileService.DISK_HITS.get()));
+        step(5, mc -> {
+            lodBakedBefore = com.spacehorizons.planet.map.TerrainTileService.BAKED.get();
+            lodDiskBefore = com.spacehorizons.planet.map.TerrainTileService.DISK_HITS.get();
+            com.spacehorizons.network.TerrainTileClient.forgetAll();
+        });
+        step(400, mc -> {
+            long baked = com.spacehorizons.planet.map.TerrainTileService.BAKED.get() - lodBakedBefore;
+            long disk = com.spacehorizons.planet.map.TerrainTileService.DISK_HITS.get() - lodDiskBefore;
+            SpaceHorizons.LOGGER.info(TAG + "LOD cache em disco: depois de esquecer, {} do disco e {} calculados", disk, baked);
+            ShipDevtest.check("LOD os tiles voltam do disco sem calcular de novo", disk >= 64 && baked <= disk / 10, disk + " do disco, " + baked + " calculados");
+        });
+        shot(2, "lod_cache");
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
