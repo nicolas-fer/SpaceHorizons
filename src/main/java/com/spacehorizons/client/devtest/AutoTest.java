@@ -267,6 +267,10 @@ public final class AutoTest {
             shipSeeScenario();
             return;
         }
+        if ("shiphullscan".equals(ONLY)) {
+            shipHullScanScenario();
+            return;
+        }
         if ("moonbase".equals(ONLY)) {
             moonbaseScenario();
             return;
@@ -6537,6 +6541,50 @@ public final class AutoTest {
 
         cmd(5, "gamerule send_command_feedback true");
         cmd(5, "gamerule show_advancement_messages true");
+        step(20, mc -> {
+            ShipDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    // ===================================================================================================================
+    // VARREDURA DO CASCO EM LOTES (docs/PLANO_NAVES.md, 4.3): -PshOnly=shiphullscan. Cria a nave de tamanho máximo do estaleiro (128x256x128, ~4,2 milhões de
+    // células), começa a varredura do casco e registra o tempo de cada tick de servidor da varredura (o maior tem de caber no orçamento por tick, não em ~3 s).
+    // ===================================================================================================================
+    private int hullScanShip;
+
+    private void shipHullScanScenario() {
+        String c = "HULLSCAN: ";
+        step(20, mc -> {
+        });
+        step(5, mc -> {
+            hullScanShip = ShipDevtest.onServer(mc, com.spacehorizons.ship.VesselDev::createMaxShip);
+            SpaceHorizons.LOGGER.info(TAG + "HULLSCAN nave de tamanho máximo criada: id {}", hullScanShip);
+        });
+        step(40, mc -> {
+            boolean started = ShipDevtest.onServer(mc, server -> com.spacehorizons.ship.VesselDev.startHullScan(server, hullScanShip));
+            ShipDevtest.check(c + "a varredura do casco começou", started, "nave=" + hullScanShip);
+        });
+        // a varredura anda a cada tick do servidor; termina quando o casco novo (com células) aparece
+        tickerStep(0, waitUntil(c + "a varredura terminou", 6000,
+                mc -> ShipDevtest.onServer(mc, server -> com.spacehorizons.ship.VesselDev.lastShipHullTicks() > 0)));
+        step(5, mc -> {
+            double[] ms = ShipDevtest.onServer(mc, server -> com.spacehorizons.ship.VesselDev.lastShipHullTickMs());
+            double total = ShipDevtest.onServer(mc, server -> com.spacehorizons.ship.VesselDev.lastShipHullMs());
+            double max = ShipDevtest.onServer(mc, server -> com.spacehorizons.ship.VesselDev.lastShipHullMaxTickMs());
+            int cells = ShipDevtest.onServer(mc, server -> com.spacehorizons.ship.VesselDev.lastShipHullCells());
+            StringBuilder perTick = new StringBuilder();
+            for (int i = 0; i < ms.length; i++) {
+                perTick.append(i).append('=').append(f(ms[i])).append(i + 1 < ms.length ? " " : "");
+            }
+            SpaceHorizons.LOGGER.info(TAG + "HULLSCAN {} ticks, {} ms de trabalho no total, maior tick {} ms, {} células de casco", ms.length, f(total), f(max), cells);
+            SpaceHorizons.LOGGER.info(TAG + "HULLSCAN ms por tick: {}", perTick);
+            int budget = com.spacehorizons.ship.ConversionBudget.millisPerTick();
+            // folga: o lote só pergunta o relógio a cada 1024 iterações e a última fase (paleta e codificação) roda inteira no tick em que termina
+            ShipDevtest.check(c + "nenhum tick passou de " + (budget + 30) + " ms (orçamento " + budget + " ms)", ms.length > 1 && max < budget + 30.0,
+                    "ticks=" + ms.length + " max=" + f(max));
+        });
         step(20, mc -> {
             ShipDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");

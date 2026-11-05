@@ -52,6 +52,35 @@ public final class VesselDev {
         return VesselHulls.lastShipBuildMs();
     }
 
+    /** O maior tempo (ms) gasto num único tick pela última varredura de casco de nave. */
+    public static double lastShipHullMaxTickMs() {
+        return VesselHulls.lastShipMaxTickMs();
+    }
+
+    /** Em quantos ticks de servidor a última varredura de casco terminou. */
+    public static int lastShipHullTicks() {
+        return VesselHulls.lastShipBuildTicks();
+    }
+
+    /** O tempo (ms) de cada tick da última varredura de casco. */
+    public static double[] lastShipHullTickMs() {
+        return VesselHulls.lastShipTickMs();
+    }
+
+    /** Cria a nave de tamanho máximo do estaleiro (128x256x128, montada como a de teste) e a segura carregada; devolve o id. */
+    public static int createMaxShip(MinecraftServer server) {
+        ServerLevel yard = ShipYard.level(server);
+        ShipRecord ship = ShipRegistry.get(server).create("Nave máxima", ShipYard.MAX_X, ShipYard.MAX_Y, ShipYard.MAX_Z, null, yard.getGameTime());
+        ShipChunkTickets.hold(yard, ship, yard.getGameTime());
+        ShipBuilder.build(yard, ship.box());
+        return ship.id();
+    }
+
+    /** Começa já a varredura do casco da nave (sem jogador pedindo); false se não deu para começar. */
+    public static boolean startHullScan(MinecraftServer server, int shipId) {
+        return VesselHulls.devStartBuild(server, shipId);
+    }
+
     public static int lastShipHullCells() {
         return VesselHulls.lastShipHullCells();
     }
