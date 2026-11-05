@@ -264,17 +264,19 @@ public final class PlanetMap {
         return lerp(lerp(heights[c.i00], heights[c.i10], c.fx), lerp(heights[c.i01], heights[c.i11], c.fx), c.fz);
     }
 
-    /** Cor 0xRRGGBB interpolada bilinearmente por canal. */
+    /**
+     * Cor 0xRRGGBB interpolada bilinearmente por canal, só entre os nós da mesma classe do ponto (terra ou água, pela mesma regra de {@link #waterAt}): perto da costa, a terra não puxa o azul do mar nem o mar a cor da
+     * terra.
+     */
     public int colorAt(double x, double z) {
         Cursor c = cursor(x, z);
-        int rgb = 0;
-        for (int shift = 16; shift >= 0; shift -= 8) {
-            double v = lerp(
-                    lerp(colors[c.i00] >> shift & 0xFF, colors[c.i10] >> shift & 0xFF, c.fx),
-                    lerp(colors[c.i01] >> shift & 0xFF, colors[c.i11] >> shift & 0xFF, c.fx), c.fz);
-            rgb |= (int) Math.round(Math.max(0.0, Math.min(255.0, v))) << shift;
-        }
-        return rgb;
+        double w00 = (1.0 - c.fx) * (1.0 - c.fz);
+        double w10 = c.fx * (1.0 - c.fz);
+        double w01 = (1.0 - c.fx) * c.fz;
+        double w11 = c.fx * c.fz;
+        boolean water = (flags[c.i00] & FLAG_WATER) * w00 + (flags[c.i10] & FLAG_WATER) * w10 + (flags[c.i01] & FLAG_WATER) * w01 + (flags[c.i11] & FLAG_WATER) * w11 >= 0.5;
+        return ColorBlend.sameClass(colors[c.i00], (flags[c.i00] & FLAG_WATER) != 0, w00, colors[c.i10], (flags[c.i10] & FLAG_WATER) != 0, w10,
+                colors[c.i01], (flags[c.i01] & FLAG_WATER) != 0, w01, colors[c.i11], (flags[c.i11] & FLAG_WATER) != 0, w11, water);
     }
 
     /** Água se a fração interpolada de nós com água passa de metade. */

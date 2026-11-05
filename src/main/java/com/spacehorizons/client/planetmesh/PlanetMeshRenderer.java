@@ -69,6 +69,11 @@ final class PlanetMeshRenderer {
     static final float FAR_PLANE = 400_000.0F;
     /** Reconstrução: deslocamento horizontal mínimo como fração do espaçamento do primeiro anel, e limites em blocos. */
     static final double MOVE_FRACTION = 0.25;
+    /**
+     * Abaixo disto a câmera só andou: a malha segue desenhada, deslocada, até a próxima chegar. Precisa passar do que um foguete anda entre duas reconstruções (~200 ms a 100 blocos/tick são 400
+     * blocos); com o raio interno pequeno, o limite antigo de 256 blocos apagava a malha em voo rápido.
+     */
+    static final double TELEPORT_DISTANCE = 2048.0;
     static final double MOVE_MIN = 16.0;
     static final double MOVE_MAX = 64.0;
     /** Reconstrução: variação relativa de altitude (e piso em blocos). */
@@ -197,7 +202,7 @@ final class PlanetMeshRenderer {
             return;
         }
         double stale = Math.hypot(camX - current.camX(), camZ - current.camZ());
-        if (stale > Math.max(256.0, current.innerRadius() * 0.2)) {
+        if (stale > Math.max(TELEPORT_DISTANCE, current.innerRadius() * 0.2)) {
             return; // teletransporte: melhor não desenhar do que mostrar o planeta no lugar errado até a nova malha chegar
         }
         draw(current, planet, camera, state, camX, camY, camZ);

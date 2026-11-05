@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Esferas dos corpos já na GPU, uma por (planeta, resolução). A geometria é fixa no corpo (ver BodyMeshGeometry),
  * então cada nível é construído uma vez, numa thread de background, e vale para qualquer posição da câmera.
- * Os níveis ficam guardados (poucos MB): voltar a um corpo já visitado não reconstrói nada.
+ * O nível pequeno de cada corpo fica guardado (é o que garante algo para desenhar); um nível maior que ninguém pede há {@link #UNUSED_NANOS} sai da GPU: a esfera do teto custa ~21 MB, e voltar a pedir só reconstrói em background.
  *
  * Tudo exceto a geração roda no render thread. Para nunca mostrar nada enquanto o nível desejado não chega,
  * o primeiro pedido de um planeta constrói antes um nível pequeno.
@@ -38,12 +38,15 @@ final class BodyMeshCache {
     /** Primeiro nível construído de cada planeta: rápido, para o corpo aparecer logo. */
     static final int FIRST_SEGMENTS = 64;
     private static final int VERTEX_BYTES = 16;
+    private static final int INDEX_BYTES = Integer.BYTES;
+    /** Quanto tempo um nível acima do pequeno fica na GPU sem ser pedido. */
+    private static final long UNUSED_NANOS = 30_000_000_000L;
 
     record Key(PlanetDefinition planet, int segments) {
     }
 
     /** Esfera na GPU. */
-    record Mesh(int segments, GpuBuffer vertices, GpuBuffer indices, int indexCount) {
+    record Mesh(int segments, GpuBuffer vertices, GpuBuffer indices, int indexCount, long bytes) {
     }
 
     private record Built(Key key, ByteBuffer vertices, ByteBuffer indices, int indexCount) {
@@ -62,6 +65,10 @@ final class BodyMeshCache {
     private final Map<Key, Mesh> meshes = new HashMap<>();
     /** Versão do mapa do planeta (PlanetTerrains.version) com que cada esfera foi pedida; mapa novo = esfera velha. */
     private final Map<Key, Integer> requestedVersion = new HashMap<>();
+    /** Quando cada nível foi pedido ou desenhado pela última vez. */
+    private final Map<Key, Long> lastUsed = new HashMap<>();
+    private long lastTrim;
+
     /** Cor média da superfície de cada planeta, medida na última esfera construída; é a cor do disco de {@link PlanetDisc}. */
     private final Map<PlanetDefinition, Integer> meanColors = new ConcurrentHashMap<>();
 
@@ -73,6 +80,7 @@ final class BodyMeshCache {
 
     /** Pede (se faltar) o nível {@code segments} do planeta, e antes dele o nível pequeno se ainda não há nada. */
     void ensure(PlanetDefinition planet, int segments) {
+        lastUsed.put(new Key(planet, segments), System.nanoTime());
         if (!hasAny(planet)) {
             request(new Key(planet, Math.min(segments, FIRST_SEGMENTS)));
         }
@@ -148,6 +156,7 @@ final class BodyMeshCache {
 
     /** Sobe para a GPU, no render thread, no máximo uma esfera por frame. */
     void uploadReady() {
+        trim();
         Built built = ready.poll();
         if (built == null) {
             return;
@@ -157,7 +166,8 @@ final class BodyMeshCache {
                 () -> "SpaceHorizons body vertices " + built.key().planet().id(), GpuBuffer.USAGE_VERTEX, built.vertices());
         GpuBuffer indices = RenderSystem.getDevice().createBuffer(
                 () -> "SpaceHorizons body indices " + built.key().planet().id(), GpuBuffer.USAGE_INDEX, built.indices());
-        Mesh old = meshes.put(built.key(), new Mesh(built.key().segments(), vertices, indices, built.indexCount()));
+        long bytes = built.vertices().remaining() + (long) built.indexCount() * INDEX_BYTES;
+        Mesh old = meshes.put(built.key(), new Mesh(built.key().segments(), vertices, indices, built.indexCount(), bytes));
         if (old != null) {
             old.vertices().close();
             old.indices().close();
@@ -171,6 +181,7 @@ final class BodyMeshCache {
     @Nullable Mesh best(PlanetDefinition planet, int wanted) {
         Mesh exact = meshes.get(new Key(planet, wanted));
         if (exact != null) {
+            lastUsed.put(new Key(planet, wanted), System.nanoTime());
             return exact;
         }
         Mesh below = null;
@@ -185,6 +196,36 @@ final class BodyMeshCache {
             }
         }
         return below != null ? below : above;
+    }
+
+    /** Solta da GPU, uma vez por segundo, os níveis acima do pequeno que ninguém pede há {@link #UNUSED_NANOS}. */
+    private void trim() {
+        long now = System.nanoTime();
+        if (now - lastTrim < 1_000_000_000L) {
+            return;
+        }
+        lastTrim = now;
+        var entries = meshes.entrySet().iterator();
+        while (entries.hasNext()) {
+            Map.Entry<Key, Mesh> entry = entries.next();
+            Key key = entry.getKey();
+            if (key.segments() > FIRST_SEGMENTS && !pending.contains(key) && now - lastUsed.getOrDefault(key, 0L) > UNUSED_NANOS) {
+                entry.getValue().vertices().close();
+                entry.getValue().indices().close();
+                entries.remove();
+                requestedVersion.remove(key);
+                lastUsed.remove(key);
+            }
+        }
+    }
+
+    /** Quanto as esferas ocupam na GPU agora, em bytes (diagnóstico). */
+    long gpuBytes() {
+        long total = 0L;
+        for (Mesh mesh : meshes.values()) {
+            total += mesh.bytes();
+        }
+        return total;
     }
 
     private List<Mesh> lookup(PlanetDefinition planet) {
@@ -204,6 +245,7 @@ final class BodyMeshCache {
             mesh.indices().close();
         }
         meshes.clear();
+        lastUsed.clear();
         meanColors.clear();
         requestedVersion.clear();
         ready.clear();

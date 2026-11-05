@@ -68,6 +68,16 @@ public final class BodyClient {
     }
 
     /** Diagnóstico do autoteste: quantas vezes o conjunto de corpos desenhados mudou de um quadro para o seguinte (o "pisca"). */
+    /** Só autoteste: liga e desliga a calota de detalhe sobre a esfera ({@link BodyCap}). */
+    public static void setCapEnabled(boolean on) {
+        BodyCap.enabled = on;
+    }
+
+    /** Só autoteste: quantos bytes as esferas dos corpos ocupam na GPU. */
+    public static long sphereBytes() {
+        return BodyRenderer.diagSphereBytes;
+    }
+
     public static long diagFlips() {
         return BodyRenderer.diagFlips;
     }

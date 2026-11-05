@@ -367,6 +367,17 @@ public final class AutoTest {
             mercuryLandScenario();
             return;
         }
+        if ("lodflight".equals(ONLY)) {
+            // o voo D num mundo em que os mapas já terminaram: o custo dos tiles sem o cálculo dos mapas misturado (compare com SH_NOTILES=1)
+            tickerStep(0, waitForMap(24000));
+            tickerStep(100, mc -> com.spacehorizons.planet.map.PlanetMapService.bakesRunning() == 0);
+            flightScenario("d");
+            return;
+        }
+        if ("lodcap".equals(ONLY)) {
+            lodCapScenario();
+            return;
+        }
         if ("lodtiles".equals(ONLY)) {
             lodTilesScenario();
             return;
@@ -3115,12 +3126,17 @@ public final class AutoTest {
         tickerStep(0, waitFor("space_d", 4000));
         tickerStep(0, waitFor("orbit_d", 6000));
         tickerStep(0, waitFor("descent_d", 18_000));
+        step(0, mc -> tileLog(mc, "descida 3000"));
         shot(5, "fl_d1_space_descent_3000");
         tickerStep(0, waitFor("descent1200_d", 4000));
+        step(0, mc -> tileLog(mc, "descida 1200"));
         shot(2, "fl_d2_space_descent_1200");
         tickerStep(0, waitFor("reentry_d", 4000));
         step(10, mc -> FlightDevtest.clientCheck(mc, "D voltou à Terra"));
+        step(0, mc -> tileLog(mc, "troca de dimensão"));
         shot(5, "fl_d3_switch");
+        step(40, mc -> tileLog(mc, "2 s depois da troca"));
+        shot(2, "fl_d3b_switch_2s");
         tickerStep(0, waitFor("end_d", 6000));
         shot(30, "fl_d4_landed");
         step(5, mc -> FlightDevtest.clientCheck(mc, "D pousado"));
@@ -8162,6 +8178,53 @@ public final class AutoTest {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    /**
+     * Fase F5 da pirâmide de dados ({@code -PshOnly=lodcap}): vista do espaço, ao meio-dia, em cima do ponto de nascimento da Terra. Em cada altitude, um print só com a esfera e outro com a calota de detalhe e os
+     * tiles já chegados. No fim, a mesma altitude nas duas dimensões: a troca entre a calota (espaço) e a malha orbital (Terra) não pode mudar a imagem.
+     */
+    private void lodCapScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "gamerule advance_time false");
+        cmd(5, "time set 6000");
+        fly(10);
+        step(5, mc -> {
+            mc.options.fov().set(70);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        });
+        tickerStep(0, waitForMap(24000));
+        for (int altitude : new int[] {30_000, 10_000, 5_200, 3_000, 1_300}) {
+            cmd(60, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + altitude + SpaceDimension.Y_BIAS));
+            cmd(5, "tp @s ~ ~ ~ 90 25");
+            step(5, mc -> com.spacehorizons.client.space.BodyClient.setCapEnabled(false));
+            step(40, mc -> { });
+            shot(2, "lodcap_" + altitude + "_esfera");
+            step(5, mc -> com.spacehorizons.client.space.BodyClient.setCapEnabled(true));
+            step(600, mc -> tileLog(mc, "calota " + altitude));
+            shot(2, "lodcap_" + altitude + "_calota");
+        }
+        cmd(60, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + 3_000.0 + SpaceDimension.Y_BIAS));
+        cmd(5, "tp @s ~ ~ ~ 90 25");
+        step(300, mc -> tileLog(mc, "antes da troca"));
+        shot(2, "lodcap_troca_espaco");
+        cmd(5, "spacehorizons goto earth");
+        cmd(5, "tp @s ~ ~ ~ 90 25");
+        step(300, mc -> tileLog(mc, "depois da troca"));
+        shot(2, "lodcap_troca_terra");
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** O que a pirâmide de dados entregou até aqui, com onde o jogador está e o tempo de tick do servidor. */
+    private static void tileLog(Minecraft mc, String label) {
+        SpaceHorizons.LOGGER.info(TAG + "TILES {}: dim {} y {}, {} recebidos, {} queridos, {} faltando; tick do servidor {} ms; esferas {} MB", label, mc.level.dimension().identifier().getPath(), (int) mc.player.getY(),
+                com.spacehorizons.network.TerrainTileClient.received, com.spacehorizons.network.TerrainTileClient.wantedCount, com.spacehorizons.network.TerrainTileClient.missingCount,
+                String.format(java.util.Locale.ROOT, "%.1f", mc.getSingleplayerServer().getAverageTickTimeNanos() / 1.0e6), com.spacehorizons.client.space.BodyClient.sphereBytes() / (1024 * 1024));
     }
 
     /** Fase F0 da pirâmide de dados ({@code -PshOnly=lodrate}): a taxa do gerador real, sem esperar o mapa. */

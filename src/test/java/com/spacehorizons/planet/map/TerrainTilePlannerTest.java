@@ -40,6 +40,39 @@ class TerrainTilePlannerTest {
     }
 
     @Test
+    void movingAsksAheadAndNeverLeavesTheObserverOut() {
+        double speed = 2000.0;
+        List<Long> wanted = TerrainTilePlanner.wanted(0.0, 0.0, speed, 0.0, TerrainTilePlanner.LAST_LEVEL, IDENTITY);
+        // o primeiro do nível mais grosso fica à frente, e o tile embaixo do observador continua na lista em todos os níveis
+        assertTrue(TerrainTiles.ixOf(wanted.get(0)) > 0, "ix " + TerrainTiles.ixOf(wanted.get(0)));
+        for (int level = TerrainTilePlanner.FIRST_LEVEL; level <= TerrainTilePlanner.LAST_LEVEL; level++) {
+            assertTrue(wanted.contains(TerrainTiles.keyAt(level, 0.0, 0.0)), "nível " + level);
+        }
+    }
+
+    @Test
+    void aTeleportDoesNotThrowTheSquareAway() {
+        List<Long> wanted = TerrainTilePlanner.wanted(0.0, 0.0, 1.0e7, 0.0, TerrainTilePlanner.LAST_LEVEL, IDENTITY);
+        for (int level = TerrainTilePlanner.FIRST_LEVEL; level <= TerrainTilePlanner.LAST_LEVEL; level++) {
+            assertTrue(wanted.contains(TerrainTiles.keyAt(level, 0.0, 0.0)), "nível " + level);
+        }
+    }
+
+    @Test
+    void fromHighUpTheFineLevelsAreLeftOut() {
+        double pixel = 2.0 * Math.tan(Math.toRadians(35.0)) / 1080.0;
+        assertEquals(TerrainTilePlanner.LAST_LEVEL, TerrainTilePlanner.finestLevel(1_000.0, pixel));
+        assertEquals(TerrainTilePlanner.LAST_LEVEL, TerrainTilePlanner.finestLevel(5_000.0, pixel));
+        assertEquals(TerrainTilePlanner.FIRST_LEVEL, TerrainTilePlanner.finestLevel(500_000.0, pixel));
+        int orbit = TerrainTilePlanner.finestLevel(30_000.0, pixel);
+        assertTrue(orbit < TerrainTilePlanner.LAST_LEVEL && orbit > TerrainTilePlanner.FIRST_LEVEL, "nível " + orbit);
+        List<Long> wanted = TerrainTilePlanner.wanted(0.0, 0.0, 0.0, 0.0, orbit, IDENTITY);
+        for (long key : wanted) {
+            assertTrue(TerrainTiles.levelOf(key) <= orbit);
+        }
+    }
+
+    @Test
     void pointsWithoutTerrainAreLeftOut() {
         List<Long> wanted = TerrainTilePlanner.wanted(0.0, 0.0, (x, z, out) -> {
             out[0] = x;

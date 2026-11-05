@@ -11,6 +11,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import com.spacehorizons.SpaceHorizons;
+import com.spacehorizons.client.planetmesh.PlanetMeshGeometry;
+import com.spacehorizons.client.space.TileFocus;
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.PlanetTerrain;
 import com.spacehorizons.planet.PlanetTerrains;
@@ -38,6 +40,8 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 public final class TerrainTileClient {
     /** ~20 KiB por tile: uns 40 MiB no total. */
     static final int MAX_TILES = 2_000;
+    /** Só autoteste: {@code SH_NOTILES=1} desliga os pedidos, para comparar o custo de uma rodada com e sem eles. */
+    private static final boolean DISABLED = "1".equals(System.getenv("SH_NOTILES"));
     private static final int REQUEST_TICKS = 10;
     private static final int DETAIL_TICKS = 20;
 
@@ -54,9 +58,15 @@ public final class TerrainTileClient {
     private static final Deque<Long> ARRIVALS = new ArrayDeque<>();
     private static List<Long> lastRequest = List.of();
     private static long ticks;
+    private static double lastX;
+    private static double lastZ;
+    private static boolean hasLast;
 
     /** Diagnóstico do autoteste: tiles recebidos nesta sessão. */
     public static volatile long received;
+    /** Diagnóstico do autoteste: quantos tiles se queriam na última rodada e quantos deles faltavam. */
+    public static volatile int wantedCount;
+    public static volatile int missingCount;
 
     private TerrainTileClient() {
     }
@@ -90,13 +100,14 @@ public final class TerrainTileClient {
     static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         ticks++;
-        if (mc.level == null || mc.player == null || ticks % REQUEST_TICKS != 0) {
+        if (DISABLED || mc.level == null || mc.player == null || ticks % REQUEST_TICKS != 0) {
             return;
         }
-        PlanetDefinition planet = Planets.forLevel(mc.level).orElse(null);
-        if (planet == null) {
+        TileFocus focus = TileFocus.of(mc);
+        if (focus == null) {
             return;
         }
+        PlanetDefinition planet = focus.planet();
         PlanetTerrain terrain = PlanetTerrains.get(planet);
         if (!(terrain instanceof PlanetMapTerrain mapTerrain) || !mapTerrain.hasMap()) {
             return;
@@ -108,7 +119,16 @@ public final class TerrainTileClient {
         TerrainTiles tiles = mapTerrain.tilesOrCreate();
         int maxLat = planet.maxLatitudeBlocks();
         boolean cube = map.isCube();
-        List<Long> wanted = TerrainTilePlanner.wanted(mc.player.getX(), mc.player.getZ(), (x, z, out) -> {
+        double px = focus.x();
+        double pz = focus.z();
+        double seconds = REQUEST_TICKS / 20.0;
+        double vx = hasLast ? (px - lastX) / seconds : 0.0;
+        double vz = hasLast ? (pz - lastZ) / seconds : 0.0;
+        lastX = px;
+        lastZ = pz;
+        hasLast = true;
+        int last = TerrainTilePlanner.finestLevel(focus.altitude(), PlanetMeshGeometry.Layout.DEFAULT_PIXEL_ANGLE);
+        List<Long> wanted = TerrainTilePlanner.wanted(px, pz, vx, vz, last, (x, z, out) -> {
             if (!cube && Math.abs(z) > maxLat) {
                 return false;
             }
@@ -127,6 +147,13 @@ public final class TerrainTileClient {
         if (!missing.equals(lastRequest)) {
             lastRequest = missing;
             ClientPacketDistributor.sendToServer(new TerrainTileNetwork.Request(planet.id().toString(), missing));
+        }
+        wantedCount = wanted.size();
+        missingCount = 0;
+        for (long key : wanted) {
+            if (!tiles.contains(key)) {
+                missingCount++;
+            }
         }
         evict(tiles, new HashSet<>(wanted));
         if (dirty && ticks % DETAIL_TICKS == 0) {

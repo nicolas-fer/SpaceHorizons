@@ -464,7 +464,8 @@ public final class PlanetMeshGeometry {
 
     private static int columnColor(Palette palette, Column column, int depth) {
         if (column.water) {
-            return waterColor(palette, depth) & 0xFFFFFF;
+            // com mapa, a tinta do bioma guardada nele: oceano frio, quente e congelado batem com o DH; a paleta é para quem não tem mapa
+            return column.rgb != NO_COLOR ? column.rgb & 0xFFFFFF : waterColor(palette, depth) & 0xFFFFFF;
         }
         return column.rgb != NO_COLOR ? column.rgb & 0xFFFFFF : palette.land()[column.type.ordinal()] & 0xFFFFFF;
     }

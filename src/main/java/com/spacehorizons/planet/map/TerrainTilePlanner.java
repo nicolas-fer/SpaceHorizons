@@ -16,6 +16,8 @@ public final class TerrainTilePlanner {
     static final int LAST_LEVEL = 4;
     /** Raio em tiles em volta do observador, em cada nível. */
     static final int RADIUS = 4;
+    /** Quanto à frente da trajetória se pede: o tempo para um tile de nível grosso chegar e a malha se reconstruir. */
+    static final double LEAD_SECONDS = 5.0;
 
     /** Leva o ponto do plano ao ponto canônico da grade de tiles; false se ali não há terreno (além da calota, no cilindro). */
     @FunctionalInterface
@@ -26,15 +28,35 @@ public final class TerrainTilePlanner {
     private TerrainTilePlanner() {
     }
 
-    /** As chaves em ordem de prioridade, sem repetir. Perto de uma aresta do cubo, a parte que passa dela cai nos tiles da face vizinha. */
+    /** As chaves de um observador parado, perto do chão. */
     public static List<Long> wanted(double x, double z, Canonical canonical) {
+        return wanted(x, z, 0.0, 0.0, LAST_LEVEL, canonical);
+    }
+
+    /** O nível mais fino que ainda se vê de {@code altitude}: a célula não precisa ser menor que um pixel embaixo da câmera. */
+    public static int finestLevel(double altitude, double pixelAngle) {
+        double pixel = Math.max(0.0, altitude) * pixelAngle;
+        int level = FIRST_LEVEL;
+        while (level < LAST_LEVEL && TerrainTiles.cell(level + 1) >= pixel) {
+            level++;
+        }
+        return level;
+    }
+
+    /**
+     * As chaves em ordem de prioridade, sem repetir, para quem anda a ({@code vx}, {@code vz}) blocos por segundo: o quadrado de cada nível vai {@link #LEAD_SECONDS} à frente, sem deixar o observador
+     * de fora dele, e em voo rápido o que fica para trás não gasta cálculo. Perto de uma aresta do cubo, a parte que passa dela cai nos tiles da face vizinha.
+     */
+    public static List<Long> wanted(double x, double z, double vx, double vz, int lastLevel, Canonical canonical) {
         Set<Long> keys = new LinkedHashSet<>();
         double[] out = new double[2];
         List<int[]> offsets = spiral();
-        for (int level = FIRST_LEVEL; level <= LAST_LEVEL; level++) {
+        double speed = Math.hypot(vx, vz);
+        for (int level = FIRST_LEVEL; level <= lastLevel; level++) {
             int size = TerrainTiles.size(level);
-            double cx = Math.floor(x / size) * size + size / 2.0;
-            double cz = Math.floor(z / size) * size + size / 2.0;
+            double lead = speed <= 0.0 ? 0.0 : Math.min(LEAD_SECONDS, (RADIUS - 1) * size / speed);
+            double cx = Math.floor((x + vx * lead) / size) * size + size / 2.0;
+            double cz = Math.floor((z + vz * lead) / size) * size + size / 2.0;
             for (int[] offset : offsets) {
                 if (canonical.apply(cx + offset[0] * size, cz + offset[1] * size, out)) {
                     keys.add(TerrainTiles.keyAt(level, out[0], out[1]));

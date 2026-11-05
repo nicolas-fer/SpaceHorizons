@@ -8,7 +8,7 @@ foi descartado pelas medições do spike S1 (seção "Spike S1" daquele arquivo 
 De longe, a Terra é a malha orbital sobre um mapa global de 320 blocos. Em voo rápido é só isso que aparece (o DH não acompanha, nem deve), e parado o trecho nítido do DH termina numa
 borda reta contra a malha borrada, com cores que não batem. As costas ficam serrilhadas.
 
-## Medições (04/11/2026, autoteste `-PshOnly=lod`, cubo, um ponto da Terra)
+## Medições (04/11/2026, autoteste `-PshOnly=lod`, um ponto da Terra, no cilindro legado: ver "Correção" em Resultados)
 
 | Medida | Resultado |
 |---|---|
@@ -42,14 +42,14 @@ Cada fase termina verificada em jogo e commitada; o `STATUS.md` acompanha.
 - **F2, de verdade:** pedidos por pacote, fila com prioridade por distância e direção do movimento, cancelamento, cache em disco, limite de memória, invalidação por `version()` sem reconstruir a malha a cada tile.
 - **F3, a borda com o DH:** cor da malha igual à do DH (hoje a cor é a média do bioma, o DH usa o bloco e a tinta) e a área azul lisa a 1.000 de altitude nos primeiros 20 s.
 - **F4, voo:** em voo rápido, pedir só níveis grossos à frente da trajetória; medir com o foguete de verdade, com a pausa de geração do DH.
-- **F5, esfera do corpo:** decidir se a esfera vista do espaço (`BodyMeshGeometry`, até 2.048 segmentos) também precisa de detalhe adaptativo; ela é fixa no corpo, então pede outra solução.
+- **F5, esfera do corpo:** a esfera vista do espaço (`BodyMeshGeometry`) ganha uma calota adaptativa perto da câmera (`BodyCap`).
 - **F6, regressão e documentação:** nos dois presets (no cilindro os tiles são por faixa de latitude ou a pirâmide fica só no cubo: decidir em F2).
 
 ## Resultados
 
 **F0 (05/11/2026, `-PshOnly=lodrate`):** 850 a 910 nós/s numa thread, no gerador ainda frio: 1,2 a 1,3 s por tile de 33x33, dentro do critério. A linha de 4 threads desse teste não vale (950 a 1.532 nós/s): o stream paralelo não escalou; F1 mediu com pool explícito.
 
-**F1 (05/11/2026, `-PshOnly=lodtiles`, com e sem `-PshDh=false`, cubo, latitude 20, longitude 15):** 256 tiles (8 x 8 de cada célula: 160, 80, 40 e 20).
+**F1 (05/11/2026, `-PshOnly=lodtiles`, com e sem `-PshDh=false`, cilindro legado, latitude 20, longitude 15):** 256 tiles (8 x 8 de cada célula: 160, 80, 40 e 20).
 
 | | Antes | Depois |
 |---|---|---|
@@ -62,21 +62,37 @@ Cada fase termina verificada em jogo e commitada; o `STATUS.md` acompanha.
 - **Sem conclusão:** a área azul lisa a 1.000 só aparece no print de antes, mas o de depois é bem mais tarde, com o DH completo. Riscos brancos a 1.000 sem DH aparecem antes e depois (parecem nuvens; não confirmado).
 - **Limite:** tiles só em autoteste, entregues de uma vez, sem mistura na borda entre níveis.
 
-**F2 (05/11/2026, `-PshOnly=lod`, cubo):** de verdade, por pacote. `TerrainTileClient` pede a cada meio segundo o que falta (`TerrainTilePlanner`: nível mais grosso primeiro, do perto ao longe, 8 x 8 tiles de 160, 80, 40 e 20 blocos), e cada lista substitui a anterior. `TerrainTileService` responde do disco (`data/spacehorizons/tiles_<planeta>/<impressão digital>/`) ou do gerador, em até 4 threads de baixa prioridade. Até 2.000 tiles na memória do cliente. A malha orbital tem versão própria (`detailVersion`) e reconstrói no máximo uma vez por segundo; as esferas do céu não refazem.
+**F2 (05/11/2026, `-PshOnly=lod`, cilindro legado):** de verdade, por pacote. `TerrainTileClient` pede a cada meio segundo o que falta (`TerrainTilePlanner`: nível mais grosso primeiro, do perto ao longe, 8 x 8 tiles de 160, 80, 40 e 20 blocos), e cada lista substitui a anterior. `TerrainTileService` responde do disco (`data/spacehorizons/tiles_<planeta>/<impressão digital>/`) ou do gerador, em até 4 threads de baixa prioridade. Até 2.000 tiles na memória do cliente. A malha orbital tem versão própria (`detailVersion`) e reconstrói no máximo uma vez por segundo; as esferas do céu não refazem.
 
 - Erro de altura da vista de longe: mediana 1, p90 2 perto e 5 longe, de -30 a 50.
 - Tick do servidor de 4,8 a 8,3 ms, nenhum "Can't keep up", a 100 blocos/tick inclusive. Malha em ~40 ms por reconstrução.
 - Depois de esquecer tudo na memória: 256 do disco, 0 calculados (verificação no `lod`).
 - Pedidos repetidos corrigidos: 401 recebidos para 256 queridos antes, 279 para 279 depois.
-- **Limites:** só no cubo em jogo (o cilindro passa pelo mesmo código, sem teste); servidor dedicado e dois jogadores não testados; sem mistura na borda entre níveis; em voo a 2 km/s só chegam os níveis grossos.
+- **Limites:** servidor dedicado e dois jogadores não testados; sem mistura na borda entre níveis; em voo a 2 km/s só chegam os níveis grossos.
 
 **F3 (05/11/2026), a borda com o DH:**
 
 - **Área azul lisa:** abaixo de 2.000 de altitude a malha abria um buraco até o alcance do DH, contando com ele antes de chegar, e o céu aparecia ali. Agora só conta com os chunks. Sumiu do print a 1.000 de altitude aos 20 s. Era também por esse buraco que Júpiter aparecia abaixo do horizonte de Io nas visadas antigas do `skydiscs`, que mudavam o relógio depois de escolher o lugar: o teste foi corrigido (relógio primeiro, 8 longitudes, Júpiter a 82 graus).
-- **Cor:** a tinta do bioma é a cor pura, e o bloco é a textura vezes ela. Medido dos dois lados da borda, em `BiomeColors` entram `WATER_TEXTURE = 0,67` e `VEGETATION_TEXTURE = 0,75`, e a água rasa dos dois shaders ganhou o mesmo fator (versão do gerador 2: mapas e tiles recalculam uma vez). Vegetação: malha (82, 120, 68) contra DH (75, 108, 59), antes (104, 150, 74). Água: (50, 94, 171) contra (40, 71, 128), antes (58, 107, 200): melhorou, mas segue uns 25% mais clara. Neve, areia e rocha não foram medidas nem mudadas.
-- **Efeito colateral:** a Terra vista de longe fica mais escura também da órbita. Pendente de o usuário olhar.
+- **Cor da vegetação:** a tinta do bioma é a cor pura, e o bloco é a textura vezes ela. `BiomeColors.VEGETATION_TEXTURE = 0,75`, medido dos dois lados da borda: malha (82, 120, 68) contra DH (75, 108, 59), antes (104, 150, 74). Neve, areia e rocha não foram medidas nem mudadas.
+- **Cor da água:** a malha ignorava o bioma e usava a paleta fixa do planeta, então o DH aparecia como retângulos azul-marinho no oceano fundo. Com mapa ou tile, a água agora usa a tinta do bioma vezes `WATER_TEXTURE = 0,65` (o DH mostra de 0,62 a 0,67 dela, descontada a luz da malha), e `PlanetMap` e os tiles só interpolam a cor entre nós da mesma classe, terra ou água, sem franja na costa (`ColorBlend`). Os retângulos sumiram; sobra uma linha fina em alguns pontos da borda. A paleta do planeta fica só para quem não tem mapa.
+- **Efeito colateral:** a Terra vista de longe fica mais escura também da órbita. O usuário olhou e aprovou em 05/11/2026, antes da correção da água, que escureceu um pouco mais o mar.
 
 Regressão depois de F2 e F3 (cubo, um cliente por vez): `cubemap` 8/0, `cubeworld` 61/0, `overlap` 11/0, `skydiscs` 16/0, `shipsky` 58/0, `marsorbit` 9/0, `./gradlew test` verde.
+
+**Correção (05/11/2026).** Até aqui escrevi "cubo" para as rodadas de `runClientTest -PshOnly=...`, mas elas saíam no cilindro legado: `-PshPreset=cube` só valia nas tarefas por trecho (o log mostrava `calculando 2048x798`, contra `6 faces de 512x512` no cubo). Corrigido no `build.gradle`. Os números das seções F1 e F2 são do cilindro; `cubemap`, `cubeworld`, `overlap`, `skydiscs`, `shipsky` e `marsorbit` já rodavam no cubo, mas sem medir o ganho. A medida no cubo está abaixo.
+
+**F3 e F5 no cubo de verdade (05/11/2026, `lod` e `lodcap` com `-PshPreset=cube`, log com `6 faces de 512x512`):** erro de altura da vista de longe com mediana 1, p90 2 perto e 6 longe (de -95 a 55); DH com mediana 0, p90 até 5. Tick do servidor de 6,4 a 8,2 ms, nenhum "Can't keep up", a 100 blocos/tick inclusive. Malha em ~67 ms por reconstrução (~40 no cilindro), fora da thread de desenho. 256 tiles voltam do disco sem recalcular. Um tile ocupa ~2 KiB em disco.
+
+**F4, voo de foguete (05/11/2026, cilindro legado: a rodada no cubo não foi feita):**
+
+- `TerrainTilePlanner` pede 5 s à frente da trajetória, sem deixar o observador de fora, e só até o nível que ainda se vê da altitude. `PlanetMeshRenderer` não apaga mais a malha em voo rápido (o limite de "teletransporte" era 256 blocos; agora 2.048).
+- O foguete desce pela dimensão de espaço até ~1.270 de altitude: até ali quem desenha é a esfera, daí a F5.
+- **Travamento ao entrar na Terra:** em mundo novo, o servidor parou ~2 s esperando chunk logo depois da troca (`getChunk`, `Can't keep up` de 2,3 a 3,4 s) com os tiles ligados. O cálculo dos mapas, em 14 threads, estava rodando junto. Com os mapas já prontos (`-PshOnly=lodflight`), com e sem tiles dão o mesmo voo: 1.142 para 628 e 1.131 para 680 de altitude em 2 s, nenhum "Can't keep up". A rodada com tiles foi interrompida pelo sistema por pouca memória um pouco depois disso, já perto do pouso. **Em aberto:** nos primeiros minutos de um mundo novo o travamento ainda pode ocorrer.
+- As dimensões de teste do cubo, que só existem em mundo legado, não calculam mais o mapa antes de alguém entrar nelas.
+
+**F5, esfera vista de perto (05/11/2026, `-PshOnly=lodcap`, cilindro e cubo):** `BodyCap` desenha sobre a esfera, a partir de onde a célula dela passa de 3 pixels embaixo da câmera, uma calota com a grade adaptativa da malha, fixa no corpo, com a mesma cor e o mesmo shader (`BodyCapGeometry`). `TileFocus` pede tiles também do espaço e da nave. A 5.200 e a 1.300 de altitude as manchas viram costas recortadas; a 30.000 o ganho é pequeno. Na mesma altitude, no espaço e na Terra, terreno e cores batem (só o DH é diferente, porque só existe na Terra).
+
+**Memória (o "Bug 5" antigo):** com a calota cuidando do perto, a esfera baixou de 2.048 para 1.024 segmentos (de ~84 MB para ~21 MB por corpo) e o cache solta os níveis maiores sem uso há 30 s. Medido: 16 a 20 MB no total das esferas no `lodcap`. Ainda não medido: o uso total de memória do jogo.
 
 ## Verificação
 

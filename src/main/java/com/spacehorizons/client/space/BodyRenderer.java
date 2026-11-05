@@ -91,6 +91,9 @@ final class BodyRenderer {
     }
 
     private final BodyMeshCache cache = new BodyMeshCache();
+    private final BodyCap cap = new BodyCap();
+    /** Diagnóstico do autoteste: bytes das esferas na GPU no último quadro. */
+    static volatile long diagSphereBytes;
     private final MappableRingBuffer[] ubos = new MappableRingBuffer[MAX_BODIES];
     private final Map<Identifier, Integer> lastSegments = new HashMap<>();
     private final Matrix4f projection = new Matrix4f();
@@ -159,6 +162,7 @@ final class BodyRenderer {
     void reset() {
         ShipView.reset();
         cache.reset();
+        cap.reset();
         spheres.clear();
         PlanetDisc.reset();
         lastSegments.clear();
@@ -215,6 +219,8 @@ final class BodyRenderer {
         cache.uploadReady();
         prefetch(observer, pixelAngle);
         chooseSpheres(observer);
+        cap.update(observer, pixelAngle);
+        diagSphereBytes = cache.gpuBytes();
 
         Vector3f forward = camera.viewRotationMatrix.getRow(2, new Vector3f()).negate();
         if (BodyClient.diagOn) {
@@ -459,6 +465,21 @@ final class BodyRenderer {
             pass.setIndexBuffer(mesh.indices(), IndexType.INT);
             pass.drawIndexed(mesh.indexCount(), 1, 0, 0, 0);
             pass.popDebugGroup();
+        }
+        // a calota de detalhe, por cima da esfera (profundidade limpa de novo: a casca é a mesma, em outra grade, e as duas brigariam); ver BodyCap
+        BodyCap.Mesh detail = candidate.self() ? null : cap.meshFor(planet);
+        if (detail != null) {
+            try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                    () -> "SpaceHorizons body cap " + planet.id(), main.getColorTextureView(), Optional.empty(),
+                    depth.getDepthTextureView(), OptionalDouble.of(0.0))) {
+                pass.pushDebugGroup(() -> "SpaceHorizons body cap");
+                pass.setPipeline(pipeline);
+                pass.setUniform(BodyPipelines.INFO_UNIFORM, ubo.currentBuffer());
+                pass.setVertexBuffer(0, detail.vertices().slice());
+                pass.setIndexBuffer(detail.indices(), IndexType.INT);
+                pass.drawIndexed(detail.indexCount(), 1, 0, 0, 0);
+                pass.popDebugGroup();
+            }
         }
         ubo.rotate();
 

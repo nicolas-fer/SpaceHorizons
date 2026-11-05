@@ -206,7 +206,7 @@ public final class TerrainTiles {
             return lerp(lerp(heights[n], heights[n + 1], fx), lerp(heights[n + NODES], heights[n + NODES + 1], fx), fz);
         }
 
-        /** Cor 0xRRGGBB interpolada bilinearmente por canal. */
+        /** Cor 0xRRGGBB interpolada bilinearmente por canal, só entre os nós da mesma classe do ponto (terra ou água), como em {@link PlanetMap#colorAt}. */
         public int colorAt(double x, double z) {
             double u = u(x);
             double v = v(z);
@@ -215,13 +215,12 @@ public final class TerrainTiles {
             double fx = u - i;
             double fz = v - j;
             int n = j * NODES + i;
-            int rgb = 0;
-            for (int shift = 16; shift >= 0; shift -= 8) {
-                double c = lerp(lerp(colors[n] >> shift & 0xFF, colors[n + 1] >> shift & 0xFF, fx),
-                        lerp(colors[n + NODES] >> shift & 0xFF, colors[n + NODES + 1] >> shift & 0xFF, fx), fz);
-                rgb |= (int) Math.round(c) << shift;
-            }
-            return rgb;
+            double w00 = (1.0 - fx) * (1.0 - fz);
+            double w10 = fx * (1.0 - fz);
+            double w01 = (1.0 - fx) * fz;
+            double w11 = fx * fz;
+            boolean point = (water[n] ? w00 : 0.0) + (water[n + 1] ? w10 : 0.0) + (water[n + NODES] ? w01 : 0.0) + (water[n + NODES + 1] ? w11 : 0.0) >= 0.5;
+            return ColorBlend.sameClass(colors[n], water[n], w00, colors[n + 1], water[n + 1], w10, colors[n + NODES], water[n + NODES], w01, colors[n + NODES + 1], water[n + NODES + 1], w11, point);
         }
 
         /** Água se a fração interpolada de nós com água passa de metade. */

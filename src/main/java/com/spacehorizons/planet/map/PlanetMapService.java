@@ -52,7 +52,7 @@ public final class PlanetMapService {
     /** Bytes serializados do mapa de cada planeta pronto, para enviar a quem entra. */
     private static final Map<PlanetDefinition, byte[]> SERIALIZED = new ConcurrentHashMap<>();
     /** Versão do conteúdo gerado: incremente a cada mudança de worldgen (ruído, latitude, costura) que invalide mapas antigos. */
-    private static final int GENERATOR_VERSION = 2;
+    private static final int GENERATOR_VERSION = 3;
     /** Cancelamento do bake em andamento; cada start() cria o seu, para um bake antigo não ser religado por um mundo novo. */
     private static volatile AtomicBoolean cancel = new AtomicBoolean();
     private static volatile @Nullable MinecraftServer server;
@@ -60,6 +60,13 @@ public final class PlanetMapService {
     private static volatile double lastBakeSeconds = -1.0;
 
     private PlanetMapService() {
+    }
+
+    private static final java.util.concurrent.atomic.AtomicInteger BAKES_RUNNING = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** Quantos mapas estão sendo preparados agora. O autoteste espera zerar antes de medir tempo de tick: num mundo novo o cálculo ocupa metade dos núcleos. */
+    public static int bakesRunning() {
+        return BAKES_RUNNING.get();
     }
 
     /** Segundos do último bake do mapa neste processo, ou -1 (carregado do cache ou ainda não calculado). */
@@ -73,7 +80,14 @@ public final class PlanetMapService {
             return;
         }
         PlanetDefinition planet = Planets.forLevel(level).orElse(null);
-        if (planet == null || planet.style() != TerrainStyle.EARTH || STARTED.putIfAbsent(planet, Boolean.TRUE) != null) {
+        if (planet == null || planet.style() != TerrainStyle.EARTH) {
+            return;
+        }
+        // as dimensões de teste do cubo existem em todo mundo legado, mas quase nunca são visitadas: calcular o mapa delas ocuparia metade dos núcleos por minutos à toa
+        if (PlanetGeometries.isCubeTestBody(planet) && level.players().isEmpty()) {
+            return;
+        }
+        if (STARTED.putIfAbsent(planet, Boolean.TRUE) != null) {
             return;
         }
         start(level, planet);
@@ -122,7 +136,14 @@ public final class PlanetMapService {
         PlanetMapBaker baker = new PlanetMapBaker(planet, generator, level.getChunkSource().randomState(),
                 level.getMinY(), level.getHeight());
 
-        Thread thread = new Thread(() -> run(current, planet, baker, seed, fingerprint, file, myCancel, cube), "SpaceHorizons-PlanetMap");
+        BAKES_RUNNING.incrementAndGet();
+        Thread thread = new Thread(() -> {
+            try {
+                run(current, planet, baker, seed, fingerprint, file, myCancel, cube);
+            } finally {
+                BAKES_RUNNING.decrementAndGet();
+            }
+        }, "SpaceHorizons-PlanetMap");
         thread.setDaemon(true);
         thread.setPriority(Thread.MIN_PRIORITY + 1);
         thread.start();

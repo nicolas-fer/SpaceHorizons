@@ -50,7 +50,7 @@ grosso fica barato.
 ## Spike S1: resultado da linha de base (04/11/2026)
 
 Lido no bytecode do DH 3.3.4-26.3 (`DhWorldGenerator`, `WorldGenerationQueue`, `ServerLevelModule$LodRequestState`, `DhRoughSurfaceGenerator`) e medido no autoteste novo
-`-PshOnly=lod` (cubo, um ponto nunca visitado da Terra, parado no ar, sem voo de foguete):
+`-PshOnly=lod` (cilindro legado, um ponto nunca visitado da Terra, parado no ar, sem voo de foguete; a medida no cubo, com o mesmo resultado, está em `docs/PLANO_PIRAMIDE_TERRENO.md`):
 
 - **Incógnita 1:** o DH já mistura as fontes sozinho. Com `generatorPlan = SURFACE_THEN_CHUNKS` (o nosso), chunks só no detalhe 0 e superfície bruta (`DhRoughSurfaceGenerator`) acima. Um
   gerador registrado substitui o padrão por inteiro (o DH nem cria o `DhWorldGenerator`), e a API pública não dá como delegar a ele: nosso gerador teria de responder todos os níveis.

@@ -89,6 +89,10 @@ neoForge {
             if (project.hasProperty('shOnly')) {
                 systemProperty 'spacehorizons.autotest.only', project.property('shOnly').toString()
             }
+            // -PshPreset=cube: como nos trechos da regressão (sem isto, a opção era ignorada aqui em silêncio e o mundo saía no cilindro legado)
+            if (project.hasProperty('shPreset')) {
+                systemProperty 'spacehorizons.autotest.preset', project.property('shPreset').toString()
+            }
         }
 
         // Regressão paralela: uma run por trecho do roteiro, cada uma na sua pasta run-test/<trecho>/ e com os seus

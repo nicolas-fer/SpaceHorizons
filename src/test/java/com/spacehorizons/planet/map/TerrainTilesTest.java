@@ -74,6 +74,21 @@ class TerrainTilesTest {
     }
 
     @Test
+    void theCoastDoesNotMixLandAndWaterColors() {
+        TerrainTiles.Tile tile = TerrainTiles.create(1, 0, 0);
+        for (int row = 0; row < TerrainTiles.NODES; row++) {
+            for (int column = 0; column < TerrainTiles.NODES; column++) {
+                boolean water = column > 10;
+                tile.set(column, row, 60, water ? 0x0000FF : 0x00FF00, water, water ? SurfaceType.OCEAN : SurfaceType.PLAINS);
+            }
+        }
+        double cell = TerrainTiles.cell(1);
+        // entre o último nó de terra (10) e o primeiro de água (11): de um lado da metade é terra pura, do outro água pura
+        assertEquals(0x00FF00, tile.colorAt(tile.nodeX(10) + 0.25 * cell, tile.nodeZ(5)));
+        assertEquals(0x0000FF, tile.colorAt(tile.nodeX(10) + 0.75 * cell, tile.nodeZ(5)));
+    }
+
+    @Test
     void waterIsTheInterpolatedMajority() {
         TerrainTiles.Tile tile = filled(1, 0, 0);
         assertFalse(tile.waterAt(tile.nodeX(1), tile.nodeZ(1)));

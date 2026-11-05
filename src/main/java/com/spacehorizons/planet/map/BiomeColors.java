@@ -19,10 +19,10 @@ public final class BiomeColors {
     private static final int STONE = 0x8A8A8A;
     private static final int SAND = 0xDDD0A0;
     /**
-     * A tinta do bioma é a cor pura; o bloco visto de perto é a textura multiplicada por ela, e o DH mostra isso. Medido dos dois lados da borda do DH (autoteste lod, 05/11/2026): a água
-     * da malha era (58, 107, 200) e a do DH (40, 72, 130); a vegetação, (104, 150, 74) e (78, 109, 59). Sem estes fatores a vista de longe é mais clara e a borda aparece.
+     * A tinta do bioma é a cor pura; o bloco visto de perto é a textura multiplicada por ela, e o DH mostra isso. Medido dos dois lados da borda do DH (autoteste lod, 05/11/2026). Vegetação: a malha era (104, 150, 74) e
+     * o DH (78, 109, 59). Água, na tela: o DH mostra (40, 72, 130) no oceano normal, de tinta (63, 118, 228), e (35, 48, 115) no frio, de tinta (61, 87, 214); descontada a luz da malha (~0,89), dá de 0,62 a 0,67 da tinta.
      */
-    static final double WATER_TEXTURE = 0.67;
+    static final double WATER_TEXTURE = 0.65;
     static final double VEGETATION_TEXTURE = 0.75;
 
     private BiomeColors() {
