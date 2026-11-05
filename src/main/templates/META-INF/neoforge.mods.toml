@@ -56,6 +56,11 @@ config="${mod_id}.travel.mixins.json"
 config="${mod_id}.sodium.mixins.json"
 requiredMods=["sodium"]
 
+# Borda do Distant Horizons sobre a malha do planeta: este config só é carregado se o mod "distanthorizons" estiver presente.
+[[mixins]]
+config="${mod_id}.dh.mixins.json"
+requiredMods=["distanthorizons"]
+
 # The [[accessTransformers]] block allows you to declare where your AT file is.
 # If this block is omitted, a fallback attempt will be made to load an AT from META-INF/accesstransformer.cfg
 #[[accessTransformers]]

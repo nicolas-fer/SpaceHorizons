@@ -83,16 +83,24 @@ Regressão depois de F2 e F3 (cubo, um cliente por vez): `cubemap` 8/0, `cubewor
 
 **F3 e F5 no cubo de verdade (05/11/2026, `lod` e `lodcap` com `-PshPreset=cube`, log com `6 faces de 512x512`):** erro de altura da vista de longe com mediana 1, p90 2 perto e 6 longe (de -95 a 55); DH com mediana 0, p90 até 5. Tick do servidor de 6,4 a 8,2 ms, nenhum "Can't keep up", a 100 blocos/tick inclusive. Malha em ~67 ms por reconstrução (~40 no cilindro), fora da thread de desenho. 256 tiles voltam do disco sem recalcular. Um tile ocupa ~2 KiB em disco.
 
-**F4, voo de foguete (05/11/2026, cilindro legado: a rodada no cubo não foi feita):**
+**F4, voo de foguete (05/11/2026, cilindro legado; a rodada no cubo é o último item):**
 
 - `TerrainTilePlanner` pede 5 s à frente da trajetória, sem deixar o observador de fora, e só até o nível que ainda se vê da altitude. `PlanetMeshRenderer` não apaga mais a malha em voo rápido (o limite de "teletransporte" era 256 blocos; agora 2.048).
 - O foguete desce pela dimensão de espaço até ~1.270 de altitude: até ali quem desenha é a esfera, daí a F5.
 - **Travamento ao entrar na Terra:** em mundo novo, o servidor parou ~2 s esperando chunk logo depois da troca (`getChunk`, `Can't keep up` de 2,3 a 3,4 s) com os tiles ligados. O cálculo dos mapas, em 14 threads, estava rodando junto. Com os mapas já prontos (`-PshOnly=lodflight`), com e sem tiles dão o mesmo voo: 1.142 para 628 e 1.131 para 680 de altitude em 2 s, nenhum "Can't keep up". A rodada com tiles foi interrompida pelo sistema por pouca memória um pouco depois disso, já perto do pouso. **Em aberto:** nos primeiros minutos de um mundo novo o travamento ainda pode ocorrer.
 - As dimensões de teste do cubo, que só existem em mundo legado, não calculam mais o mapa antes de alguém entrar nelas.
+- **No cubo (`-PshOnly=lodflight -PshPreset=cube`, com e sem `SH_NOTILES=1`, mapas prontos):** os dois voos completam decolagem, órbita, reentrada e pouso, praticamente iguais (pouso nos ticks 5.129 e 5.131, a 0,44 b/t). Com e sem tiles: média dos ticks 200 a 400 da subida, 55,8 e 47,6 ms; maior tick na janela da troca para o espaço, 992 e 511 ms; maior tick na reentrada, 412 e 249 ms; um `Can't keep up` de 2,1 s na subida só com tiles, o limite cruzado por pouco (os dois voos atrasam quase o mesmo nesse trecho). Nenhuma parada na troca para a Terra. Na descida, de 59 a 117 tiles faltando dos ~250 pedidos.
 
 **F5, esfera vista de perto (05/11/2026, `-PshOnly=lodcap`, cilindro e cubo):** `BodyCap` desenha sobre a esfera, a partir de onde a célula dela passa de 3 pixels embaixo da câmera, uma calota com a grade adaptativa da malha, fixa no corpo, com a mesma cor e o mesmo shader (`BodyCapGeometry`). `TileFocus` pede tiles também do espaço e da nave. A 5.200 e a 1.300 de altitude as manchas viram costas recortadas; a 30.000 o ganho é pequeno. Na mesma altitude, no espaço e na Terra, terreno e cores batem (só o DH é diferente, porque só existe na Terra).
 
 **Memória (o "Bug 5" antigo):** com a calota cuidando do perto, a esfera baixou de 2.048 para 1.024 segmentos (de ~84 MB para ~21 MB por corpo) e o cache solta os níveis maiores sem uso há 30 s. Medido: 16 a 20 MB no total das esferas no `lodcap`. Ainda não medido: o uso total de memória do jogo.
+
+**Parede do DH sobre a malha (05/11/2026, `-PshOnly=lodedge`, cubo; pedido do usuário):**
+
+- **Causa:** o desnível real entre o DH e a malha é o `SINK`, de 3 blocos (5 a 16 km, pela diferença de raio do `earthCurvatureRatio`), de 1 a 2 px. O que parecia degrau era a face que o DH levanta até o fundo da coluna quando o vizinho não tem dado, em `ColumnBox.makeAdjVerticalQuad`. A malha é desenhada antes do DH, com profundidade só dela, então a face aparece inteira, embora quase toda fique abaixo da superfície da malha.
+- **Correção:** `ColumnBoxEdgeWallMixin` corta essa face nos planetas. A primeira versão mirava o ramo de vizinho nulo de `addBoxQuadsToBuilder`, apontado pela leitura do bytecode, e os contadores do autoteste mostraram que ele nunca roda: `makeLodRenderData` sempre passa colunas do pool, vazias quando o vizinho não chegou.
+- **Medida:** cerca de 4 milhões de faces cortadas, nenhuma mantida (com `SH_DHWALLS=1`, o contrário). Olhando do centro do que carregou, as bordas ficam de costas e a parede não aparece; por isso o `lodedge` também salta 6.000 blocos e olha de volta. A 1.000 de altitude, o paredão marrom, de ~35 px numa tela de 2.560, some.
+- **O que sobra:** nas bordas de costas, uma faixa de água mais clara, igual com e sem a parede (hipótese: a água do DH sem o fundo do mar atrás); com a borda de frente, pontos pretos e duas lascas finas. O DH continua sem ver a profundidade da malha: desenhar a malha depois dele resolveria o caso de vez, mas muda a cor do oceano aprovada e custa um passe novo.
 
 ## Verificação
 

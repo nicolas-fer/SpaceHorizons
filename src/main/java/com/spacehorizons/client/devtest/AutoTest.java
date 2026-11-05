@@ -382,6 +382,10 @@ public final class AutoTest {
             flightScenario("d");
             return;
         }
+        if ("lodedge".equals(ONLY)) {
+            lodEdgeScenario();
+            return;
+        }
         if ("lodcap".equals(ONLY)) {
             lodCapScenario();
             return;
@@ -8218,6 +8222,53 @@ public final class AutoTest {
             ShipDevtest.check("LOD os tiles voltam do disco sem calcular de novo", disk >= 64 && baked <= disk / 10, disk + " do disco, " + baked + " calculados");
         });
         shot(2, "lod_cache");
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * A borda do DH sobre a malha ({@code -PshOnly=lodedge}; com a variável {@code SH_DHWALLS=1}, a imagem de antes): o mesmo ponto e o mesmo olhar do {@code lod}, com prints enquanto os trechos do DH chegam. Sem a
+     * parede, o trecho do DH não pode parecer uma laje apoiada sobre o planeta; o log conta as faces cortadas e as mantidas. Olhando do centro do que carregou, as bordas ficam de costas para a câmera e a parede não
+     * aparece: por isso, em cada altura, a câmera também salta 6.000 blocos para o leste e olha de volta, com a borda de frente (o caso do print do usuário).
+     */
+    private void lodEdgeScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "gamerule advance_time false");
+        cmd(5, "time set 6000");
+        fly(10);
+        step(5, mc -> {
+            mc.options.fov().set(70);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        });
+        tickerStep(0, waitForMap(24000));
+        cmd(100, "spacehorizons goto earth latlon 20 40");
+        for (int altitude : new int[] {1000, 2500}) {
+            cmd(5, "tp @s ~ " + (Planets.EARTH.seaLevel() + altitude) + " ~ 90 25");
+            fly(5);
+            for (int seconds : new int[] {20, 40, 60}) {
+                step(400, mc -> { });
+                shot(2, "lodedge_" + altitude + "_" + seconds + "s");
+            }
+            cmd(20, "tp @s ~6000 ~ ~ 90 25");
+            shot(2, "lodedge_" + altitude + "_frente_0s");
+            shot(40, "lodedge_" + altitude + "_frente_2s");
+            cmd(40, "tp @s ~-6000 ~ ~ 90 25");
+            step(5, mc -> SpaceHorizons.LOGGER.info(TAG + "LOD borda, altitude {}: paredes cortadas {}, mantidas {}", altitude, com.spacehorizons.client.planetmesh.dh.DhEdgeWalls.HIDDEN.get(),
+                    com.spacehorizons.client.planetmesh.dh.DhEdgeWalls.KEPT.get()));
+        }
+        step(5, mc -> {
+            long hidden = com.spacehorizons.client.planetmesh.dh.DhEdgeWalls.HIDDEN.get();
+            long kept = com.spacehorizons.client.planetmesh.dh.DhEdgeWalls.KEPT.get();
+            if (System.getenv("SH_DHWALLS") != null) {
+                ShipDevtest.check("LOD com SH_DHWALLS o DH mantém as paredes", kept > 0 && hidden == 0, kept + " mantidas, " + hidden + " cortadas");
+            } else {
+                ShipDevtest.check("LOD na Terra o DH não levanta parede na borda dos dados", hidden > 0 && kept == 0, hidden + " cortadas, " + kept + " mantidas");
+            }
+        });
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
