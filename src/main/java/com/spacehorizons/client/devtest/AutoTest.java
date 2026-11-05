@@ -367,6 +367,10 @@ public final class AutoTest {
             mercuryLandScenario();
             return;
         }
+        if ("lod".equals(ONLY)) {
+            lodScenario();
+            return;
+        }
         if ("jupitertrip".equals(ONLY)) {
             jupiterTripScenario();
             return;
@@ -8028,6 +8032,39 @@ public final class AutoTest {
         for (int view = 0; view < 3; view++) {
             long offset = Math.round(view * SolarSystem.JUPITER_DAY_TICKS / 3.0);
             discView("c" + (view + 1) + "_jupiter_de_io", SolarSystem.JUPITER, () -> skyJupiterClock + offset);
+        }
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * OS LODs DA TERRA (linha de base do {@code docs/PLANO_LOD_PLANETA.md}; {@code -PshOnly=lod}): num ponto nunca visitado, sobe a 1.000, 2.500 e 4.900 de altitude e
+     * tira prints do horizonte a 20 s e a 60 s de cada altura, com o tempo de tick do servidor no log. Mostra o que o DH entrega hoje, sem gerador próprio.
+     */
+    private void lodScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "gamerule advance_time false");
+        cmd(5, "time set 6000");
+        fly(10);
+        step(5, mc -> {
+            mc.options.fov().set(70);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        });
+        tickerStep(0, waitForMap(24000));
+        cmd(100, "spacehorizons goto earth latlon 20 40");
+        for (int altitude : new int[] {1000, 2500, 4900}) {
+            cmd(5, "tp @s ~ " + (Planets.EARTH.seaLevel() + altitude) + " ~ 90 25");
+            fly(5);
+            for (int seconds : new int[] {20, 60}) {
+                int wait = seconds == 20 ? 400 : 800;
+                step(wait, mc -> SpaceHorizons.LOGGER.info(TAG + "LOD altitude {} a {} s: tick do servidor {} ms, y {}", altitude, seconds,
+                        String.format(java.util.Locale.ROOT, "%.1f", mc.getSingleplayerServer().getAverageTickTimeNanos() / 1.0e6), (int) mc.player.getY()));
+                shot(2, "lod_" + altitude + "_" + seconds + "s");
+            }
         }
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");

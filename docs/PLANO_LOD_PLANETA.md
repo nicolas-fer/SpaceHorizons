@@ -47,6 +47,19 @@ grosso fica barato.
 4. **Resolução do mapa:** 320 blocos pode ser grosso para os níveis médios; talvez amostrar o ruído direto (mais caro) nos
    níveis 6 a 8 e usar o mapa só nos maiores.
 
+## Spike S1: resultado da linha de base (04/11/2026)
+
+Lido no bytecode do DH 3.3.4-26.3 (`DhWorldGenerator`, `WorldGenerationQueue`, `ServerLevelModule$LodRequestState`, `DhRoughSurfaceGenerator`) e medido no autoteste novo
+`-PshOnly=lod` (cubo, um ponto nunca visitado da Terra, parado no ar, sem voo de foguete):
+
+- **Incógnita 1:** o DH já mistura as fontes sozinho. Com `generatorPlan = SURFACE_THEN_CHUNKS` (o nosso), chunks só no detalhe 0 e superfície bruta (`DhRoughSurfaceGenerator`) acima. Um
+  gerador registrado substitui o padrão por inteiro (o DH nem cria o `DhWorldGenerator`), e a API pública não dá como delegar a ele: nosso gerador teria de responder todos os níveis.
+- **O problema de 19/10 não é o que aparece hoje:** tick do servidor de 6,4 a 8,0 ms e nenhum "Can't keep up" (parado no ar). O horizonte fica completo, porque a malha orbital o cobre.
+- **O que aparece hoje:** a 1.000 de altitude, aos 20 s, uma área azul lisa no lugar do terreno perto do jogador, preenchida até os 60 s; a 2.500 e 4.900, o trecho do DH já pronto aos 20 s;
+  em todas, o trecho nítido do DH termina em borda reta contra a malha borrada (célula de 320 blocos), e as cores não batem nessa borda.
+- **Consequência:** trocar a superfície bruta pelo mapa de 320 blocos deixaria o trecho do DH mais borrado. O gerador híbrido das etapas abaixo fica em espera até a decisão do usuário.
+- **Não medido:** voo rápido de foguete, se a superfície bruta bate com os chunks reais, outros pontos do planeta.
+
 ## Etapas
 
 1. **Spike (S1):** protótipo do override na Terra só com níveis ≥ um limiar, medir o que o DH faz nos níveis finos;
