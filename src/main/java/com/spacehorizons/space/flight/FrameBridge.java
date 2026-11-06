@@ -142,6 +142,16 @@ public final class FrameBridge {
     }
 
     /**
+     * O estado de quem espera parado em relação ao chão: no relógio {@code clock + clockRate} ele está no mesmo ponto da dimensão, com a mesma velocidade local, em que estava em {@code clock}. O estado é inercial e o
+     * corpo gira embaixo: sem isto, um foguete que esperasse 200 ticks por chunks em Marte reapareceria 1.250 blocos adiante, onde os chunks também não estão prontos.
+     */
+    public static FlightState heldOverGround(FlightState state, double clock, double clockRate) {
+        Local here = toDimension(state.body(), clock, clockRate, state.r(), state.v());
+        FlightState next = fromDimension(state.body(), clock + clockRate, clockRate, here, state.fuelMb());
+        return state.withRV(next.r(), next.v());
+    }
+
+    /**
      * Velocidade ({@code ω × r}, eixos inerciais, blocos por tick de JOGO) do ponto do corpo que está em {@code r} em
      * relação ao centro: a que o chão (e a atmosfera, que gira com ele) tem por causa da rotação. Na Terra é a rotação
      * diurna (média 2π·|r|·cos(lat)/24.000, ~27 blocos/tick no equador ao nível do mar); zero com o relógio pausado.

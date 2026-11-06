@@ -441,6 +441,9 @@ public final class AutoTest {
         }
         if (ONLY != null && ONLY.startsWith("flight")) {
             // flight = voos A, B, C e D; flightb, flightc, flightbc... = só os voos citados (depuração)
+            if ("flightd".equals(ONLY)) {
+                step(1, mc -> FrameProbe.logEvery(100));
+            }
             flightScenario(ONLY.length() == 6 ? "abcd" : ONLY.substring(6));
             return;
         }
@@ -8529,6 +8532,7 @@ public final class AutoTest {
         step(0, mc -> {
             flipsReset(mc);
             orbitFlips = 0;
+            orbitEntries = 0;
         });
         orbitShot("phase_ASCENT", "mo_02_liftoff", 600);
         orbitShot("phase_COAST_TO_APOAPSIS", "mo_03_ascent_cutoff", 2_000);
@@ -8560,7 +8564,8 @@ public final class AutoTest {
         }
         step(0, mc -> {
             mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
-            orbitCheck(orbitFlips == 0, "órbita de Marte sem pisca", orbitFlips + " mudanças do conjunto de corpos em 12 sequências");
+            // um corpo que entra no quadro e fica muda o conjunto uma vez, e em que sequência isso cai depende do relógio do voo; o pisca é o que muda e volta
+            orbitCheck(orbitFlips == 0 && orbitEntries <= 1, "órbita de Marte sem pisca", orbitFlips + " mudanças que voltaram e " + orbitEntries + " corpo que entrou no quadro em 12 sequências");
         });
         orbitShot("phase_MARS_BRAKE", "mo_08_brake", 6_000);
         orbitShot("phase_MARS_DESCENT", "mo_09_descent", 2_000);
@@ -8582,6 +8587,8 @@ public final class AutoTest {
     private static long framesBase;
     /** Mudanças do conjunto de corpos somadas nas sequências da órbita estável (mo_06 e mo_07). */
     private static long orbitFlips;
+    private static long orbitEntries;
+    private static int orbitMask;
 
     private static void orbitCheck(boolean ok, String name, String detail) {
         SpaceHorizons.LOGGER.info(TAG + "CHECK {} {}: {}", ok ? "PASSOU" : "FALHOU", name, detail);
@@ -8594,9 +8601,14 @@ public final class AutoTest {
 
     /** Quadros, mudanças de quadro (o pisca) e a máscara de corpos desenhados desde o último {@link #flipsReset}. */
     private static void flipsLog(Minecraft mc, String label) {
+        int mask = com.spacehorizons.client.space.BodyClient.diagMask();
         if (label.startsWith("mo_06") || label.startsWith("mo_07")) {
-            orbitFlips += com.spacehorizons.client.space.BodyClient.diagFlips() - flipsBase;
+            long flips = com.spacehorizons.client.space.BodyClient.diagFlips() - flipsBase;
+            boolean entered = mask != orbitMask;
+            orbitFlips += flips - (entered ? 1 : 0);
+            orbitEntries += entered ? 1 : 0;
         }
+        orbitMask = mask;
         SpaceHorizons.LOGGER.info("{}PISCA {}: quadros={} mudancas-do-conjunto-de-corpos={} mascara-atual={}", TAG, label,
                 com.spacehorizons.client.space.BodyClient.diagFrames() - framesBase, com.spacehorizons.client.space.BodyClient.diagFlips() - flipsBase,
                 Integer.toBinaryString(com.spacehorizons.client.space.BodyClient.diagMask()));

@@ -82,6 +82,7 @@ neoForge {
         clientTest {
             client()
             gameDirectory = project.file('run-test')
+            jvmArguments.add('-Xmx5G')
             // cria do zero o mundo run-test/saves/SpaceAuto com o tipo "Space Horizons" (prepareClientTest apaga antes)
             systemProperty 'spacehorizons.autotest', 'true'
             systemProperty 'spacehorizons.autotest.fresh', 'SpaceAuto'

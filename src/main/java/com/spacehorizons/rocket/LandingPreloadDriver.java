@@ -97,7 +97,7 @@ final class LandingPreloadDriver {
 
             @Override
             public boolean loaded(int chunkX, int chunkZ) {
-                return level.hasChunk(chunkX, chunkZ);
+                return com.spacehorizons.worldgen.ChunkReady.at(level, chunkX, chunkZ);
             }
         };
     }

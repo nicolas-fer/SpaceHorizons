@@ -158,6 +158,7 @@ final class RocketFlightController {
                         || (TravelTransfers.isReady(pilot) && level.getChunkSource().chunkMap.getPlayersWatching(rocket).contains(pilot));
                 if (!ready && ++f.arrivalTicks <= RocketFlight.MAX_ARRIVAL_TICKS) {
                     f.restoreEdges(edges);
+                    holdOverGround(f, snap, clock, rate);
                     rocket.setDeltaMovement(Vec3.ZERO);
                     rocket.setHeld(true);
                     telemetry(rocket, pilot, now, snap, landedLocal, clock, rate, true);
@@ -180,6 +181,7 @@ final class RocketFlightController {
             }
             if (decision == ChunkGate.Decision.HOLD) {
                 f.restoreEdges(edges);
+                holdOverGround(f, snap, clock, rate);
                 f.lastHeld = f.gate.heldTicks();
                 rocket.setDeltaMovement(Vec3.ZERO);
                 rocket.setHeld(true);
@@ -247,6 +249,7 @@ final class RocketFlightController {
             ChunkGate.Decision decision = f.gate.decide(!arrivalReady);
             if (decision == ChunkGate.Decision.HOLD) {
                 f.restoreEdges(edges);
+                holdOverGround(f, snap, clock, rate);
                 rocket.setDeltaMovement(Vec3.ZERO);
                 rocket.setHeld(true);
                 telemetry(rocket, pilot, now, snap, landedLocal, clock, rate, true);
@@ -343,6 +346,13 @@ final class RocketFlightController {
         }
     }
 
+    /** O passo não anda neste tick: o foguete fica parado em relação ao chão, e não no espaço, com o planeta girando embaixo ({@link FrameBridge#heldOverGround}). */
+    private static void holdOverGround(RocketFlight f, Snapshot snap, double clock, double rate) {
+        if (snap.state() != null) {
+            f.snapshot = snap.withState(FrameBridge.heldOverGround(snap.state(), clock, rate));
+        }
+    }
+
     /** Todos os chunks que a pegada ({@code center ± halfExtent}) toca na dimensão de destino estão carregados? */
     private static boolean arrivalLoaded(ServerLevel dest, Vec3 center, double halfExtent) {
         int cx0 = Mth.floor(center.x - halfExtent) >> 4;
@@ -351,7 +361,7 @@ final class RocketFlightController {
         int cz1 = Mth.floor(center.z + halfExtent) >> 4;
         for (int cx = cx0; cx <= cx1; cx++) {
             for (int cz = cz0; cz <= cz1; cz++) {
-                if (!dest.hasChunk(cx, cz)) {
+                if (!com.spacehorizons.worldgen.ChunkReady.at(dest, cx, cz)) {
                     return false;
                 }
             }
@@ -359,10 +369,13 @@ final class RocketFlightController {
         return true;
     }
 
-    /** Meia-extensão horizontal da pegada do foguete mais a folga do piloto e do teste de fluido do vanilla (1 bloco de cada lado). */
+    /**
+     * Meia-extensão horizontal da pegada do foguete na atitude atual mais a folga do piloto e do teste de fluido do vanilla (1 bloco de cada lado). Pela atitude porque, deitado na subida, o comprimento do foguete vira
+     * largura: sem isso o assento sai da pegada e o servidor espera o chunk dele sem o portão saber.
+     */
     private static double footprint(RocketEntity rocket) {
         RocketPortrait p = rocket.portrait();
-        return Math.max(p.sizeX, p.sizeZ) / 2.0 + 2.0;
+        return ChunkGate.horizontalHalfExtent(rocket.attitude(), p.sizeX, p.sizeY, p.sizeZ) + 2.0;
     }
 
     /** Quando uma espera por chunks acaba, registra quanto durou e onde (diagnóstico do ritmo de carga a alta velocidade). */
@@ -481,7 +494,7 @@ final class RocketFlightController {
 
             @Override
             public boolean loaded(int chunkX, int chunkZ) {
-                return level.hasChunk(chunkX, chunkZ);
+                return com.spacehorizons.worldgen.ChunkReady.at(level, chunkX, chunkZ);
             }
         }, scale);
     }

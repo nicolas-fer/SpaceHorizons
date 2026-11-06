@@ -256,4 +256,16 @@ class ChunkGateTest {
         }
         assertEquals(1, requester.tracked(), "só o chunk novo");
     }
+
+    @Test
+    void footprintFollowsAttitude() {
+        org.joml.Quaternionf upright = new org.joml.Quaternionf();
+        assertEquals(3.5, ChunkGate.horizontalHalfExtent(upright, 7, 24, 5), 1e-5);
+        // deitado para o leste: o comprimento de 24 vira largura em X
+        org.joml.Quaternionf pitched = new org.joml.Quaternionf().rotateZ((float) Math.toRadians(90.0));
+        assertEquals(12.0, ChunkGate.horizontalHalfExtent(pitched, 7, 24, 5), 1e-4);
+        // de lado: a soma das projeções, nunca menos que a metade da maior aresta horizontal
+        org.joml.Quaternionf yawed = new org.joml.Quaternionf().rotateY((float) Math.toRadians(45.0));
+        assertEquals((7 + 5) / 2.0 * Math.sqrt(0.5), ChunkGate.horizontalHalfExtent(yawed, 7, 24, 5), 1e-4);
+    }
 }

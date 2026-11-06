@@ -258,7 +258,7 @@ public final class PlanetMapService {
      */
     public static int landingY(ServerLevel level, int x, int z) {
         int firstFree;
-        if (level.hasChunk(x >> 4, z >> 4)) {
+        if (com.spacehorizons.worldgen.ChunkReady.at(level, x >> 4, z >> 4)) {
             firstFree = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         } else {
             firstFree = level.getChunkSource().getGenerator().getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level,

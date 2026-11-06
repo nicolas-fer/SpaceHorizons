@@ -50,6 +50,28 @@ class FrameBridgeTest {
     }
 
     @Test
+    void heldStateStaysOverTheSameGround() {
+        Random rng = new Random(11);
+        for (SolarSystem.Body body : SolarSystem.BODIES) {
+            for (int i = 0; i < 50; i++) {
+                double clock = rng.nextDouble() * 200_000;
+                double rate = i % 2 == 0 ? 1.0 : 2.5;
+                FrameBridge.Local start = randomLocal(rng, body);
+                FlightState state = FrameBridge.fromDimension(body, clock, rate, start, 100).withHeat(3.0).withChute(0.5);
+                FlightState held = state;
+                for (int tick = 0; tick < 200; tick++) {
+                    held = FrameBridge.heldOverGround(held, clock + tick * rate, rate);
+                }
+                FrameBridge.Local end = FrameBridge.toDimension(body, clock + 200 * rate, rate, held.r(), held.v());
+                assertTrue(worstError(start, end) < 1e-6, body.planet() + ": " + worstError(start, end));
+                assertEquals(3.0, held.heat());
+                assertEquals(0.5, held.chute());
+                assertEquals(100.0, held.fuelMb());
+            }
+        }
+    }
+
+    @Test
     void stateRoundTripThroughTheDimension() {
         Random rng = new Random(2);
         double worst = 0;

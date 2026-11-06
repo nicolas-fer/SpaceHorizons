@@ -1,0 +1,47 @@
+# Plano: gerador de LOD próprio e saída mais cedo para o espaço
+
+Pedido do usuário em 05/11/2026: ainda demora muito para carregar ao sair do planeta, principalmente em Marte, e isso trava. Decisões dele: criar o gerador de LOD próprio, diminuir a altitude de troca para o espaço e, acima de
+1.000 a 1.500 de altitude, usar LODs muito grandes. Retoma a ideia de `PLANO_LOD_PLANETA.md`, descartada antes pelas medições da Terra parada no ar: elas não mediam o foguete subindo nem os outros corpos.
+
+## O que o estudo do DH 3.3.4 mostrou
+
+Lido no bytecode descompilado (`WorldGenerationQueue`, `DhWorldGenerator`, `DhRoughSurfaceGenerator`, `LodQuadTree`, `GeneratedFullDataSourceProvider`) e na API 7.2.0.
+
+- **Como o DH pede:** `LodQuadTree` calcula o detalhe esperado pela distância e pede seções. Cada tarefa preenche 64 x 64 colunas, com coluna de `2^detalhe` blocos, então uma tarefa custa o mesmo em qualquer detalhe.
+- **`getLargestDataDetailLevel` manda em tudo:** se o pedido é mais grosso que esse valor, `canGenerateDetailLevel` falha, o resultado volta `REQUIRES_SPLITTING` e `LodQuadTree` repete o pedido nos 4 filhos, até caber.
+- **O nosso gerador nunca sobrescreveu esse valor.** O padrão da API é 0 (1 bloco); o gerador do próprio DH declara 12. Por leitura do código, `PlanetLodGenerator` (Lua, Marte e os demais corpos) recebe tudo em resolução de bloco: uma seção de
+  4.096 blocos vira 4.096 tarefas de 4.096 colunas. Nos 256 chunks de alcance do autoteste, são ~16 mil tarefas e ~67 milhões de colunas de terreno, em 14 threads. A conferir em jogo (F1).
+- **Validação ligada:** `runApiValidation` é true por padrão e o javadoc manda desligar em produção. O gerador do DH só liga em build de desenvolvimento.
+- **A Terra usa o gerador do DH:** `DhRoughSurfaceGenerator` amostra 1 coluna a cada 2 em cada eixo, procura a superfície no ruído real e interpola o resto. Bate com os chunks (erro mediano 0), mas ocupa as threads: o mapa da Terra leva
+  83 s sem DH, ~140 s com o foguete no espaço (DH cancelado) e de 241 a 427 s com ele gerando.
+- **Um gerador registrado substitui o do DH por inteiro:** a API não delega. O nosso tem de responder todos os níveis.
+- **Ajustes pela API:** `threadCount`, `threadRuntimeRatio`, `GeneratorPlan` e `chunkGeneratorMode`. A prioridade das threads só existe no arquivo de configuração.
+
+## O que trava ao sair do planeta
+
+- **Chunks reais no trajeto, não LOD:** quem para o foguete são os chunks do corredor (`ChunkGate`). Em Marte, 882 ticks (44 s) de espera entre 817 e 2.715 de altitude; antes da correção do portão, os mesmos 44 s apareciam como `Can't keep up` de 43,7 s.
+- **Altitude de saída:** 5.000 na Terra, ~2.700 em Marte. A saída antecipada exige mais de 40 b/t na horizontal, e o foguete sobe a 12 a 35 b/t: ele fica na dimensão do planeta até o fim.
+- **A descida já é baixa:** entra na dimensão do planeta a 1.200 sobre o terreno na Terra e ~640 em Marte. Acima disso a dimensão de espaço desenha a esfera e a calota de tiles (`BodyCap`), sem chunk nenhum.
+- **Disputa de CPU:** corredor, DH (14 threads) e mapa (14 threads) competem em 28 núcleos lógicos.
+
+## Fases
+
+Cada fase termina medida em jogo, com o antes e o depois, e commitada. O `STATUS.md` acompanha.
+
+- **F0, base:** corrigir o portão de chunks (`ChunkReady`) e prender a espera ao chão (`FrameBridge.heldOverGround`). Sem isto o foguete não espera de verdade ou salta ao ser solto.
+  **Resultado (05/11/2026):** feita; números no `STATUS.md`. Média dos ticks na subida de 57 a 72 ms para 8 a 12 ms, sem `Can't keep up` de 2 s; em troca, paradas no ar (até 59 ticks na Terra e 82 em Marte), que a F2 deve tirar.
+- **F1, LOD grande nos corpos:** `PlanetLodGenerator` declara `getLargestDataDetailLevel` 12 e desliga a validação. Medir colunas calculadas e histograma de detalhe antes e depois, esperas em `marsorbit` e prints do horizonte em Marte. Critério: o
+  horizonte fica pronto mais depressa, sem piorar a imagem, e as esperas caem.
+- **F2, sair mais cedo:** o foguete sai ao passar de `ZoneSwitch.leaveHeight` sobre o terreno (Terra 1.500, Marte ~800, Lua ~375), qualquer que seja a velocidade, com a histerese que já existe contra a entrada. Física e calor não dependem da dimensão. Medir
+  esperas, tempo da decolagem à troca e a imagem na troca. Critério: nenhuma espera longa na subida em Marte e na Terra, e sem salto visível na troca. A nave entra na fase seguinte a esta só se o foguete ficar bom.
+- **F3, gerador próprio da Terra:** `PlanetLodGenerator` também para os planetas de estilo Terra, escolhendo a fonte pelo detalhe da coluna: mapa global acima de ~256 blocos (sem ruído), tiles da pirâmide de ~32 a ~256 (calculados uma vez, em cache no mundo) e
+  gerador real abaixo disso, amostrando 1 coluna a cada 2, como o DH. Começa por um spike: custo por tarefa, erro de altura e cor contra o gerador do DH. Critério: erro perto da câmera igual ao atual e o mapa de novo perto de ~140 s com o DH ligado. Se a
+  imagem piorar perto da câmera, o detalhe fino fica mais tempo no gerador real.
+- **F4, regressão e documentação:** nos dois presets; `lod`, `lodcap`, `lodedge`, `fps`, `lodflight`, `cubemap` e os voos.
+
+## Riscos
+
+- O DH grava o que gerou no banco do mundo: mundos que já têm LOD no detalhe antigo não regeneram sozinhos.
+- Sair mais cedo muda o relógio dos voos: testes que dependem de marcos de altitude podem precisar de ajuste. A troca a 1.500 na subida ainda não foi vista; na descida, a ~1.270, já acontece.
+- Uma espera longa continua sendo o foguete parado no ar. A fase F2 é o que deve eliminá-la, não a espera em si.
+- O mixin da parede (`ColumnBoxEdgeWallMixin`) e estas premissas ficam presos ao DH 3.3.4.

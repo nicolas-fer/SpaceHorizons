@@ -65,6 +65,10 @@ public final class FlightMachine {
             return this.mode != FlightMode.LANDED;
         }
 
+        Snapshot withState(@Nullable FlightState newState) {
+            return new Snapshot(this.mode, newState, this.attitude, this.spin, this.sas, this.throttle, this.chuteRequested, this.zoneBody, this.fuelMb);
+        }
+
         Snapshot withSasAndThrottle(SasMode newSas, double newThrottle) {
             return new Snapshot(this.mode, this.state, this.attitude, this.spin, newSas, newThrottle, this.chuteRequested, this.zoneBody,
                     this.fuelMb);

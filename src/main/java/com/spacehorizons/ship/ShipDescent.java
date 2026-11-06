@@ -85,7 +85,7 @@ public final class ShipDescent {
         int z1 = Mth.floor(z + halfExtent) >> 4;
         for (int cx = x0; cx <= x1; cx++) {
             for (int cz = z0; cz <= z1; cz++) {
-                if (!dest.hasChunk(cx, cz)) {
+                if (!com.spacehorizons.worldgen.ChunkReady.at(dest, cx, cz)) {
                     return false;
                 }
             }

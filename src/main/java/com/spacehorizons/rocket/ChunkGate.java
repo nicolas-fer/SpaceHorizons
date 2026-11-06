@@ -5,6 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.joml.Quaternionfc;
+import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 import com.spacehorizons.planet.geometry.CubeGeometry;
@@ -155,6 +157,20 @@ public final class ChunkGate {
         }
         double half = circumference / 2.0;
         return x - Math.floor((x + half) / circumference) * circumference;
+    }
+
+    /** A maior meia-extensão em X ou Z de uma caixa de {@code sizeX} x {@code sizeY} x {@code sizeZ} girada por {@code attitude} em volta do centro. */
+    public static double horizontalHalfExtent(Quaternionfc attitude, double sizeX, double sizeY, double sizeZ) {
+        double extentX = 0.0;
+        double extentZ = 0.0;
+        double[] half = {sizeX / 2.0, sizeY / 2.0, sizeZ / 2.0};
+        Vector3f axis = new Vector3f();
+        for (int i = 0; i < 3; i++) {
+            attitude.transform(axis.set(i == 0 ? 1f : 0f, i == 1 ? 1f : 0f, i == 2 ? 1f : 0f));
+            extentX += Math.abs(axis.x()) * half[i];
+            extentZ += Math.abs(axis.z()) * half[i];
+        }
+        return Math.max(extentX, extentZ);
     }
 
     /** Decide o tick: {@code missing} é "algum chunk dos passos de segurar não está carregado". */

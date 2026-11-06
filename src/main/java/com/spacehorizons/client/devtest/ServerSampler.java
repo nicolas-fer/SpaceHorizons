@@ -11,7 +11,7 @@ import com.spacehorizons.SpaceHorizons;
  * da thread quando ela está trabalhando (não esperando o próximo tick). Mostra o que enche o tick durante o voo.
  */
 final class ServerSampler extends Thread {
-    private static final int DEPTH = 9;
+    private static final int DEPTH = 16;
     private final Map<String, Integer> counts = new HashMap<>();
     private int busy;
     private int total;

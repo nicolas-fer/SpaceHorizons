@@ -207,7 +207,7 @@ public final class Autopilot {
     private static boolean requestIfMissing(ServerLevel level, SolarSystem.Body body, double x, double z) {
         int cx = (int) Math.floor(TravelMath.normalizeX(body, x)) >> 4;
         int cz = (int) Math.floor(z) >> 4;
-        if (level.hasChunk(cx, cz)) {
+        if (com.spacehorizons.worldgen.ChunkReady.at(level, cx, cz)) {
             return false;
         }
         level.getChunkSource().addTicketWithRadius(TicketType.PORTAL, new ChunkPos(cx, cz), 0);
