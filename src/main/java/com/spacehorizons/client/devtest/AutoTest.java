@@ -391,6 +391,14 @@ public final class AutoTest {
             lodEdgeScenario();
             return;
         }
+        if ("lodbasemars".equals(ONLY)) {
+            lodBaseScenario("mars", Planets.MARS);
+            return;
+        }
+        if ("lodbaseearth".equals(ONLY)) {
+            lodBaseScenario("earth", Planets.EARTH);
+            return;
+        }
         if ("lodmars".equals(ONLY)) {
             lodMarsScenario();
             return;
@@ -8294,6 +8302,67 @@ public final class AutoTest {
         step(20, mc -> FrameProbe.begin());
         step(100, mc -> FrameProbe.report(mc, label + " " + without));
         step(1, mc -> part.accept(true));
+    }
+
+    /**
+     * A referência do LOD ({@code -PshOnly=lodbasemars} ou {@code lodbaseearth}), com ou sem o DH ({@code -PshDh=false}): quadros, tick do servidor, memória e prints no chão e a 300, 800 e 1.500 de altitude, aos
+     * 15, 30 e 60 s de cada vista, e na troca para a dimensão de espaço, logo acima da altura de saída. Marca também quanto o mapa levou. Sem vsync e sem limite de quadros perto do teto do monitor.
+     */
+    private void lodBaseScenario(String body, com.spacehorizons.planet.PlanetDefinition planet) {
+        long[] started = new long[1];
+        step(1, mc -> started[0] = System.currentTimeMillis());
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "gamerule advance_time false");
+        cmd(5, "time set 6000");
+        fly(10);
+        step(5, mc -> {
+            mc.options.fov().set(70);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            mc.options.enableVsync().set(false);
+            mc.options.framerateLimit().set(260);
+        });
+        tickerStep(0, waitForMap(24000));
+        tickerStep(100, mc -> com.spacehorizons.planet.map.PlanetMapService.bakesRunning() == 0);
+        step(1, mc -> SpaceHorizons.LOGGER.info(TAG + "LODBASE mapa pronto em {} s", (System.currentTimeMillis() - started[0]) / 1000L));
+        cmd(100, "spacehorizons goto " + body + " latlon 20 40");
+        fly(5);
+        look(5, 90f, 25f);
+        lodBaseView("chao");
+        for (int altitude : new int[] {300, 800, 1500}) {
+            cmd(5, "tp @s ~ " + (planet.seaLevel() + altitude) + " ~ 90 25");
+            fly(5);
+            lodBaseView(Integer.toString(altitude));
+        }
+        // a troca: parado 200 blocos acima da altura de saída, os dois lados da mesma vista
+        cmd(5, "tp @s ~ " + (int) (planet.seaLevel() + com.spacehorizons.rocket.ZoneSwitch.leaveHeight(planet) + 200.0) + " ~ 90 25");
+        fly(5);
+        step(600, mc -> FrameProbe.begin());
+        step(100, mc -> FrameProbe.report(mc, "antes da troca"));
+        shot(2, "lodbase_troca_antes");
+        step(1, mc -> FrameProbe.begin());
+        cmd(40, "spacehorizons goto space");
+        cmd(5, "tp @s ~ ~ ~ 90 25");
+        shot(2, "lodbase_troca_2s");
+        step(300, mc -> FrameProbe.report(mc, "troca, até 17 s"));
+        shot(2, "lodbase_troca_17s");
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void lodBaseView(String label) {
+        step(5, mc -> FrameProbe.begin());
+        for (int seconds : new int[] {15, 30, 60}) {
+            step(seconds == 60 ? 600 : 300, mc -> {
+                SpaceHorizons.LOGGER.info(TAG + "LODBASE {} a {} s: {}", label, seconds, com.spacehorizons.dh.LodStats.summary());
+                FrameProbe.report(mc, label + " até " + seconds + " s");
+                FrameProbe.begin();
+            });
+            shot(2, "lodbase_" + label + "_" + seconds + "s");
+        }
     }
 
     /**
