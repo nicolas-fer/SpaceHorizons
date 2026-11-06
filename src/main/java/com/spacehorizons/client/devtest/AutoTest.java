@@ -392,11 +392,19 @@ public final class AutoTest {
             return;
         }
         if ("lodbasemars".equals(ONLY)) {
-            lodBaseScenario("mars", Planets.MARS);
+            lodBaseScenario("mars", Planets.MARS, true);
+            return;
+        }
+        if ("lodtrocamars".equals(ONLY)) {
+            lodBaseScenario("mars", Planets.MARS, false);
+            return;
+        }
+        if ("lodtrocaearth".equals(ONLY)) {
+            lodBaseScenario("earth", Planets.EARTH, false);
             return;
         }
         if ("lodbaseearth".equals(ONLY)) {
-            lodBaseScenario("earth", Planets.EARTH);
+            lodBaseScenario("earth", Planets.EARTH, true);
             return;
         }
         if ("lodmars".equals(ONLY)) {
@@ -8308,7 +8316,7 @@ public final class AutoTest {
      * A referência do LOD ({@code -PshOnly=lodbasemars} ou {@code lodbaseearth}), com ou sem o DH ({@code -PshDh=false}): quadros, tick do servidor, memória e prints no chão e a 300, 800 e 1.500 de altitude, aos
      * 15, 30 e 60 s de cada vista, e na troca para a dimensão de espaço, logo acima da altura de saída. Marca também quanto o mapa levou. Sem vsync e sem limite de quadros perto do teto do monitor.
      */
-    private void lodBaseScenario(String body, com.spacehorizons.planet.PlanetDefinition planet) {
+    private void lodBaseScenario(String body, com.spacehorizons.planet.PlanetDefinition planet, boolean views) {
         long[] started = new long[1];
         step(1, mc -> started[0] = System.currentTimeMillis());
         cmd(5, "gamerule send_command_feedback false");
@@ -8329,13 +8337,15 @@ public final class AutoTest {
         cmd(100, "spacehorizons goto " + body + " latlon 20 40");
         fly(5);
         look(5, 90f, 25f);
-        lodBaseView("chao");
-        for (int altitude : new int[] {300, 800, 1500}) {
-            cmd(5, "tp @s ~ " + (planet.seaLevel() + altitude) + " ~ 90 25");
-            fly(5);
-            lodBaseView(Integer.toString(altitude));
+        if (views) {
+            lodBaseView("chao");
+            for (int altitude : new int[] {300, 800, 1500}) {
+                cmd(5, "tp @s ~ " + (planet.seaLevel() + altitude) + " ~ 90 25");
+                fly(5);
+                lodBaseView(Integer.toString(altitude));
+            }
         }
-        // a troca: parado 200 blocos acima da altura de saída, os dois lados da mesma vista
+        // a troca: parado 200 blocos acima da altura de saída, os dois lados da mesma vista; a travessia leva o olhar junto, e os eixos da dimensão de espaço são outros: nada de mexer na câmera depois dela
         cmd(5, "tp @s ~ " + (int) (planet.seaLevel() + com.spacehorizons.rocket.ZoneSwitch.leaveHeight(planet) + 200.0) + " ~ 90 25");
         fly(5);
         step(600, mc -> FrameProbe.begin());
@@ -8343,7 +8353,6 @@ public final class AutoTest {
         shot(2, "lodbase_troca_antes");
         step(1, mc -> FrameProbe.begin());
         cmd(40, "spacehorizons goto space");
-        cmd(5, "tp @s ~ ~ ~ 90 25");
         shot(2, "lodbase_troca_2s");
         step(300, mc -> FrameProbe.report(mc, "troca, até 17 s"));
         shot(2, "lodbase_troca_17s");
