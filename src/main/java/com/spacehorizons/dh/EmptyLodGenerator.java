@@ -47,6 +47,12 @@ final class EmptyLodGenerator implements IDhApiWorldGenerator {
         this.level = level;
     }
 
+    /** O mesmo teto do gerador dos corpos: sem isto cada pedido grosso vira centenas de pedidos de colunas de 1 bloco, todas de ar. */
+    @Override
+    public byte getLargestDataDetailLevel() {
+        return PlanetLodGenerator.LARGEST_DETAIL;
+    }
+
     @Override
     public EDhApiWorldGeneratorReturnType getReturnType() {
         return EDhApiWorldGeneratorReturnType.API_DATA_SOURCES;

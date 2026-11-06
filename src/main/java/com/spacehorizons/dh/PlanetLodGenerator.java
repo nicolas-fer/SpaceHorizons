@@ -51,7 +51,11 @@ import net.minecraft.world.level.block.state.BlockState;
 final class PlanetLodGenerator implements IDhApiWorldGenerator {
     private static final int FILLER_DEPTH = 3;
     private static final int FULL_SKY_LIGHT = 15;
-    private static final int NO_SKY_LIGHT = 0;
+    /**
+     * O nível mais grosso que este gerador responde, o mesmo do gerador do DH: coluna de 4.096 blocos. Pedido acima disto o DH divide em 4 e pede de novo. O padrão da API é 0 (1 bloco): o horizonte inteiro saía em
+     * resolução de bloco. Toda tarefa custa as mesmas 64 x 64 colunas, em qualquer nível.
+     */
+    static final byte LARGEST_DETAIL = 12;
 
     private final IDhApiLevelWrapper levelWrapper;
     private final Level level;
@@ -75,6 +79,17 @@ final class PlanetLodGenerator implements IDhApiWorldGenerator {
     }
 
     @Override
+    public byte getLargestDataDetailLevel() {
+        return LARGEST_DETAIL;
+    }
+
+    /** O javadoc da API manda desligar em produção; o gerador do DH também só valida em build de desenvolvimento. */
+    @Override
+    public boolean runApiValidation() {
+        return false;
+    }
+
+    @Override
     public EDhApiWorldGeneratorReturnType getReturnType() {
         // dados prontos por coluna: DH não precisa de chunks vanilla nem de API chunks
         return EDhApiWorldGeneratorReturnType.API_DATA_SOURCES;
@@ -91,6 +106,7 @@ final class PlanetLodGenerator implements IDhApiWorldGenerator {
     }
 
     private void fill(int originX, int originZ, byte detailLevel, IDhApiFullDataSource dataSource) {
+        long start = System.nanoTime();
         int width = dataSource.getWidthInDataColumns();
         int columnBlocks = 1 << detailLevel;
         int half = columnBlocks / 2;
@@ -102,6 +118,7 @@ final class PlanetLodGenerator implements IDhApiWorldGenerator {
                 dataSource.setApiDataPointColumn(i, j, EDhApiWorldGenerationStep.SURFACE, columnPoints(blockX, blockZ, detailLevel));
             }
         }
+        LodStats.record(detailLevel, width * width, System.nanoTime() - start);
     }
 
     private List<DhApiTerrainDataPoint> columnPoints(int blockX, int blockZ, byte detailLevel) {
@@ -116,11 +133,13 @@ final class PlanetLodGenerator implements IDhApiWorldGenerator {
 
         IDhApiBiomeWrapper biome = biomeWrapper(type);
         List<DhApiTerrainDataPoint> points = new ArrayList<>(5);
-        addSegment(points, detailLevel, minY, minY, surfaceY - FILLER_DEPTH, NO_SKY_LIGHT,
+        // a luz é a da face que se vê: como no gerador do DH, céu cheio em terra, inclusive no sólido abaixo do topo (é a parede de um degrau), e menos 1 por bloco de água em cima (com 0, os LODs grossos, que não vêm da média de colunas finas, saíam pretos)
+        int solidLight = water ? Math.max(0, FULL_SKY_LIGHT - (seaTop - solidTop)) : FULL_SKY_LIGHT;
+        addSegment(points, detailLevel, minY, minY, surfaceY - FILLER_DEPTH, solidLight,
                 palette.subsurface(), biome);
-        addSegment(points, detailLevel, minY, surfaceY - FILLER_DEPTH, surfaceY, NO_SKY_LIGHT,
+        addSegment(points, detailLevel, minY, surfaceY - FILLER_DEPTH, surfaceY, solidLight,
                 palette.filler(type), biome);
-        addSegment(points, detailLevel, minY, surfaceY, solidTop, NO_SKY_LIGHT, palette.top(type), biome);
+        addSegment(points, detailLevel, minY, surfaceY, solidTop, solidLight, palette.top(type), biome);
         if (water) {
             addSegment(points, detailLevel, minY, solidTop, seaTop, FULL_SKY_LIGHT,
                     Blocks.WATER.defaultBlockState(), biome);
@@ -137,7 +156,8 @@ final class PlanetLodGenerator implements IDhApiWorldGenerator {
         if (top <= bottom) {
             return;
         }
-        points.add(DhApiTerrainDataPoint.create(detailLevel, 0, skyLight, bottom, top, blockWrapper(state), biome));
+        // detalhe 0 no ponto, como o gerador do DH em qualquer nível: o tamanho da coluna vem da seção, e o Y é em blocos
+        points.add(DhApiTerrainDataPoint.create((byte) 0, 0, skyLight, bottom, top, blockWrapper(state), biome));
     }
 
     private IDhApiBlockStateWrapper blockWrapper(BlockState state) {

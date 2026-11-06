@@ -391,6 +391,10 @@ public final class AutoTest {
             lodEdgeScenario();
             return;
         }
+        if ("lodmars".equals(ONLY)) {
+            lodMarsScenario();
+            return;
+        }
         if ("lodcap".equals(ONLY)) {
             lodCapScenario();
             return;
@@ -8290,6 +8294,46 @@ public final class AutoTest {
         step(20, mc -> FrameProbe.begin());
         step(100, mc -> FrameProbe.report(mc, label + " " + without));
         step(1, mc -> part.accept(true));
+    }
+
+    /**
+     * O LOD de um corpo sem gerador vanilla ({@code -PshOnly=lodmars}): em Marte, parado a 300, 800 e 1.500 de altitude, o trabalho do gerador por nível de detalhe, o tick do servidor, os quadros e prints do horizonte aos 15, 30
+     * e 60 s de cada altura. Sem vsync e sem limite de quadros, depois que os mapas terminaram.
+     */
+    private void lodMarsScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "gamerule advance_time false");
+        cmd(5, "time set 6000");
+        fly(10);
+        step(5, mc -> {
+            mc.options.fov().set(70);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            mc.options.enableVsync().set(false);
+            mc.options.framerateLimit().set(260);
+        });
+        tickerStep(0, waitForMap(24000));
+        tickerStep(100, mc -> com.spacehorizons.planet.map.PlanetMapService.bakesRunning() == 0);
+        cmd(100, "spacehorizons goto mars latlon 20 40");
+        for (int altitude : new int[] {300, 800, 1500}) {
+            cmd(5, "tp @s ~ " + (Planets.MARS.seaLevel() + altitude) + " ~ 90 25");
+            fly(5);
+            step(5, mc -> FrameProbe.begin());
+            for (int seconds : new int[] {15, 30, 60}) {
+                int wait = seconds == 15 ? 300 : seconds == 30 ? 300 : 600;
+                step(wait, mc -> {
+                    SpaceHorizons.LOGGER.info(TAG + "LODMARS altitude {} a {} s: {}", altitude, seconds, com.spacehorizons.dh.LodStats.summary());
+                    FrameProbe.report(mc, "marte " + altitude + " até " + seconds + " s");
+                    FrameProbe.begin();
+                });
+                shot(2, "lodmars_" + altitude + "_" + seconds + "s");
+            }
+        }
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
     }
 
     /**
