@@ -8357,7 +8357,7 @@ public final class AutoTest {
         step(5, mc -> FrameProbe.begin());
         for (int seconds : new int[] {15, 30, 60}) {
             step(seconds == 60 ? 600 : 300, mc -> {
-                SpaceHorizons.LOGGER.info(TAG + "LODBASE {} a {} s: {}", label, seconds, com.spacehorizons.dh.LodStats.summary());
+                SpaceHorizons.LOGGER.info(TAG + "LODBASE {} a {} s: DH {}; faixa {}", label, seconds, com.spacehorizons.dh.LodStats.summary(), com.spacehorizons.client.planetmesh.PlanetMeshClient.bandStats());
                 FrameProbe.report(mc, label + " até " + seconds + " s");
                 FrameProbe.begin();
             });

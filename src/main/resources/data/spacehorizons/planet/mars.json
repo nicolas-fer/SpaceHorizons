@@ -58,25 +58,25 @@
         "top": ["spacehorizons:mars_regolith", "minecraft:red_sand"],
         "filler": "spacehorizons:rust_rock",
         "biome": "spacehorizons:martian",
-        "color": "#b4642c"
+        "color": "#af593a"
       },
       "mare": {
         "top": "spacehorizons:umber_sand",
         "filler": "spacehorizons:black_rock",
         "biome": "spacehorizons:martian",
-        "color": "#5d4838"
+        "color": "#5d4839"
       },
       "highland": {
         "top": "spacehorizons:rust_rock",
         "filler": "spacehorizons:rust_rock",
         "biome": "spacehorizons:martian",
-        "color": "#814433"
+        "color": "#814533"
       },
       "crater_floor": {
         "top": "spacehorizons:rust_sand",
         "filler": "spacehorizons:rust_rock",
         "biome": "spacehorizons:martian",
-        "color": "#ab5331"
+        "color": "#ab5332"
       },
       "polar_ice": {
         "top": "minecraft:snow_block",
@@ -88,7 +88,7 @@
         "top": "spacehorizons:vermilion_rock",
         "filler": "spacehorizons:black_rock",
         "biome": "spacehorizons:martian",
-        "color": "#974932"
+        "color": "#984a33"
       }
     }
   },

@@ -22,7 +22,7 @@ layout(location = 5) in vec3 fixedPosition;
 
 layout(location = 0) out vec4 fragColor;
 
-// ---- Detalhe procedural da superfície (copiado em planetmesh/planet_mesh.fsh e space/body.fsh; manter os dois iguais) ----
+// ---- Detalhe procedural da superfície (copiado em planetmesh/planet_mesh.fsh, space/body.fsh e include/planet_surface.glsl; manter os três iguais) ----
 // O mapa do planeta tem células de 320 blocos: de perto a cor interpolada some em borrão. O detalhe é ruído de valor 3D nas
 // coordenadas FIXAS no corpo (em blocos), por isso não nada com a câmera, é o mesmo na malha orbital e na esfera do corpo (sem
 // salto na troca de dimensão) e não tem emenda nem polo. Cada oitava some sozinha quando o pixel fica maior que o seu comprimento de

@@ -109,6 +109,7 @@ final class PlanetMeshRenderer {
     private @Nullable Mesh mesh;
     private boolean disabled;
     private boolean warnedPipeline;
+    private boolean depthDrawn;
     private long frame;
     private long lastBuildStart;
     private double nearRadius = MIN_INNER_RADIUS;
@@ -185,7 +186,7 @@ final class PlanetMeshRenderer {
 
         // só o que pode aparecer sobre o horizonte (com folga para a subida até a próxima reconstrução)
         double outer = outerRadius(planet, altitude);
-        double inner = innerRadius(minecraft, altitude);
+        double inner = innerRadius(minecraft, planet, altitude);
         if (inner >= outer * 0.9) {
             return;
         }
@@ -214,7 +215,7 @@ final class PlanetMeshRenderer {
      * Raio interno da malha. Também atualiza {@link #nearRadius}, o alcance de chunks/DH usado para decidir onde a
      * malha segue a mesma carta deles (PlanetMeshProjection.weight).
      */
-    private double innerRadius(Minecraft minecraft, double altitude) {
+    private double innerRadius(Minecraft minecraft, PlanetDefinition planet, double altitude) {
         int range = -1;
         if (ModList.get().isLoaded("distanthorizons")) {
             if (--dhPollCountdown <= 0) {
@@ -222,6 +223,9 @@ final class PlanetMeshRenderer {
                 dhRangeCache = DhRange.renderDistanceBlocks();
             }
             range = dhRangeCache;
+        }
+        if (range <= 0 && LodBandRenderer.active()) {
+            range = (int) LodBandRenderer.radius(planet);
         }
         if (range <= 0) {
             range = minecraft.options.renderDistance().get() * 16;
@@ -411,6 +415,14 @@ final class PlanetMeshRenderer {
             pass.setIndexBuffer(indexBuffer, IndexType.INT);
             pass.drawIndexed(current.indexCount(), 1, 0, 0, 0);
         }
+        depthDrawn = true;
+    }
+
+    /** A profundidade da malha, para a faixa de LOD se ordenar com ela. {@code [0]} responde se a malha desenhou neste quadro: se não, a faixa limpa. */
+    TextureTarget sharedDepth(int width, int height, boolean[] drawn) {
+        drawn[0] = depthDrawn;
+        depthDrawn = false;
+        return ensureDepthTarget(width, height);
     }
 
     private TextureTarget ensureDepthTarget(int width, int height) {
