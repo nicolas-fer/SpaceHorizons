@@ -29,6 +29,10 @@ layout(location = 6) in vec3 fixedPosition;
 layout(location = 0) out vec4 fragColor;
 
 void main() {
+    // abaixo do nível do mar, a superfície da água seria um teto opaco tapando o céu: de baixo, o mar do LOD não existe
+    if (SpaceHorizons_CameraAltitude < 0.0 && vertexColor.a > 0.5) {
+        discard;
+    }
     vec3 radial = normalize(radialNormal);
     vec3 normal = normalize(terrainNormal);
     vec3 view = normalize(viewDirection);

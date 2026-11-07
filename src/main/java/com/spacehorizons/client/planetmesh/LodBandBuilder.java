@@ -56,6 +56,8 @@ final class LodBandBuilder {
     private @Nullable PlanetDefinition cachePlanet;
     private int cacheMap;
     private int cacheDetail;
+    /** Blocos calculados antes dos últimos dados do terreno: seguem na tela, e são refeitos aos poucos, sem abrir buraco a cada tile novo. */
+    private final java.util.Set<LodPlan.Key> stale = new java.util.HashSet<>();
 
     private volatile boolean busy;
     private volatile @Nullable Built ready;
@@ -92,27 +94,46 @@ final class LodBandBuilder {
     }
 
     private Built build(Request request) {
-        if (request.planet() != cachePlanet || request.mapVersion() != cacheMap || request.detailVersion() != cacheDetail) {
+        if (request.planet() != cachePlanet || request.mapVersion() != cacheMap) {
             cache.clear();
+            stale.clear();
             cachePlanet = request.planet();
             cacheMap = request.mapVersion();
+            cacheDetail = request.detailVersion();
+        } else if (request.detailVersion() != cacheDetail) {
+            stale.addAll(cache.keySet());
             cacheDetail = request.detailVersion();
         }
         List<LodPlan.Key> emit = new ArrayList<>();
         List<LodPlan.Key> missing = new ArrayList<>();
         LodPlan.select(request.camX(), request.height(), request.camZ(), request.radius(), cache::containsKey, emit, missing);
-        if (!missing.isEmpty()) {
-            compute(request, missing.subList(0, Math.min(BATCH, missing.size())));
+        // o que falta primeiro; depois, na vista, o que está velho
+        List<LodPlan.Key> work = new ArrayList<>(missing.subList(0, Math.min(BATCH, missing.size())));
+        for (int i = 0; i < emit.size() && work.size() < BATCH; i++) {
+            if (stale.contains(emit.get(i))) {
+                work.add(emit.get(i));
+            }
+        }
+        if (!work.isEmpty()) {
+            compute(request, work);
+            stale.removeAll(work);
             emit.clear();
             missing.clear();
             LodPlan.select(request.camX(), request.height(), request.camZ(), request.radius(), cache::containsKey, emit, missing);
         }
+        int staleInView = 0;
+        for (LodPlan.Key key : emit) {
+            if (stale.contains(key)) {
+                staleInView++;
+            }
+        }
+        stale.retainAll(cache.keySet());
         vertexBytes.clear();
         for (LodPlan.Key key : emit) {
             cache.get(key).write(vertexBytes, Math.rint(request.camX()), Math.rint(request.camZ()));
         }
         vertexBytes.flip();
-        return new Built(request, vertexBytes, emit.size(), missing.size());
+        return new Built(request, vertexBytes, emit.size(), missing.size() + staleInView);
     }
 
     private void compute(Request request, List<LodPlan.Key> keys) {

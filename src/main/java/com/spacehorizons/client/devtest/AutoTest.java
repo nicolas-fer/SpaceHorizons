@@ -462,7 +462,18 @@ public final class AutoTest {
         if (ONLY != null && ONLY.startsWith("flight")) {
             // flight = voos A, B, C e D; flightb, flightc, flightbc... = só os voos citados (depuração)
             if ("flightd".equals(ONLY)) {
-                step(1, mc -> FrameProbe.logEvery(100));
+                step(1, mc -> {
+                    FrameProbe.logEvery(100);
+                    // o roteiro do voo segue por marcos: a troca é vigiada à parte, a cada tick do cliente
+                    Ticker crossing = crossingTicker("voo_troca", Planets.EARTH);
+                    boolean[] done = {false};
+                    net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.ClientTickEvent.Post event) -> {
+                        // só depois da decolagem: o começo do roteiro passa por outras dimensões
+                        if (!done[0] && Minecraft.getInstance().player != null && Minecraft.getInstance().player.getVehicle() instanceof com.spacehorizons.rocket.RocketEntity && crossing.tick(Minecraft.getInstance())) {
+                            done[0] = true;
+                        }
+                    });
+                });
             }
             flightScenario(ONLY.length() == 6 ? "abcd" : ONLY.substring(6));
             return;
@@ -8588,10 +8599,14 @@ public final class AutoTest {
      */
     private void crossingShots(String prefix, com.spacehorizons.planet.PlanetDefinition planet) {
         step(1, mc -> FrameProbe.begin());
+        tickerStep(0, crossingTicker(prefix, planet));
+    }
+
+    private Ticker crossingTicker(String prefix, com.spacehorizons.planet.PlanetDefinition planet) {
         int[] after = {-1};
         int[] waited = {0};
         double margin = 100.0;
-        tickerStep(0, mc -> {
+        return mc -> {
             if (++waited[0] > 6_000 || mc.level == null || mc.player == null) {
                 SpaceHorizons.LOGGER.error(TAG + "{}: a troca não aconteceu", prefix);
                 return true;
@@ -8620,7 +8635,7 @@ public final class AutoTest {
                 return true;
             }
             return false;
-        });
+        };
     }
 
     /** O marco da viagem a Marte: como {@link #missionShot}, no ritmo da viagem e com o céu no log. */

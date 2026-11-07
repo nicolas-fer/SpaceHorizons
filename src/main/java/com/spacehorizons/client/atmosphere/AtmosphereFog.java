@@ -50,6 +50,11 @@ final class AtmosphereFog {
             // cloudEnd fica como veio: sem fade as nuvens vanilla (camada a milhares de blocos) apareceriam no espaço
             return;
         }
+        // a borda dos chunks fica por cima da faixa de LOD, da mesma cor: a neblina de distância do vanilla só lavaria o chão até o horizonte
+        if (com.spacehorizons.client.planetmesh.PlanetMeshClient.bandActive()) {
+            fog.renderDistanceStart = Float.MAX_VALUE;
+            fog.renderDistanceEnd = Float.MAX_VALUE;
+        }
         float factor = (float) model.fogDistanceFactor(altitude);
         if (factor <= 1.0F) {
             return;
@@ -57,8 +62,10 @@ final class AtmosphereFog {
         // skyEnd fica: o disco do céu mistura com a cor da neblina, que escurece junto com o céu
         fog.environmentalStart *= factor;
         fog.environmentalEnd *= factor;
-        fog.renderDistanceStart *= factor;
-        fog.renderDistanceEnd *= factor;
+        if (!com.spacehorizons.client.planetmesh.PlanetMeshClient.bandActive()) {
+            fog.renderDistanceStart *= factor;
+            fog.renderDistanceEnd *= factor;
+        }
         fog.cloudEnd *= factor;
     }
 

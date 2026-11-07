@@ -78,6 +78,9 @@ public final class RocketPilot {
         long now = System.nanoTime();
         if (arrivalStart == 0L) {
             arrivalStart = now;
+            if (System.getProperty("spacehorizons.autotest") != null) {
+                com.spacehorizons.SpaceHorizons.LOGGER.info("[HOLD] segurando o quadro na troca para {}", mc.level == null ? "nenhum mundo" : mc.level.dimension().identifier());
+            }
         }
         return now - arrivalStart < ARRIVAL_HOLD_NANOS;
     }

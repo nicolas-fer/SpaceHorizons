@@ -51,9 +51,30 @@ public final class CurvatureState {
         return current().radius() > 0.0;
     }
 
-    /** Alcance das nuvens em chunks: o da opção do usuário, ou o mínimo do planeta se estiver num. */
+    /** Altitude da câmera até onde as nuvens têm o alcance inteiro. */
+    private static final double CLOUDS_FULL_ALTITUDE = 150.0;
+    /** A cada tantos blocos acima dela, o alcance cai à metade. */
+    private static final double CLOUDS_HALVING_ALTITUDE = 100.0;
+    /** Alcance abaixo do qual não há mais nuvem. */
+    private static final int CLOUDS_MIN_CHUNKS = 8;
+
+    /**
+     * Alcance das nuvens em chunks: o da opção do usuário, ou o mínimo do planeta se estiver num. Acima da camada ele cai à metade em degraus, até sumir: de cima, a camada plana esconderia o planeta inteiro. O desvanecimento
+     * acompanha (AtmosphericFogEnvironmentMixin) e os degraus evitam reconstruir as nuvens a cada quadro.
+     */
     public static int cloudRangeChunks(int userRange) {
-        return inPlanet() ? Math.max(userRange, PLANET_CLOUD_RANGE_CHUNKS) : userRange;
+        Frame frame = current();
+        if (frame.radius() <= 0.0) {
+            return userRange;
+        }
+        return cloudRangeAt(frame.cameraAltitude(), Math.max(userRange, PLANET_CLOUD_RANGE_CHUNKS));
+    }
+
+    /** O alcance das nuvens para uma câmera nessa altitude sobre o nível do mar. */
+    static int cloudRangeAt(double altitude, int range) {
+        int halvings = (int) Math.max(0.0, Math.ceil((altitude - CLOUDS_FULL_ALTITUDE) / CLOUDS_HALVING_ALTITUDE));
+        int chunks = halvings >= 31 ? 0 : range >> halvings;
+        return chunks < CLOUDS_MIN_CHUNKS ? 0 : chunks;
     }
 
     public static Frame current() {

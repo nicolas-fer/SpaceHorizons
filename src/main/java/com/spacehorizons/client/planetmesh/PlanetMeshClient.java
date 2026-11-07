@@ -44,6 +44,11 @@ public final class PlanetMeshClient {
         event.registerOptionalPipeline(LodBandRenderer.PIPELINE);
     }
 
+    /** A faixa de LOD cobre o que vem depois dos chunks neste jogo (com o DH instalado, é ele). */
+    public static boolean bandActive() {
+        return LodBandRenderer.active();
+    }
+
     /** Só autoteste. */
     public static String bandStats() {
         return LodBandRenderer.INSTANCE.stats();

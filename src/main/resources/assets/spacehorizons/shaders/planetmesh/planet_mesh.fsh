@@ -96,6 +96,10 @@ vec3 planetSurface(vec3 baseColor, float waterMask, vec3 blockPos, out float out
 
 
 void main() {
+    // abaixo do nível do mar, a superfície da água seria um teto opaco tapando o céu (a altitude da câmera sai do centro do planeta)
+    if (-PlanetCenter.y - PlanetCenter.w < 0.0 && vertexColor.a > 0.5) {
+        discard;
+    }
     vec3 normal = normalize(surfaceNormal);
     vec3 view = normalize(viewDirection);
     vec3 sun = SunDirection.xyz;
