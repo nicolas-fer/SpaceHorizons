@@ -14,7 +14,6 @@ import com.spacehorizons.client.planetmesh.PlanetMeshPalette;
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.PlanetTerrains;
 import com.spacehorizons.space.SolarSystem;
-import com.spacehorizons.space.flight.Zones;
 
 import org.jspecify.annotations.Nullable;
 
@@ -29,8 +28,8 @@ final class BodyCap {
     static final int MAX_VERTICES = 50_000;
     /** Raio do primeiro anel, em blocos: o miolo que sobra é a esfera, da mesma cor, e cabe em poucos pixels. */
     static final double INNER_RADIUS = 16.0;
-    /** A partir desta fração da altitude de saída, a calota do planeta atual fica pronta para a troca de dimensão. */
-    private static final double HOME_FRACTION = 0.5;
+    /** A partir desta fração da altura de saída, a calota do planeta atual e as esferas ficam prontas para a troca de dimensão. */
+    private static final double HOME_FRACTION = 0.7;
     private static final long MIN_REBUILD_NANOS = 150_000_000L;
     private static final int VERTEX_BYTES = 16;
 
@@ -60,6 +59,11 @@ final class BodyCap {
     private int builtMap;
     private int session;
 
+    /** A altitude em que o planeta atual começa a se preparar para a troca de dimensão: o que for desenhado depois dela já tem de estar pronto antes. */
+    static double prepareAltitude(PlanetDefinition planet) {
+        return HOME_FRACTION * com.spacehorizons.rocket.ZoneSwitch.leaveHeight(planet);
+    }
+
     /** Até que altitude a calota vale para o corpo: onde a célula da esfera mais fina ainda passa de {@link #MIN_SPHERE_CELL_PIXELS} pixels embaixo da câmera. */
     static double maxAltitude(PlanetDefinition planet, double pixelAngle) {
         return 2.0 * Math.PI * planet.radius() / BodySky.MAX_SEGMENTS / (MIN_SPHERE_CELL_PIXELS * pixelAngle);
@@ -83,7 +87,7 @@ final class BodyCap {
             BodySky.Apparent a = observer.apparent(body);
             double altitude = a.distance() - body.planet().radius();
             // no planeta atual quem desenha é a malha orbital; perto da saída para o espaço a calota já fica pronta (não desenhada), para a troca de dimensão não mostrar a esfera sozinha
-            if (body == observer.home() && altitude < HOME_FRACTION * Zones.exitAltitude(body.planet())) {
+            if (body == observer.home() && altitude < prepareAltitude(body.planet())) {
                 continue;
             }
             if (altitude >= 0.0 && altitude < bestAltitude && altitude < maxAltitude(body.planet(), pixelAngle)) {

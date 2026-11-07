@@ -8582,6 +8582,47 @@ public final class AutoTest {
         step(1, mc -> SkyDiscDevtest.evaluate(mc, name, planet, seeBase, ShipSeeDevtest.take()));
     }
 
+    /**
+     * A troca de dimensão vista de dentro do voo: prints a cada 5 ticks perto da altura de saída (o último antes da troca fica), no primeiro tick depois dela, e 1 e 3 s depois, com os quadros do trecho.
+     * Só o foguete mede isso de verdade: um jogador solto no espaço fica parado enquanto o corpo segue na órbita.
+     */
+    private void crossingShots(String prefix, com.spacehorizons.planet.PlanetDefinition planet) {
+        step(1, mc -> FrameProbe.begin());
+        int[] after = {-1};
+        int[] waited = {0};
+        double margin = 100.0;
+        tickerStep(0, mc -> {
+            if (++waited[0] > 6_000 || mc.level == null || mc.player == null) {
+                SpaceHorizons.LOGGER.error(TAG + "{}: a troca não aconteceu", prefix);
+                return true;
+            }
+            boolean onPlanet = com.spacehorizons.planet.Planets.forLevel(mc.level).isPresent();
+            if (after[0] < 0) {
+                if (!onPlanet) {
+                    after[0] = 0;
+                    SpaceHorizons.LOGGER.info(TAG + "{}: trocou no tick {}", prefix, waited[0]);
+                    grab(mc, prefix + "_0");
+                } else if (waited[0] % 5 == 0) {
+                    double height = mc.player.getY() - com.spacehorizons.planet.PlanetTerrains.get(planet).surfaceHeight((int) Math.floor(mc.player.getX()), (int) Math.floor(mc.player.getZ()));
+                    if (height > com.spacehorizons.rocket.ZoneSwitch.leaveHeight(planet) - margin) {
+                        grab(mc, prefix + "_antes");
+                    }
+                }
+                return false;
+            }
+            after[0]++;
+            if (after[0] == 20) {
+                grab(mc, prefix + "_1s");
+            }
+            if (after[0] == 60) {
+                grab(mc, prefix + "_3s");
+                FrameProbe.report(mc, "voo até 3 s depois da troca");
+                return true;
+            }
+            return false;
+        });
+    }
+
     /** O marco da viagem a Marte: como {@link #missionShot}, no ritmo da viagem e com o céu no log. */
     private void marsShot(String marker, String name, int maxTicks) {
         int[] waited = {0};
@@ -8657,6 +8698,7 @@ public final class AutoTest {
             orbitEntries = 0;
         });
         orbitShot("phase_ASCENT", "mo_02_liftoff", 600);
+        crossingShots("mo_troca", Planets.MARS);
         orbitShot("phase_COAST_TO_APOAPSIS", "mo_03_ascent_cutoff", 2_000);
         orbitShot("phase_CIRCULARIZE", "mo_04_circularize", 2_000);
         orbitShot("phase_MARS_ORBIT", "mo_05_orbit", 2_000);

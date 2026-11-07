@@ -5,7 +5,9 @@ import com.spacehorizons.client.travel.AutopilotView;
 import com.spacehorizons.rocket.RocketEntity;
 import com.spacehorizons.rocket.SpaceParking;
 import com.spacehorizons.space.InertialFrame;
+import com.spacehorizons.space.SolarSystem;
 import com.spacehorizons.space.SpaceDimension;
+import com.spacehorizons.space.SpaceFrame;
 import com.spacehorizons.space.flight.V3;
 
 import net.minecraft.client.Minecraft;
@@ -84,6 +86,23 @@ final class ShipView {
         double[] out = new double[3];
         InertialFrame.toEarthFixed(clock, inertial[0], inertial[1], inertial[2], out);
         return out;
+    }
+
+    /**
+     * O foguete da câmera voando dentro de um planeta: guarda a posição real dele a cada quadro, para os quadros entre a chegada ao espaço e a posição virtual já terem de onde ver o céu (sem isto, na primeira subida
+     * não havia posição guardada e só apareciam as estrelas). {@code x}, {@code y} e {@code z}: a câmera, nas coordenadas da dimensão do corpo.
+     */
+    static void notePlanetFlight(SolarSystem.Body home, double clock, double x, double y, double z) {
+        Entity camera = Minecraft.getInstance().getCameraEntity();
+        if (camera == null || !(camera.getVehicle() instanceof RocketEntity)) {
+            return;
+        }
+        double[] earthFixed = new double[3];
+        SpaceFrame.toSpace(home, clock, x, y, z, earthFixed);
+        double[] inertial = new double[3];
+        InertialFrame.toInertial(clock, earthFixed[0], earthFixed[1], earthFixed[2], inertial);
+        heldInertial = inertial;
+        heldAt = System.nanoTime();
     }
 
     /** Sai do mundo: esquece a última posição conhecida. */

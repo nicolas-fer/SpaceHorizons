@@ -32,7 +32,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
  *
  * <p>A troca é detectada pela assinatura do jogador (em que nave ele está no convés, em que veículo está sentado). A rotação é misturada no evento de
  * ângulos da câmera (o último a rodar) e a posição no fim de {@code Camera.update} (mixin). Trocar de mundo (dimensão) não mistura: os dois olhos não
- * têm relação.
+ * têm relação, e os eixos são outros. O veículo chega alguns quadros depois do mundo novo, e essa chegada faz parte da mesma troca.
  */
 @EventBusSubscriber(modid = SpaceHorizons.MODID, value = Dist.CLIENT)
 public final class CameraSeam {
@@ -48,6 +48,8 @@ public final class CameraSeam {
     /** Um passo de câmera de um quadro para o outro é tranco (e não movimento) se passa disto e de 4 vezes o passo do quadro anterior. */
     private static final double SPIKE_DEGREES = 5.0;
     private static final double SPIKE_BLOCKS = 0.5;
+    /** Até este tempo depois de trocar de mundo, sentar num veículo é o veículo chegando com o jogador, não uma troca de fonte da câmera: misturar viraria a vista inteira pela diferença entre os eixos das duas dimensões. */
+    private static final long ARRIVAL_NANOS = 2_000_000_000L;
 
     private static final PoseBlend BLEND = new PoseBlend();
     private static final Quaterniond LAST_NATURAL_ROTATION = new Quaterniond();
@@ -67,6 +69,7 @@ public final class CameraSeam {
     private static int lastDeckRocket = -1;
     private static int lastVehicle = -1;
     private static int blends;
+    private static long levelChangedNanos;
 
     private CameraSeam() {
     }
@@ -96,6 +99,7 @@ public final class CameraSeam {
     private static void detectSwap(Minecraft mc) {
         if (mc.level != lastLevel) {
             lastLevel = mc.level;
+            levelChangedNanos = System.nanoTime();
             reset();
         }
         RocketEntity deck = DeckClient.rocket();
@@ -107,7 +111,9 @@ public final class CameraSeam {
             int lastVehicleOld = lastVehicle;
             lastDeckRocket = deckRocket;
             lastVehicle = vehicleId;
-            if (havePosition || haveRotation) {
+            if (System.nanoTime() - levelChangedNanos < ARRIVAL_NANOS) {
+                reset();
+            } else if (havePosition || haveRotation) {
                 pendingPosition = true;
                 pendingRotation = true;
                 graceUntil = clock(mc) + GRACE_TICKS;

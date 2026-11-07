@@ -33,6 +33,14 @@ abstract class GameRendererMixin {
     @Shadow
     public abstract GameRenderState gameRenderState();
 
+    /** O foguete ainda chegando ao mundo novo: sem o assento dele a câmera aponta para outro lado. O alvo principal segue com o último quadro. */
+    @Inject(method = "renderLevel", at = @At("HEAD"), cancellable = true)
+    private void spacehorizons$holdArrival(CallbackInfo ci) {
+        if (com.spacehorizons.client.rocket.RocketPilot.holdFrameForArrival()) {
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void spacehorizons$frameBob(CallbackInfo ci) {
         GameRenderState game = this.gameRenderState();

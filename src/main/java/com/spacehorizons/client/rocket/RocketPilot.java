@@ -43,6 +43,12 @@ public final class RocketPilot {
     private static Input held = Input.EMPTY;
     private static boolean wasPiloting;
     private static boolean helpShown;
+    /** O foguete pilotado por último e o mundo dele: o mesmo foguete noutro mundo é o voo continuando depois de uma troca de dimensão, não um embarque. */
+    private static java.util.@Nullable UUID lastRocket;
+    private static net.minecraft.client.multiplayer.@Nullable ClientLevel lastRocketLevel;
+    /** O tempo máximo de um quadro segurado na troca: passou disto, é melhor mostrar o mundo do que parecer travado. */
+    private static final long ARRIVAL_HOLD_NANOS = 500_000_000L;
+    private static long arrivalStart;
     private static @Nullable RocketControlPayload lastSent;
     /** O último pacote que levava alguma flag de borda (SAS, paraquedas, desmontar, cheio, corta); para o autoteste. */
     private static @Nullable RocketControlPayload lastFlagged;
@@ -59,6 +65,21 @@ public final class RocketPilot {
 
     public static boolean isPiloting() {
         return rocket() != null;
+    }
+
+    /**
+     * O piloto trocou de dimensão e o foguete ainda não está pronto neste cliente (cerca de 70 ms)? Enquanto isso o desenho do mundo fica parado no último quadro.
+     */
+    public static boolean holdFrameForArrival() {
+        Minecraft mc = Minecraft.getInstance();
+        if (lastRocket == null || mc.level == lastRocketLevel) {
+            return false;
+        }
+        long now = System.nanoTime();
+        if (arrivalStart == 0L) {
+            arrivalStart = now;
+        }
+        return now - arrivalStart < ARRIVAL_HOLD_NANOS;
     }
 
     /** O acelerador que o piloto comanda (0..1); o painel mostra este, que reage no mesmo tick. */
@@ -129,12 +150,23 @@ public final class RocketPilot {
             wasPiloting = false;
             held = Input.EMPTY;
             WATCH.reset();
+            // desceu no mesmo mundo, ou a chegada passou do prazo sem foguete: a próxima troca de dimensão não é um voo continuando
+            if (mc.level == lastRocketLevel || arrivalStart != 0L && System.nanoTime() - arrivalStart >= ARRIVAL_HOLD_NANOS) {
+                lastRocket = null;
+                arrivalStart = 0L;
+            }
             return;
         }
         LocalPlayer player = mc.player;
         if (!wasPiloting) {
             wasPiloting = true;
-            onBoard(mc, player, rocket);
+            onBoard(mc, player, rocket, rocket.getUUID().equals(lastRocket) && mc.level != lastRocketLevel);
+        }
+        lastRocket = rocket.getUUID();
+        // no espaço, o foguete só está pronto com a posição real do voo, que chega depois da entidade
+        if (!com.spacehorizons.space.SpaceDimension.is(mc.level) || rocket.isVirtual()) {
+            arrivalStart = 0L;
+            lastRocketLevel = mc.level;
         }
         boolean screenOpen = mc.gui.screen() != null;
         if (!screenOpen && consumeClick(RocketKeys.CAMERA)) {
@@ -207,15 +239,21 @@ public final class RocketPilot {
 
     // ---------------------------------------------------------------- embarque e câmera
 
-    /** Primeiro tick pilotando: acelerador no valor do foguete, cockpit em primeira pessoa, olhar livre zerado e a ajuda (uma vez). */
-    private static void onBoard(Minecraft mc, LocalPlayer player, RocketEntity rocket) {
+    /**
+     * Primeiro tick pilotando: acelerador no valor do foguete, cockpit em primeira pessoa, olhar livre zerado e a ajuda (uma vez). Numa troca de dimensão ({@code continuing}) o voo segue: a câmera que o jogador
+     * escolheu e a tela ficam como estavam.
+     */
+    private static void onBoard(Minecraft mc, LocalPlayer player, RocketEntity rocket, boolean continuing) {
         LINK.reset(rocket.throttle());
         WATCH.reset();
         for (KeyMapping key : RocketKeys.ALL) {
             consumeClick(key);
         }
-        mc.options.setCameraType(CameraType.FIRST_PERSON);
         resetLook(player);
+        if (continuing) {
+            return;
+        }
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
         // troca o "Aperte Shift para desmontar" do vanilla, que aqui seria falso
         player.sendOverlayMessage(Component.translatable("message.spacehorizons.rocket.board_hint", RocketKeys.DISASSEMBLE.getTranslatedKeyMessage(),
                 RocketKeys.CAMERA.getTranslatedKeyMessage()));

@@ -216,6 +216,9 @@ final class BodyRenderer {
         if (observer == null) {
             return;
         }
+        if (observer.home() != null) {
+            ShipView.notePlanetFlight(observer.home(), clock, camX, camY, camZ);
+        }
         cache.uploadReady();
         prefetch(observer, pixelAngle);
         chooseSpheres(observer);
@@ -387,7 +390,8 @@ final class BodyRenderer {
      */
     private void prefetch(SkyObserver observer, double pixelAngle) {
         SolarSystem.Body home = observer.home();
-        if (home == null) {
+        // perto da saída para o espaço, o céu de lá já se prepara: na troca, tudo é desenhado no primeiro quadro
+        if (home == null || observer.apparent(home).distance() - home.planet().radius() >= BodyCap.prepareAltitude(home.planet())) {
             for (SolarSystem.Body body : SolarSystem.SKY_BODIES) {
                 double required = BodySky.requiredSegments(body.planet().radius(), observer.apparent(body).distance(), pixelAngle);
                 cache.ensure(body.planet(), BodySky.chooseSegments(lastSegments.getOrDefault(body.planet().id(), 0), required));
