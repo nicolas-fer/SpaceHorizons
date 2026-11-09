@@ -15,12 +15,12 @@ import com.spacehorizons.planet.map.PlanetMapTerrain;
 
 /**
  * Geração (Java puro, sem Minecraft) da malha orbital: uma grade polar na esfera, centrada no nadir da câmera,
- * que cobre do fim do alcance do DH até o horizonte visível (no máximo quase o antípoda do planeta).
+ * que cobre do fim do alcance da faixa de LOD até o horizonte visível (no máximo quase o antípoda do planeta).
  *
  * Cada vértice é uma direção (θ, φ) em torno do nadir, em anéis de raio de arco r = R·θ crescente. A posição é
  * exatamente (R + h)·direção, relativa à câmera (a mesma esfera que chunks e LODs desenham com CurvatureMath).
  * O terreno é amostrado no ponto do mundo dado por {@link PlanetMeshProjection#terrainPoint}: igual ao dos
- * chunks e do DH perto do chão e do nadir, e mais estável (esfera lat/lon fixa) em órbita.
+ * chunks e da faixa de LOD perto do chão e do nadir, e mais estável (esfera lat/lon fixa) em órbita.
  *
  * A grade é adaptativa: a contagem de segmentos de cada anel dobra (48, 96, 192...) conforme o anel cresce, de
  * modo que as células fiquem com um tamanho de ~1,5 pixel na tela (ver {@link Layout#adaptive}); a costura entre
@@ -28,13 +28,13 @@ import com.spacehorizons.planet.map.PlanetMapTerrain;
  * amostras do terreno (supersampling), o que suaviza as bordas de bioma.
  */
 public final class PlanetMeshGeometry {
-    /** Quanto a malha fica abaixo do terreno real, para nunca brigar com o DH na região de sobreposição. */
+    /** Quanto a malha fica abaixo do terreno real, para nunca brigar com a faixa de LOD na região de sobreposição. */
     public static final double SINK = 3.0;
     /** Fração de π·R do anel externo: perto do antípoda a grade converge para um ponto e vira lixo numérico. */
     public static final double OUTER_FRACTION = 0.98;
     /** O alfa da cor do vértice é a máscara de água (255 = água, 0 = terra, intermediário = costa); o shader usa para o brilho do sol. */
     public static final int WATER_ALPHA = 255;
-    /** Células menores que isto (blocos) não precisam de supersampling: já são mais finas que o DH. */
+    /** Células menores que isto (blocos) não precisam de supersampling: já são mais finas que a faixa de LOD. */
     static final double SUPERSAMPLE_MIN_CELL = 24.0;
     /** O mesmo critério, para a esfera dos corpos vistos de fora (client/space). */
     public static final double SUPERSAMPLE_MIN_CELL_BLOCKS = SUPERSAMPLE_MIN_CELL;
@@ -67,7 +67,7 @@ public final class PlanetMeshGeometry {
         public static final int MAX_SEGMENTS = MIN_SEGMENTS << 7;
         /** Tamanho alvo da célula na tela, em pixels. */
         public static final double TARGET_PIXELS = 1.5;
-        /** Piso do tamanho de célula, em blocos (mais fino que isso o DH já cobre). */
+        /** Piso do tamanho de célula, em blocos (mais fino que isso a faixa de LOD já cobre). */
         public static final double MIN_CELL = 16.0;
         /** Ângulo de um pixel (rad) assumido quando o chamador não sabe: FOV 70° em 1080p. */
         public static final double DEFAULT_PIXEL_ANGLE = 2.0 * Math.tan(Math.toRadians(35.0)) / 1080.0;
@@ -280,7 +280,7 @@ public final class PlanetMeshGeometry {
 
     /**
      * Preenche posições (3 floats por vértice, relativas à câmera) e cores (0xAARRGGBB, alfa = máscara de água).
-     * {@code nearRadius} é até onde chunks/LODs cobrem (alcance do DH): dentro dele a malha usa a mesma carta
+     * {@code nearRadius} é até onde chunks e faixa de LOD cobrem: dentro dele a malha usa a mesma carta
      * deles. Se pool não for nulo os anéis são calculados em paralelo nele; o terreno é thread-safe.
      */
     public static void fill(PlanetTerrain terrain, Palette palette, Layout layout,
@@ -464,7 +464,7 @@ public final class PlanetMeshGeometry {
 
     private static int columnColor(Palette palette, Column column, int depth) {
         if (column.water) {
-            // com mapa, a tinta do bioma guardada nele: oceano frio, quente e congelado batem com o DH; a paleta é para quem não tem mapa
+            // com mapa, a tinta do bioma guardada nele: oceano frio, quente e congelado batem com os chunks; a paleta é para quem não tem mapa
             return column.rgb != NO_COLOR ? column.rgb & 0xFFFFFF : waterColor(palette, depth) & 0xFFFFFF;
         }
         return column.rgb != NO_COLOR ? column.rgb & 0xFFFFFF : palette.land()[column.type.ordinal()] & 0xFFFFFF;

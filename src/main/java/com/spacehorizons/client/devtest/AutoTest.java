@@ -303,10 +303,6 @@ public final class AutoTest {
             skyDiscsScenario();
             return;
         }
-        if ("dhvazio".equals(ONLY)) {
-            dhVoidScenario();
-            return;
-        }
         if ("cubecross".equals(ONLY)) {
             cubeCrossScenario();
             return;
@@ -387,10 +383,6 @@ public final class AutoTest {
             fpsScenario();
             return;
         }
-        if ("lodedge".equals(ONLY)) {
-            lodEdgeScenario();
-            return;
-        }
         if ("lodbasemars".equals(ONLY)) {
             lodBaseScenario("mars", Planets.MARS, true);
             return;
@@ -405,10 +397,6 @@ public final class AutoTest {
         }
         if ("lodbaseearth".equals(ONLY)) {
             lodBaseScenario("earth", Planets.EARTH, true);
-            return;
-        }
-        if ("lodmars".equals(ONLY)) {
-            lodMarsScenario();
             return;
         }
         if ("lodcap".equals(ONLY)) {
@@ -1538,7 +1526,7 @@ public final class AutoTest {
         });
     }
 
-    /** Ida à Lua e volta por teleporte entre dimensões; depois sobe a 5000 para ver se as nuvens planas do DH reaparecem. */
+    /** Ida à Lua e volta por teleporte entre dimensões; depois sobe a 5000 para ver se aparecem nuvens planas. */
     private void moonBackScenario() {
         cmd(20, "gamerule advance_time false");
         cmd(20, "weather clear 1000000");
@@ -3323,7 +3311,7 @@ public final class AutoTest {
         step(PILOTSKY_TICKS, mc -> PilotSkyDevtest.evaluate(mc, "3p"));
         shot(2, "pilotsky_3p");
         if (!fast) {
-            // o jogo real roda o servidor integrado sob carga (Distant Horizons, geração de terreno): engasga e recupera os ticks de uma vez
+            // o jogo real roda o servidor integrado sob carga (geração de terreno): engasga e recupera os ticks de uma vez
             step(2, mc -> PilotSkyDevtest.setServerStalls(PILOTSKY_STALL_MS, PILOTSKY_STALL_EVERY));
             tickerStep(0, PilotSkyDevtest::stable);
             step(2, PilotSkyDevtest::start);
@@ -5749,7 +5737,7 @@ public final class AutoTest {
         step(10, ShipAscentDevtest::assemble);
         tickerStep(5, waitFor("sa_assembled", 200));
         step(5, ShipDescentDevtest::photo);
-        // Overworld, jogador no convés da nave no chão (Distant Horizons ligado): o tranco de dano tem de chegar igual a todas as camadas
+        // Overworld, jogador no convés da nave no chão (com terreno sendo gerado): o tranco de dano tem de chegar igual a todas as camadas
         step(20, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
         tickerStep(0, mc -> ShipSkyDevtest.bobShots(mc, "solo", 2, 10));
         step(20, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
@@ -5981,7 +5969,7 @@ public final class AutoTest {
     /**
      * Marte: vai pelo comando de dev, confere chão, gravidade e paleta, tira prints do chão de dia, do céu (meio-dia, sol
      * baixo e noite), de uma cratera vista da borda, de um veio de minério (o subsolo em volta é cavado e o minério fica), a
-     * 1.000 e 5.000 de altitude (curvatura, cores e LOD do DH) e de um vulcão de cima; mede tick e geração de chunks.
+     * 1.000 e 5.000 de altitude (curvatura, cores e faixa de LOD) e de um vulcão de cima; mede tick e geração de chunks.
      */
     private void marsScenario() {
         cmd(20, "gamerule advance_time false");
@@ -6089,7 +6077,7 @@ public final class AutoTest {
         });
         shot(40, "mars_ore_vein");
 
-        // (e) de cima: 1.000 e 5.000 de altitude sobre a chegada (malha orbital, curvatura, LOD do DH, limbo caramelo)
+        // (e) de cima: 1.000 e 5.000 de altitude sobre a chegada (malha orbital, curvatura, faixa de LOD, limbo caramelo)
         cmd(20, "effect clear @s minecraft:night_vision");
         cmd(20, "tp @s 0 1063 0");
         fly(20);
@@ -7819,32 +7807,6 @@ public final class AutoTest {
         });
     }
 
-    /**
-     * O DH NÃO GERA NEM DESENHA NO ESPAÇO: na Terra ele desenha (quadros do DH contados), no espaço aberto os quadros são cancelados e o gerador
-     * vazio é o dono do level, e na Lua ele volta a desenhar ({@link DhVoidDevtest}).
-     */
-    private void dhVoidScenario() {
-        cmd(5, "gamerule send_command_feedback false");
-        cmd(20, "weather clear 1000000");
-        cmd(10, "gamemode creative");
-        fly(10);
-        step(400, mc -> DhVoidDevtest.mark(mc, "Terra"));
-        step(200, mc -> DhVoidDevtest.expectDrawing(mc, "Terra"));
-        cmd(10, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + 30_000.0 + SpaceDimension.Y_BIAS));
-        step(100, mc -> DhVoidDevtest.mark(mc, "espaço"));
-        step(300, mc -> DhVoidDevtest.expectHidden(mc, "espaço"));
-        step(1, mc -> DhVoidDevtest.mark(mc, "espaço assentado"));
-        step(300, mc -> DhVoidDevtest.expectQuiet("espaço"));
-        cmd(10, "spacehorizons goto moon");
-        step(100, mc -> DhVoidDevtest.mark(mc, "Lua"));
-        step(400, mc -> DhVoidDevtest.expectDrawing(mc, "Lua"));
-        step(20, mc -> {
-            ShipDevtest.summary();
-            SpaceHorizons.LOGGER.info(TAG + "FIM");
-            stopGame(mc);
-        });
-    }
-
     // ===================================================================================================================
     // CUBO-ESFERA (spike F1): -PshOnly=cubecross e -PshOnly=cubecorner. Bloco separado; medidas e conferências em CubeDevtest.
     // ===================================================================================================================
@@ -8196,7 +8158,7 @@ public final class AutoTest {
 
     /**
      * OS LODs DA TERRA (linha de base do {@code docs/PLANO_LOD_PLANETA.md}; {@code -PshOnly=lod}): num ponto nunca visitado, sobe a 1.000, 2.500 e 4.900 de altitude e
-     * tira prints do horizonte a 20 s e a 60 s de cada altura, com o tempo de tick do servidor no log. Mostra o que o DH entrega hoje, sem gerador próprio.
+     * tira prints do horizonte a 20 s e a 60 s de cada altura, com o tempo de tick do servidor no log.
      */
     private static long lodBakedBefore;
     private static long lodDiskBefore;
@@ -8225,7 +8187,7 @@ public final class AutoTest {
                         com.spacehorizons.planet.map.TerrainTileService.DISK_HITS.get()));
                 shot(2, "lod_" + altitude + "_" + seconds + "s");
             }
-            // o erro de altura do que o DH guardou e do mapa contra o gerador de chunks: perto (o trecho nítido) e longe
+            // o erro de altura do mapa contra o gerador de chunks: perto (o trecho nítido) e longe
             step(20, mc -> LodFidelityDevtest.measure(mc, "altitude " + altitude + " perto", 21, 128));
             step(60, mc -> LodFidelityDevtest.measure(mc, "altitude " + altitude + " longe", 21, 512));
         }
@@ -8268,7 +8230,7 @@ public final class AutoTest {
     }
 
     /**
-     * O FPS da vista do planeta ({@code -PshOnly=fps}; para comparar, {@code SH_NOTILES=1} ou {@code -PshDh=false}): sem vsync e sem limite de quadros, no chão, a 1.000, 2.500 e 4.900 de altitude, em voo de 100 blocos/tick e
+     * O FPS da vista do planeta ({@code -PshOnly=fps}; para comparar, {@code SH_NOTILES=1}): sem vsync e sem limite de quadros, no chão, a 1.000, 2.500 e 4.900 de altitude, em voo de 100 blocos/tick e
      * do espaço a 10.000 e 30.000. Depois de cada vista parada, a mesma cena sem a malha (ou sem a calota, no espaço) dá o custo dela. Só mede quando os mapas terminaram: o cálculo deles ocupa metade dos núcleos.
      */
     private void fpsScenario() {
@@ -8324,7 +8286,7 @@ public final class AutoTest {
     }
 
     /**
-     * A referência do LOD ({@code -PshOnly=lodbasemars} ou {@code lodbaseearth}), com ou sem o DH ({@code -PshDh=false}): quadros, tick do servidor, memória e prints no chão e a 300, 800 e 1.500 de altitude, aos
+     * A referência do LOD ({@code -PshOnly=lodbasemars} ou {@code lodbaseearth}): quadros, tick do servidor, memória e prints no chão e a 300, 800 e 1.500 de altitude, aos
      * 15, 30 e 60 s de cada vista, e na troca para a dimensão de espaço, logo acima da altura de saída. Marca também quanto o mapa levou. Sem vsync e sem limite de quadros perto do teto do monitor.
      */
     private void lodBaseScenario(String body, com.spacehorizons.planet.PlanetDefinition planet, boolean views) {
@@ -8377,7 +8339,7 @@ public final class AutoTest {
         step(5, mc -> FrameProbe.begin());
         for (int seconds : new int[] {15, 30, 60}) {
             step(seconds == 60 ? 600 : 300, mc -> {
-                SpaceHorizons.LOGGER.info(TAG + "LODBASE {} a {} s: DH {}; faixa {}", label, seconds, com.spacehorizons.dh.LodStats.summary(), com.spacehorizons.client.planetmesh.PlanetMeshClient.bandStats());
+                SpaceHorizons.LOGGER.info(TAG + "LODBASE {} a {} s: faixa {}", label, seconds, com.spacehorizons.client.planetmesh.PlanetMeshClient.bandStats());
                 FrameProbe.report(mc, label + " até " + seconds + " s");
                 FrameProbe.begin();
             });
@@ -8386,94 +8348,7 @@ public final class AutoTest {
     }
 
     /**
-     * O LOD de um corpo sem gerador vanilla ({@code -PshOnly=lodmars}): em Marte, parado a 300, 800 e 1.500 de altitude, o trabalho do gerador por nível de detalhe, o tick do servidor, os quadros e prints do horizonte aos 15, 30
-     * e 60 s de cada altura. Sem vsync e sem limite de quadros, depois que os mapas terminaram.
-     */
-    private void lodMarsScenario() {
-        cmd(5, "gamerule send_command_feedback false");
-        cmd(20, "weather clear 1000000");
-        cmd(10, "gamemode creative");
-        cmd(5, "gamerule advance_time false");
-        cmd(5, "time set 6000");
-        fly(10);
-        step(5, mc -> {
-            mc.options.fov().set(70);
-            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
-            mc.options.enableVsync().set(false);
-            mc.options.framerateLimit().set(260);
-        });
-        tickerStep(0, waitForMap(24000));
-        tickerStep(100, mc -> com.spacehorizons.planet.map.PlanetMapService.bakesRunning() == 0);
-        cmd(100, "spacehorizons goto mars latlon 20 40");
-        for (int altitude : new int[] {300, 800, 1500}) {
-            cmd(5, "tp @s ~ " + (Planets.MARS.seaLevel() + altitude) + " ~ 90 25");
-            fly(5);
-            step(5, mc -> FrameProbe.begin());
-            for (int seconds : new int[] {15, 30, 60}) {
-                int wait = seconds == 15 ? 300 : seconds == 30 ? 300 : 600;
-                step(wait, mc -> {
-                    SpaceHorizons.LOGGER.info(TAG + "LODMARS altitude {} a {} s: {}", altitude, seconds, com.spacehorizons.dh.LodStats.summary());
-                    FrameProbe.report(mc, "marte " + altitude + " até " + seconds + " s");
-                    FrameProbe.begin();
-                });
-                shot(2, "lodmars_" + altitude + "_" + seconds + "s");
-            }
-        }
-        step(40, mc -> {
-            SpaceHorizons.LOGGER.info(TAG + "FIM");
-            stopGame(mc);
-        });
-    }
-
-    /**
-     * A borda do DH sobre a malha ({@code -PshOnly=lodedge}; com a variável {@code SH_DHWALLS=1}, a imagem de antes): o mesmo ponto e o mesmo olhar do {@code lod}, com prints enquanto os trechos do DH chegam. Sem a
-     * parede, o trecho do DH não pode parecer uma laje apoiada sobre o planeta; o log conta as faces cortadas e as mantidas. Olhando do centro do que carregou, as bordas ficam de costas para a câmera e a parede não
-     * aparece: por isso, em cada altura, a câmera também salta 6.000 blocos para o leste e olha de volta, com a borda de frente (o caso do print do usuário).
-     */
-    private void lodEdgeScenario() {
-        cmd(5, "gamerule send_command_feedback false");
-        cmd(20, "weather clear 1000000");
-        cmd(10, "gamemode creative");
-        cmd(5, "gamerule advance_time false");
-        cmd(5, "time set 6000");
-        fly(10);
-        step(5, mc -> {
-            mc.options.fov().set(70);
-            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
-        });
-        tickerStep(0, waitForMap(24000));
-        cmd(100, "spacehorizons goto earth latlon 20 40");
-        for (int altitude : new int[] {1000, 2500}) {
-            cmd(5, "tp @s ~ " + (Planets.EARTH.seaLevel() + altitude) + " ~ 90 25");
-            fly(5);
-            for (int seconds : new int[] {20, 40, 60}) {
-                step(400, mc -> { });
-                shot(2, "lodedge_" + altitude + "_" + seconds + "s");
-            }
-            cmd(20, "tp @s ~6000 ~ ~ 90 25");
-            shot(2, "lodedge_" + altitude + "_frente_0s");
-            shot(40, "lodedge_" + altitude + "_frente_2s");
-            cmd(40, "tp @s ~-6000 ~ ~ 90 25");
-            step(5, mc -> SpaceHorizons.LOGGER.info(TAG + "LOD borda, altitude {}: paredes cortadas {}, mantidas {}", altitude, com.spacehorizons.client.planetmesh.dh.DhEdgeWalls.HIDDEN.get(),
-                    com.spacehorizons.client.planetmesh.dh.DhEdgeWalls.KEPT.get()));
-        }
-        step(5, mc -> {
-            long hidden = com.spacehorizons.client.planetmesh.dh.DhEdgeWalls.HIDDEN.get();
-            long kept = com.spacehorizons.client.planetmesh.dh.DhEdgeWalls.KEPT.get();
-            if (System.getenv("SH_DHWALLS") != null) {
-                ShipDevtest.check("LOD com SH_DHWALLS o DH mantém as paredes", kept > 0 && hidden == 0, kept + " mantidas, " + hidden + " cortadas");
-            } else {
-                ShipDevtest.check("LOD na Terra o DH não levanta parede na borda dos dados", hidden > 0 && kept == 0, hidden + " cortadas, " + kept + " mantidas");
-            }
-        });
-        step(40, mc -> {
-            SpaceHorizons.LOGGER.info(TAG + "FIM");
-            stopGame(mc);
-        });
-    }
-
-    /**
-     * Fase F1 da pirâmide de dados ({@code -PshOnly=lodtiles}; com {@code -PshDh=false}, o que se vê em voo rápido): prints e erro de altura antes e depois dos tiles, a 1.000, 2.500 e 4.900 de
+     * Fase F1 da pirâmide de dados ({@code -PshOnly=lodtiles}): prints e erro de altura antes e depois dos tiles, a 1.000, 2.500 e 4.900 de
      * altitude no mesmo ponto, longe das arestas da face.
      */
     private void lodTilesScenario() {

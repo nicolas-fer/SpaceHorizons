@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Blocos e bioma de cada papel da superfície de um planeta, da paleta dos parâmetros dele ({@code "surface"} no JSON).
- * Chunks e LODs do DH leem daqui para que a cor de longe seja idêntica à de perto (é isso que evita o "salto" visual entre
+ * Chunks e a faixa de LOD leem daqui para que a cor de longe seja idêntica à de perto (é isso que evita o "salto" visual entre
  * camadas). Os blocos são resolvidos no primeiro uso, depois do registro, escolhendo o primeiro id da lista que existe.
  */
 public final class SurfacePalette {

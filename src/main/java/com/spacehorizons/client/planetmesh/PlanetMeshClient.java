@@ -6,7 +6,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
- * Entrada da malha orbital (o que se vê do planeta além do alcance do DH). Ligar em SpaceHorizonsClient:
+ * Entrada da malha orbital e da faixa de LOD (o que se vê do planeta além dos chunks). Ligar em SpaceHorizonsClient:
  * {@code PlanetMeshClient.init(modEventBus);}
  */
 public final class PlanetMeshClient {
@@ -42,11 +42,6 @@ public final class PlanetMeshClient {
 
     private static void registerBand(net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent event) {
         event.registerOptionalPipeline(LodBandRenderer.PIPELINE);
-    }
-
-    /** A faixa de LOD cobre o que vem depois dos chunks neste jogo (com o DH instalado, é ele). */
-    public static boolean bandActive() {
-        return LodBandRenderer.active();
     }
 
     /** Só autoteste. */

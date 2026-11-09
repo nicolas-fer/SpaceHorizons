@@ -10,7 +10,7 @@ import com.spacehorizons.planet.geometry.PlanetGeometry;
  * Qual ponto do mundo aparece em cada direção da malha orbital (Java puro, sem Minecraft).
  *
  * <h2>O problema: "continentes nadando"</h2>
- * Chunks e LODs do DH usam a projeção azimutal equidistante centrada na câmera (CurvatureMath): o terreno em
+ * Chunks e a faixa de LOD usam a projeção azimutal equidistante centrada na câmera (CurvatureMath): o terreno em
  * (camX + dx, camZ + dz) aparece a θ = |d| / R do ponto sob a câmera, na direção atan2(dz, dx). Isso é
  * exato perto da câmera, mas o centro da projeção anda junto com ela. Quem olha o planeta inteiro de longe vê o
  * mesmo mapa ser "arrastado" no plano em vez de a esfera girar: o terreno desliza em relação à esfera.
@@ -37,41 +37,41 @@ import com.spacehorizons.planet.geometry.PlanetGeometry;
  * (θ, φ em torno do nadir, o que cobre exatamente a calota visível, sem buracos) e a coordenada do terreno
  * amostrada em cada direção é uma mistura de duas cartas:
  * <ul>
- *   <li>azimutal (mesma dos chunks/DH): x = camX + R·θ·cos φ, z = camZ + R·θ·sin φ;</li>
+ *   <li>azimutal (mesma dos chunks e da faixa de LOD): x = camX + R·θ·cos φ, z = camZ + R·θ·sin φ;</li>
  *   <li>lat/lon fixa: a direção é girada do referencial da câmera para o do mundo e convertida em (lon, lat).</li>
  * </ul>
  * O peso da carta fixa é {@link #weight}: zero abaixo de {@link #ALTITUDE_START} e perto do nadir (até o alcance
- * do DH), então onde há chunks/LODs a malha é idêntica a eles e perto do chão nada muda; sobe suavemente até 1
- * em {@link #ALTITUDE_FULL} e além do alcance do DH + {@link #RAMP_FRACTION}·R.
+ * da faixa de LOD), então onde há chunks ou faixa a malha é idêntica a eles e perto do chão nada muda; sobe suavemente até 1
+ * em {@link #ALTITUDE_FULL} e além do alcance da faixa de LOD + {@link #RAMP_FRACTION}·R.
  *
  * <h2>Trade-off</h2>
  * A carta lat/lon só coincide com a azimutal, em primeira ordem, no equador: em latitude lat0 ela comprime as
  * formas leste-oeste por cos(lat0) em relação ao plano local dos chunks (um bloco de x vale cos(lat) bloco de
- * arco). Fora do alcance do DH, em órbita, o mundo aparece como a esfera lat/lon "de verdade" (polos
+ * arco). Fora do alcance da faixa de LOD, em órbita, o mundo aparece como a esfera lat/lon "de verdade" (polos
  * convergindo, continentes fixos), mas perto do nadir o plano local é preservado; a faixa de transição estica
  * de forma contínua (sem dobras) de uma carta para a outra. Abaixo de {@link #ALTITUDE_START} o deslizamento
- * medido na tabela é pequeno e a prioridade é a coerência com DH e chunks.
+ * medido na tabela é pequeno e a prioridade é a coerência com a faixa de LOD e os chunks.
  *
  * <h2>No cubo-esfera (F5 do plano do cubo)</h2>
  * A carta fixa deixa de ser lat/lon: é a esfera mesma. A direção do vértice no referencial da câmera (x = +x do plano, y = cima,
  * z = +z do plano) é levada ao corpo-fixo pelo quadro ortonormal Q do nadir ({@link CubeGeometry#frameOnFace}: leste, cima, norte
  * mais perto da grade) e convertida em (face, x, z) por {@link CubeGeometry#fromDirection}. A carta azimutal continua sendo a de
- * chunks e do DH, o ponto (camX + arc·cos φ, camZ + arc·sin φ) do PLANO, cujo conteúdo é o que o mundo tem ali (a face da câmera
+ * chunks e da faixa de LOD, o ponto (camX + arc·cos φ, camZ + arc·sin φ) do PLANO, cujo conteúdo é o que o mundo tem ali (a face da câmera
  * estendida pela zona fantasma e, além dela, a face vizinha). Na faixa de transição as duas cartas se misturam em DIREÇÃO
  * (não em coordenadas do plano, que não existem para a esfera toda numa carta só). O shader recebe o quadro do nadir como
  * três vetores ({@link Chart#shaderFrame}) em vez de seno/cosseno de lat/lon.
  */
 public final class PlanetMeshProjection {
-    /** Abaixo desta altitude (blocos sobre o nível do mar) a malha é a carta azimutal pura, igual a DH e chunks. */
+    /** Abaixo desta altitude (blocos sobre o nível do mar) a malha é a carta azimutal pura, igual à faixa de LOD e aos chunks. */
     public static final double ALTITUDE_START = 3_000.0;
-    /** A partir desta altitude a carta fixa (lat/lon) vale por inteiro fora do alcance do DH. */
+    /** A partir desta altitude a carta fixa (lat/lon) vale por inteiro fora do alcance da faixa de LOD. */
     public static final double ALTITUDE_FULL = 12_000.0;
     /**
      * Raio de referência das altitudes acima (o planeta de teste). Em outros planetas as altitudes escalam com o
      * raio: o deslizamento relativo depende de altitude/raio, não da altitude absoluta.
      */
     public static final double REFERENCE_RADIUS = Planets.EARTH.radius();
-    /** Largura da rampa espacial, em frações do raio do planeta, depois do alcance do DH. */
+    /** Largura da rampa espacial, em frações do raio do planeta, depois do alcance da faixa de LOD. */
     public static final double RAMP_FRACTION = 0.30;
 
     private PlanetMeshProjection() {
@@ -89,7 +89,7 @@ public final class PlanetMeshProjection {
 
     /**
      * Peso (0..1) da carta lat/lon fixa para um vértice a {@code arc} blocos de arco do nadir, com a câmera a
-     * {@code altitude} blocos do nível do mar e o DH/render distance cobrindo até {@code nearRadius} blocos.
+     * {@code altitude} blocos do nível do mar e chunks e faixa de LOD cobrindo até {@code nearRadius} blocos.
      */
     public static double weight(double radius, double altitude, double arc, double nearRadius) {
         double byAltitude = smoothstep(altitudeStart(radius), altitudeFull(radius), altitude);
@@ -208,7 +208,7 @@ public final class PlanetMeshProjection {
             if (w < 1.0) {
                 double[] azimuthal = new double[3];
                 // a carta da face da câmera estendida (contínua além da aresta): não o "vizinho mais próximo" do plano, que além da zona
-                // fantasma volta para trás; fora do alcance de chunks e DH não há nada com que concordar
+                // fantasma volta para trás; fora do alcance de chunks e faixa de LOD não há nada com que concordar
                 cube.toDirectionOnFace(camFace, ax, az, azimuthal);
                 mixed = new double[3];
                 for (int i = 0; i < 3; i++) {
@@ -246,7 +246,7 @@ public final class PlanetMeshProjection {
             geometry.toDirection(xz[0], xz[1], out);
         }
 
-        /** Direção no corpo-fixo da carta AZIMUTAL (a de chunks e do DH) para (θ, φ) em torno do nadir. */
+        /** Direção no corpo-fixo da carta AZIMUTAL (a de chunks e da faixa de LOD) para (θ, φ) em torno do nadir. */
         public void azimuthalDirection(double theta, double phi, double[] out) {
             double arc = radius * theta;
             double ax = camX + arc * Math.cos(phi);

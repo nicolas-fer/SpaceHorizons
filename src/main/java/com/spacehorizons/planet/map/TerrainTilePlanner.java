@@ -12,7 +12,7 @@ import java.util.Set;
 public final class TerrainTilePlanner {
     /** O nível mais grosso pedido (célula de 160 blocos, alcance de ~20 km). */
     static final int FIRST_LEVEL = 1;
-    /** O nível mais fino pedido (célula de 10 blocos, alcance de ~1,3 km): é o dado mais perto dos chunks, sem o DH para cobrir essa região. */
+    /** O nível mais fino pedido (célula de 10 blocos, alcance de ~1,3 km): é o dado da faixa de LOD encostada nos chunks. */
     static final int LAST_LEVEL = 5;
     /** Raio em tiles em volta do observador, em cada nível. */
     static final int RADIUS = 4;

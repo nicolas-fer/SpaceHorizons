@@ -42,7 +42,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Desenha os corpos do SolarSystem como esferas reais no céu de qualquer planeta (a Lua vista da Terra, a Terra com
  * halo vista da Lua) e do espaço aberto (a Terra e a Lua, as duas, vistas de dentro da dimensão de espaço), como "fundo"
- * do frame: depois do céu e ANTES da malha orbital, do terreno e do DH (o listener roda com prioridade alta), então o
+ * do frame: depois do céu e ANTES da malha orbital, do terreno e da faixa de LOD (o listener roda com prioridade alta), então o
  * chão do planeta atual cobre o que estiver atrás dele.
  *
  * Posição e orientação: os corpos se movem (a Lua orbita e gira sincronizada), então tudo é calculado no instante do

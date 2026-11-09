@@ -71,7 +71,7 @@ final class PilotSkyDevtest {
 
     /**
      * Liga (ms &gt; 0) ou desliga (0) os engasgos do servidor integrado: a cada {@code everyTicks} ticks o servidor dorme {@code ms} milissegundos e depois
-     * recupera os ticks atrasados de uma vez. É o que o jogo real faz sob carga (Distant Horizons, geração de terreno): os pacotes da atitude chegam
+     * recupera os ticks atrasados de uma vez. É o que o jogo real faz sob carga (geração de terreno): os pacotes da atitude chegam
      * parados e depois em rajada, e o tempo do mundo do cliente é corrigido para trás e para a frente.
      */
     static void setServerStalls(int ms, int everyTicks) {

@@ -21,7 +21,6 @@ import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.spacehorizons.client.FrameBob;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.client.space.SpaceSun;
-import com.spacehorizons.client.planetmesh.dh.DhRange;
 import com.spacehorizons.planet.PlanetDefinition;
 import com.spacehorizons.planet.PlanetTerrains;
 import com.spacehorizons.planet.Planets;
@@ -30,19 +29,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
-import net.neoforged.fml.ModList;
 
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 
 /**
- * Desenha a malha orbital do planeta como "fundo" do frame: depois do céu e antes de terreno, DH e entidades.
+ * Desenha a malha orbital do planeta como "fundo" do frame: depois do céu e antes da faixa de LOD, do terreno e das entidades.
  *
  * Tudo aqui roda no render thread, exceto a geração (PlanetMeshBuilder). A malha vive numa passada própria,
  * com projeção de far plane grande e um alvo de profundidade só dela (limpo a cada frame). O depth do alvo
- * principal fica intocado em 0 (profundidade invertida: 0 = infinito), então qualquer coisa que o vanilla ou o DH
- * desenhem depois passa no teste e cobre a malha. Assim a malha só aparece onde não há chunk nem LOD.
+ * principal fica intocado em 0 (profundidade invertida: 0 = infinito), então qualquer coisa que o vanilla
+ * desenhe depois passa no teste e cobre a malha. Assim a malha só aparece onde não há chunk nem LOD.
  */
 final class PlanetMeshRenderer {
     // ---- parâmetros ----
@@ -56,12 +54,12 @@ final class PlanetMeshRenderer {
     static final int MAX_VERTICES = 50_000;
     /** Menor raio interno aceito (blocos), mesmo com render distance minúscula. */
     static final double MIN_INNER_RADIUS = 128.0;
-    /** Raio interno sem DH quando os chunks já não alcançam o chão: a malha cobre o disco quase todo. */
-    static final double NO_DH_INNER_RADIUS = 16.0;
-    // Acima disso a malha usa o raio interno mínimo e cobre tudo. O DH e os chunks desenham depois e sobrescrevem
-    // a malha, então o único custo é mais triângulos; assim não há altitude em que reapareça o buraco no centro.
-    static final double DH_BLIND_ALTITUDE = 2000.0;
-    /** Sobreposição com o alcance do DH (blocos): a malha começa um pouco antes para não abrir fresta. */
+    /** Raio interno quando os chunks já não alcançam o chão: a malha cobre o disco quase todo, por baixo da faixa. */
+    static final double COVER_INNER_RADIUS = 16.0;
+    // Acima disso a malha cobre tudo. A faixa e os chunks desenham depois e sobrescrevem a malha, então o único custo é
+    // mais triângulos; assim não há altitude em que reapareça o buraco no centro.
+    static final double COVER_ALTITUDE = 2000.0;
+    /** Sobreposição com o alcance dos chunks (blocos): a malha começa um pouco antes para não abrir fresta. */
     static final double MAX_OVERLAP = 256.0;
     /** Luz ambiente do lado noturno (fração da cor). */
     static final float NIGHT_AMBIENT = 0.07F;
@@ -83,7 +81,6 @@ final class PlanetMeshRenderer {
     static final long MIN_REBUILD_NANOS = 150_000_000L;
     /** Frames até fechar um buffer substituído (a GPU pode ainda estar lendo dele). */
     static final int RETIRE_FRAMES = 8;
-    static final int DH_POLL_FRAMES = 20;
 
     private static final int UBO_SIZE = new Std140SizeCalculator().putMat4f().putVec4().putVec4().putVec4().putVec4().putVec4().putVec4().get();
 
@@ -113,8 +110,6 @@ final class PlanetMeshRenderer {
     private long frame;
     private long lastBuildStart;
     private double nearRadius = MIN_INNER_RADIUS;
-    private int dhRangeCache = -1;
-    private int dhPollCountdown;
     /** Versão do mapa do planeta (PlanetTerrains.version) com que a última malha foi pedida. */
     private int builtMapVersion;
     private int builtDetailVersion;
@@ -212,44 +207,24 @@ final class PlanetMeshRenderer {
     // ---- raio interno e visibilidade ----
 
     /**
-     * Raio interno da malha. Também atualiza {@link #nearRadius}, o alcance de chunks/DH usado para decidir onde a
-     * malha segue a mesma carta deles (PlanetMeshProjection.weight).
+     * Raio interno da malha. Também atualiza {@link #nearRadius}, o alcance da faixa de LOD, usado para decidir onde a
+     * malha segue a mesma carta dela (PlanetMeshProjection.weight).
      */
     private double innerRadius(Minecraft minecraft, PlanetDefinition planet, double altitude) {
-        int range = -1;
-        if (ModList.get().isLoaded("distanthorizons")) {
-            if (--dhPollCountdown <= 0) {
-                dhPollCountdown = DH_POLL_FRAMES;
-                dhRangeCache = DhRange.renderDistanceBlocks();
-            }
-            range = dhRangeCache;
+        nearRadius = LodBandRenderer.radius(planet);
+        if (altitude > COVER_ALTITUDE) {
+            return COVER_INNER_RADIUS;
         }
-        if (range <= 0 && LodBandRenderer.active()) {
-            range = (int) LodBandRenderer.radius(planet);
-        }
-        if (range <= 0) {
-            range = minecraft.options.renderDistance().get() * 16;
-        }
-        nearRadius = range;
-        boolean hasDh = ModList.get().isLoaded("distanthorizons") && dhRangeCache > 0;
-        if (!hasDh && altitude > DH_BLIND_ALTITUDE) {
-            // Sem DH nada além dos chunks 3D desenha o disco central: o buraco do vanilla tem de ficar coberto pela
-            // malha (3 blocos abaixo do terreno, então a sobreposição com os chunks é inofensiva).
-            return NO_DH_INNER_RADIUS;
-        }
-        if (altitude > DH_BLIND_ALTITUDE) {
-            return MIN_INNER_RADIUS;
-        }
-        // Só os chunks estão garantidos: o DH chega depois, e contar com ele deixa um buraco com o céu até ele chegar (visto no autoteste lod: a 1.000 de altitude, 20 s). O que
-        // o DH desenha cobre a malha, então o custo é só usar parte dos vértices embaixo dele. O vanilla só desenha seções dentro de render distance em 3D (a 600 blocos o chão
+        // Só os chunks estão garantidos: a faixa chega depois, e contar com ela deixaria um buraco com o céu até ela chegar. O que ela
+        // desenha cobre a malha, então o custo é só usar parte dos vértices embaixo dela. O vanilla só desenha seções dentro de render distance em 3D (a 600 blocos o chão
         // não aparece): o alcance horizontal efetivo encolhe com a altura sobre o terreno (~60 blocos).
         int chunks = minecraft.options.renderDistance().get() * 16;
         double height = Math.max(0.0, altitude - 60.0);
         double effective = Math.sqrt(Math.max(0.0, (double) chunks * chunks - height * height));
         if (effective <= MIN_INNER_RADIUS) {
-            return hasDh ? MIN_INNER_RADIUS : NO_DH_INNER_RADIUS;
+            return COVER_INNER_RADIUS;
         }
-        range = (int) effective;
+        int range = (int) effective;
         double overlap = Math.min(MAX_OVERLAP, range * 0.25);
         // múltiplo de 16 para que o raio interno não oscile à toa e dispare reconstruções
         return Math.max(MIN_INNER_RADIUS, Math.floor((range - overlap) / 16.0) * 16.0);

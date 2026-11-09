@@ -26,8 +26,8 @@ abstract class CloudRendererMixin {
     public abstract void markForRebuild();
 
     /**
-     * Num planeta o alcance das nuvens sobe para o mínimo do planeta (as nuvens planas do DH ficam desligadas, então
-     * são as vanilla que cobrem o céu). Mudar o alcance recria o buffer de faces vazio: força a reconstrução da malha
+     * Num planeta o alcance das nuvens sobe para o mínimo do planeta (são as vanilla
+     * que cobrem o céu). Mudar o alcance recria o buffer de faces vazio: força a reconstrução da malha
      * antes de o prepare decidir se precisa dela (o vanilla só reconstrói ao mudar de célula).
      * ordinal 1 entre os int dos argumentos = range (ordinal 0 é color).
      */

@@ -65,27 +65,7 @@ final class ShipSkyDevtest {
     /** Liga o diagnóstico do céu no cliente (guarda as vistas de cada quadro). */
     static void enable() {
         BodyClient.diagOn = true;
-        try {
-            // o Distant Horizons: guarda o roll da projeção e da vista que ele recebe do vanilla (graus), para comparar com o balanço do quadro
-            com.seibel.distanthorizons.api.methods.events.DhApiEventRegister.on(com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeRenderEvent.class,
-                    new com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeRenderEvent() {
-                        @Override
-                        public void beforeRender(com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiCancelableEventParam<com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam> event) {
-                            var proj = event.value.mcProjectionMatrix;
-                            var view = event.value.mcModelViewMatrix;
-                            dhProjRoll = Math.toDegrees(Math.atan2(proj.m10, proj.m00));
-                            dhViewRoll = Math.toDegrees(Math.atan2(view.m10, view.m00));
-                            dhFrames++;
-                        }
-                    });
-        } catch (Throwable t) {
-            SpaceHorizons.LOGGER.info(TAG + "DH indisponível para o diagnóstico: {}", t.toString());
-        }
     }
-
-    private static volatile double dhProjRoll = Double.NaN;
-    private static volatile double dhViewRoll = Double.NaN;
-    private static volatile long dhFrames;
 
     /** Maior diferença entre elementos de duas matrizes 3x3 (em ordem de linhas), em radianos: mede o desvio angular entre as duas vistas. */
     private static double viewDiff(double[] a, double[] b) {
@@ -289,7 +269,6 @@ final class ShipSkyDevtest {
         String name = "sky_" + tag + "_" + (mode == 0 ? "parado" : mode == 1 ? "andando" : "dano") + "_" + String.format("%02d", bobTicks);
         SpaceHorizons.LOGGER.info(TAG + "{}: balanço do quadro: translação ({}, {}, {}), roll {} graus, hurtTime {}", name, f(m.m30()), f(m.m31()), f(m.m32()),
                 f(Math.toDegrees(Math.atan2(m.m01(), m.m00()))), mc.player.hurtTime);
-        SpaceHorizons.LOGGER.info(TAG + "{}: DH recebeu projeção roll {} graus, vista roll {} graus ({} quadros do DH)", name, f(dhProjRoll), f(dhViewRoll), dhFrames);
         net.minecraft.client.Screenshot.grab(mc.gameDirectory, "autotest_" + name + ".png", mc.gameRenderer.mainRenderTarget(), 1, msg -> { });
         if ("1P".equals(tag) && mode <= 1) {
             haloStep(mc, name, mode, bobTicks < ticks);

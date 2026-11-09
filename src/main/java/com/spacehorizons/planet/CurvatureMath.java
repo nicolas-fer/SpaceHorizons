@@ -2,7 +2,7 @@ package com.spacehorizons.planet;
 
 /**
  * Projeção esférica exata, espelho em Java de assets/spacehorizons/shaders/include/curvature.glsl.
- * Chunks, LODs do DH e qualquer código de CPU (colisão visual, picking) devem usar esta mesma fórmula.
+ * Chunks, a faixa de LOD e qualquer código de CPU (colisão visual, picking) devem usar esta mesma fórmula.
  *
  * Entrada: posição relativa à câmera num mundo plano. A câmera está sobre o ponto tangente da esfera,
  * a camAlt blocos acima do nível do mar. Saída: posição relativa à câmera depois de "dobrar" o mundo.

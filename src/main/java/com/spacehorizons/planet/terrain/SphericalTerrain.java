@@ -12,7 +12,7 @@ import com.spacehorizons.planet.geometry.WorldShape;
  * Relevo de um planeta esférico. O ruído é amostrado na esfera unitária, não em (x, z) plano,
  * então o terreno é periódico em X por construção e não há costura nem distorção nos polos.
  *
- * Java puro e sem estado mutável: pode ser chamado de várias threads (o DH faz isso).
+ * Java puro e sem estado mutável: pode ser chamado de várias threads (os workers da faixa de LOD fazem isso).
  * Custo: ~15 avaliações de ruído por coluna quando surfaceHeight e surfaceType são chamados juntos.
  */
 public final class SphericalTerrain implements PlanetTerrain {

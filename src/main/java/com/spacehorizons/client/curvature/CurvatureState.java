@@ -34,7 +34,7 @@ public final class CurvatureState {
 
     /**
      * Alcance mínimo das nuvens vanilla num planeta, em chunks (128 = 2.048 blocos, o máximo da opção do vanilla
-     * e o valor padrão do atributo cloud_fog_end_distance). Sem as nuvens planas do DH, é o que cobre o céu.
+     * e o valor padrão do atributo cloud_fog_end_distance). São as nuvens que cobrem o céu do planeta.
      */
     public static final int PLANET_CLOUD_RANGE_CHUNKS = 128;
 

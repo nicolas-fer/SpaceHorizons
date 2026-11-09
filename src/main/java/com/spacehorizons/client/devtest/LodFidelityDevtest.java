@@ -5,10 +5,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-import com.seibel.distanthorizons.api.DhApi;
-import com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper;
-import com.seibel.distanthorizons.api.objects.DhApiResult;
-import com.seibel.distanthorizons.api.objects.data.DhApiTerrainDataPoint;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.planet.PlanetTerrain;
 import com.spacehorizons.planet.PlanetTerrains;
@@ -19,8 +15,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
- * Medida do autoteste {@code lod}: numa grade em volta do jogador, compara a altura de longe com a verdadeira (a do gerador de chunks, sem gerar chunks), para a superfície que o DH
- * guardou e para o mapa do planeta. A superfície inclui a água, como a vista de longe. Só mede: decide se a superfície bruta do DH serve ou se precisa de gerador próprio.
+ * Medida do autoteste {@code lod}: numa grade em volta do jogador, compara a altura de longe com a verdadeira (a do gerador de chunks, sem gerar chunks), para o terreno do planeta
+ * (mapa e tiles), a fonte do LOD. A superfície inclui a água, como a vista de longe.
  */
 final class LodFidelityDevtest {
     private static final String TAG = "[AUTOTEST] LOD ";
@@ -28,11 +24,10 @@ final class LodFidelityDevtest {
     private LodFidelityDevtest() {
     }
 
-    /** Mede uma grade de {@code n} x {@code n} pontos, com {@code spacing} blocos entre eles, centrada no jogador. Roda num thread próprio: a leitura do DH pode ir ao banco, e o tick não pode parar por causa da medida. */
+    /** Mede uma grade de {@code n} x {@code n} pontos, com {@code spacing} blocos entre eles, centrada no jogador. Roda num thread próprio: o tick não pode parar por causa da medida. */
     static void measure(Minecraft mc, String label, int n, int spacing) {
         int cx = mc.player.getBlockX();
         int cz = mc.player.getBlockZ();
-        java.util.function.IntBinaryOperator dhTop = net.neoforged.fml.ModList.get().isLoaded("distanthorizons") ? Dh.reader() : (x, z) -> Integer.MIN_VALUE;
         var server = mc.getSingleplayerServer();
         var dimension = mc.level.dimension();
         Thread thread = new Thread(() -> {
@@ -41,26 +36,16 @@ final class LodFidelityDevtest {
             int sea = Planets.EARTH.seaLevel();
             var generator = level.getChunkSource().getGenerator();
             var random = level.getChunkSource().randomState();
-            List<Integer> dhErrors = new ArrayList<>();
             List<Integer> mapErrors = new ArrayList<>();
-            int missing = 0;
             for (int i = 0; i < n; i++) {
                 for (int j = 0; j < n; j++) {
                     int x = cx + (i - n / 2) * spacing;
                     int z = cz + (j - n / 2) * spacing;
                     int real = generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random) - 1;
                     mapErrors.add(Math.max(map.surfaceHeight(x, z), sea) - real);
-                    int top = dhTop.applyAsInt(x, z);
-                    if (top == Integer.MIN_VALUE) {
-                        missing++;
-                    } else {
-                        // o repositório do DH já devolve o Y absoluto (medido: com a conversão de minY o erro era 64 em toda a grade)
-                        dhErrors.add(top - 1 - real);
-                    }
                 }
             }
-            SpaceHorizons.LOGGER.info("{}{}: grade {}x{} a cada {} blocos | DH {} | sem dado no DH {} | mapa {}", TAG, label, n, n, spacing, summary(dhErrors), missing,
-                    summary(mapErrors));
+            SpaceHorizons.LOGGER.info("{}{}: grade {}x{} a cada {} blocos | mapa {}", TAG, label, n, n, spacing, summary(mapErrors));
         }, "SpaceHorizons-LodFidelity");
         thread.setDaemon(true);
         thread.start();
@@ -106,26 +91,6 @@ final class LodFidelityDevtest {
         }, "SpaceHorizons-LodRate");
         thread.setDaemon(true);
         thread.start();
-    }
-
-    /** Leitura do DH à parte: esta classe só carrega com o DH presente. O topo não-ar da coluna, em Y absoluto, ou {@code Integer.MIN_VALUE} sem dado. */
-    private static final class Dh {
-        static java.util.function.IntBinaryOperator reader() {
-            IDhApiLevelWrapper wrapper = DhApi.Delayed.worldProxy.getSinglePlayerLevel();
-            var cache = DhApi.Delayed.terrainRepo.createSoftCache();
-            return (x, z) -> {
-                DhApiResult<DhApiTerrainDataPoint[]> column = DhApi.Delayed.terrainRepo.getColumnDataAtBlockPos(wrapper, x, z, cache);
-                int top = Integer.MIN_VALUE;
-                if (column != null && column.success && column.payload != null) {
-                    for (DhApiTerrainDataPoint point : column.payload) {
-                        if (point != null && !point.blockStateWrapper.isAir() && point.topYBlockPos > top) {
-                            top = point.topYBlockPos;
-                        }
-                    }
-                }
-                return top;
-            };
-        }
     }
 
     /** Erro de altura em blocos: mediana e percentil 90 do valor absoluto, e os extremos com sinal (positivo: a vista de longe está acima do real). */

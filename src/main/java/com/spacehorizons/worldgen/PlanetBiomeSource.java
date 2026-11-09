@@ -25,7 +25,7 @@ import net.minecraft.world.level.biome.Climate;
 /**
  * Bioma por coluna a partir do SurfaceType do terreno. Os biomas vêm do datapack
  * (mapa "biomes" do world preset), que deve espelhar a paleta do planeta (SurfacePalette.biome, os "biome" de
- * {@code data/spacehorizons/planet/<id>.json}): assim o chunk e o LOD do DH têm a mesma cor (um teste confere).
+ * {@code data/spacehorizons/planet/<id>.json}): assim o chunk e a faixa de LOD têm a mesma cor (um teste confere).
  * As coordenadas de quart (4 blocos) são convertidas para bloco e passam por wrapX.
  */
 public final class PlanetBiomeSource extends BiomeSource {

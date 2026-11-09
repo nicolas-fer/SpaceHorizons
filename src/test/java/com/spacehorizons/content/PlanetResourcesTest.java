@@ -25,7 +25,7 @@ import com.spacehorizons.planet.spec.SurfaceSpec;
 
 /**
  * Os parâmetros de planeta e os dados do jogo que dependem deles têm de bater: o world preset mapeia cada papel da paleta ao
- * mesmo bioma que o DH usa, e o tipo de dimensão (e o bioma) aplica as cores de céu e neblina e as nuvens declaradas.
+ * mesmo bioma que a faixa de LOD usa, e o tipo de dimensão (e o bioma) aplica as cores de céu e neblina e as nuvens declaradas.
  */
 class PlanetResourcesTest {
     private static final String DATA = "data/" + SpaceHorizons.MODID + "/";

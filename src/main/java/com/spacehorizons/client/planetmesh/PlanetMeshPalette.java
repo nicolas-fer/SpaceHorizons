@@ -14,7 +14,7 @@ import net.minecraft.resources.Identifier;
 
 /**
  * Cores da malha orbital de um planeta. A terra vem da paleta do planeta: a cor declarada para o papel nos parâmetros dele
- * ou, sem ela, a cor de mapa do bloco de topo (a mesma fonte de chunks e DH, então não há salto de tom); a água vem dos
+ * ou, sem ela, a cor de mapa do bloco de topo (a mesma fonte de chunks e faixa de LOD, então não há salto de tom); a água vem dos
  * parâmetros da água, porque o topo do OCEAN na paleta é o fundo de areia.
  *
  * Também usada pelos corpos vistos de fora (client/space), para a cor ser a mesma. Só chamar depois que os blocos estão
@@ -61,7 +61,7 @@ public final class PlanetMeshPalette {
             int declared = surface.declaredColor(type);
             int color = declared >= 0 ? declared : surface.top(type).getBlock().defaultMapColor().col;
             if (declared < 0 && type == SurfaceType.FOREST) {
-                // floresta: mesmo bloco de topo da planície, mas o DH mostra mais escura por causa das copas
+                // floresta: mesmo bloco de topo da planície, mas de longe aparece mais escura por causa das copas
                 color = scale(color, 0.75);
             }
             land[type.ordinal()] = color;

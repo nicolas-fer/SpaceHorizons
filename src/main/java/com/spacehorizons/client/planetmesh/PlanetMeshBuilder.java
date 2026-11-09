@@ -24,7 +24,7 @@ final class PlanetMeshBuilder {
     /** Posição (3 floats) + cor RGBA8 = DefaultVertexFormat.POSITION_COLOR. */
     static final int VERTEX_BYTES = 16;
 
-    /** O que construir: a câmera de construção, o alcance de chunks/DH (blocos) e o desenho da grade. */
+    /** O que construir: a câmera de construção, o alcance de chunks e faixa de LOD (blocos) e o desenho da grade. */
     record Request(PlanetDefinition planet, double camX, double camY, double camZ, double nearRadius,
             PlanetMeshGeometry.Layout layout, PlanetMeshGeometry.Palette palette) {
     }

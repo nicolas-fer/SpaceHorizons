@@ -2,7 +2,7 @@ package com.spacehorizons.rocket;
 
 /**
  * "Voo rápido" do piloto (lógica pura): acima de {@link #ENTER_SPEED} blocos/tick em relação ao chão o cliente do piloto
- * reduz a distância de visão e de simulação e pausa a geração de LOD do Distant Horizons (a 25 b/tick o gerador já não
+ * reduz a distância de visão e de simulação (a 25 b/tick a geração de chunks já não
  * acompanha e o tick do servidor chega a ~1 s); abaixo de {@link #EXIT_SPEED} tudo volta ao que o jogador tinha. A diferença
  * entre as duas velocidades é a histerese: o piloto freando perto do limite não liga e desliga a cada tick.
  *

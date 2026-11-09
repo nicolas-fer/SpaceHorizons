@@ -40,7 +40,7 @@ displayName="${mod_name}" #mandatory
 
 # The description text for the mod (multi line!) (#mandatory)
 description='''
-Espaço contínuo: planetas curvos, órbita e viagem interplanetária integrados ao Distant Horizons.
+Espaço contínuo: planetas curvos, órbita e viagem interplanetária.
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.
@@ -55,11 +55,6 @@ config="${mod_id}.travel.mixins.json"
 [[mixins]]
 config="${mod_id}.sodium.mixins.json"
 requiredMods=["sodium"]
-
-# Borda do Distant Horizons sobre a malha do planeta: este config só é carregado se o mod "distanthorizons" estiver presente.
-[[mixins]]
-config="${mod_id}.dh.mixins.json"
-requiredMods=["distanthorizons"]
 
 # The [[accessTransformers]] block allows you to declare where your AT file is.
 # If this block is omitted, a fallback attempt will be made to load an AT from META-INF/accesstransformer.cfg
@@ -99,13 +94,6 @@ requiredMods=["distanthorizons"]
 # stop your mod loading on the server for example.
 #[features.${mod_id}]
 #openGLVersion="[3.2,)"
-
-[[dependencies.${mod_id}]]
-    modId="distanthorizons"
-    type="optional"
-    versionRange="[3.3,)"
-    ordering="AFTER"
-    side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="sodium"

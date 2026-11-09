@@ -38,14 +38,13 @@ import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.resources.Identifier;
-import net.neoforged.fml.ModList;
 
 import org.joml.Matrix4f;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
 
 /**
- * Desenha a faixa de LOD: o terreno entre os chunks e a malha orbital, no lugar que era do DH. Fica no plano da dimensão e usa a mesma curva dos chunks ({@code curvature.glsl}), e altura e cor vêm de {@link
+ * Desenha a faixa de LOD: o terreno entre os chunks e a malha orbital. Fica no plano da dimensão e usa a mesma curva dos chunks ({@code curvature.glsl}), e altura e cor vêm de {@link
  * PlanetMeshGeometry#shadeVertex}, como na malha. Desenha depois da malha e antes dos chunks, na profundidade dela: o depth principal fica intocado, então qualquer chunk carregado cobre a faixa.
  */
 final class LodBandRenderer {
@@ -104,11 +103,6 @@ final class LodBandRenderer {
     private LodBandRenderer() {
     }
 
-    /** A faixa existe no lugar do DH: com ele instalado, quem desenha esta região é ele. */
-    static boolean active() {
-        return !ModList.get().isLoaded("distanthorizons");
-    }
-
     static double radius(PlanetDefinition planet) {
         return Math.min(MAX_RADIUS, MAX_RADIUS_FRACTION * planet.radius());
     }
@@ -139,7 +133,7 @@ final class LodBandRenderer {
     }
 
     void render(LevelRenderState state) {
-        if (disabled || !active()) {
+        if (disabled) {
             return;
         }
         try {

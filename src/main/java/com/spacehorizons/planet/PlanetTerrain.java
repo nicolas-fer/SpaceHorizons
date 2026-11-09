@@ -1,7 +1,7 @@
 package com.spacehorizons.planet;
 
 /**
- * Fonte única de verdade do relevo visto de longe. Chunks, LODs do DH, a malha orbital e os corpos vistos do espaço
+ * Fonte única de verdade do relevo visto de longe. Chunks, a faixa de LOD, a malha orbital e os corpos vistos do espaço
  * consultam esta interface, por isso as implementações devem ser determinísticas, thread-safe e baratas
  * (são chamadas de várias threads, para milhões de colunas).
  *

@@ -39,7 +39,7 @@ import org.joml.Matrix4fc;
  * a interseção do raio da câmera com a casca da atmosfera (centro em (0, -(R + altitude), 0) relativo
  * à câmera, o mesmo mapeamento da curvatura) e soma um espalhamento de Rayleigh aproximado.
  *
- * Desenha logo depois do céu e antes do terreno: o planeta (chunks, LODs do DH, malha orbital)
+ * Desenha logo depois do céu e antes do terreno: o planeta (chunks, faixa de LOD, malha orbital)
  * cobre o que está na frente, e o halo fica visível em volta da silhueta.
  */
 final class AtmosphereLimbRenderer {

@@ -1,14 +1,9 @@
 package com.spacehorizons.client.atmosphere;
 
 import com.spacehorizons.client.space.BodyClient;
-import com.spacehorizons.dh.DhFogConfig;
 import com.spacehorizons.planet.atmosphere.AtmosphereModel;
 
-import net.minecraft.client.Minecraft;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -18,7 +13,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.joml.Matrix4fc;
 
 /**
- * Entrada da atmosfera por altitude: neblina vanilla e do DH, cor do céu, estrelas e o brilho do limbo.
+ * Entrada da atmosfera por altitude: neblina vanilla, cor do céu, estrelas e o brilho do limbo.
  * Chamar {@link #init} uma vez a partir do construtor do mod de cliente.
  */
 public final class AtmosphereClient {
@@ -38,11 +33,6 @@ public final class AtmosphereClient {
 
         // corpos no céu (Lua, Terra vista de fora) e a lua vanilla escondida: o mesmo ponto de entrada do cliente
         BodyClient.init(modEventBus);
-
-        if (ModList.get().isLoaded("distanthorizons")) {
-            NeoForge.EVENT_BUS.addListener(AtmosphereClient::onClientTick);
-            NeoForge.EVENT_BUS.addListener(AtmosphereClient::onLoggingOut);
-        }
     }
 
     /**
@@ -54,18 +44,5 @@ public final class AtmosphereClient {
             double visibility) {
         AtmosphereLimbRenderer.drawShell(slot + 1, invView, centerX, centerY, centerZ, radius, thickness, baseAltitude, model,
                 sunX, sunY, sunZ, visibility, true);
-    }
-
-    /** Com um mundo aberto a neblina do DH fica desligada; sem mundo, volta a config do usuário. */
-    private static void onClientTick(ClientTickEvent.Post event) {
-        if (Minecraft.getInstance().level == null) {
-            DhFogConfig.restore();
-            return;
-        }
-        DhFogConfig.disable();
-    }
-
-    private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
-        DhFogConfig.restore();
     }
 }

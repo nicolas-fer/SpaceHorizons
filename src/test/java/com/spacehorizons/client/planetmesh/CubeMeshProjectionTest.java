@@ -139,8 +139,8 @@ class CubeMeshProjectionTest {
 
     @Test
     void slipOfTheCubeIsHalfOfTheCylindersWorstCase() {
-        // deslizamento: distância entre onde a carta azimutal (a de chunks e DH) e a fixa (a esfera) põem o terreno, como fração do
-        // arco até o vértice, no pior ponto da calota visível (da borda do alcance do DH ao horizonte da altitude)
+        // deslizamento: distância entre onde a carta azimutal (a de chunks e da faixa de LOD) e a fixa (a esfera) põem o terreno, como fração do
+        // arco até o vértice, no pior ponto da calota visível (da borda do alcance da faixa de LOD ao horizonte da altitude)
         double[] altitudes = {1_000.0, 5_000.0, 15_000.0};
         StringBuilder report = new StringBuilder("\nDESLIZAMENTO (fração do arco; pior ponto da calota entre 2.048 blocos e o horizonte)\n");
         double worstCube = 0.0;
@@ -236,7 +236,7 @@ class CubeMeshProjectionTest {
 
     @Test
     void gapBetweenMeshAndChunksIsZeroInsideTheNearRadius() {
-        // dentro do alcance de chunks/DH o peso é 0: a malha amostra exatamente o ponto do plano que o chunk mostra (vão horizontal 0)
+        // dentro do alcance de chunks e faixa de LOD o peso é 0: a malha amostra exatamente o ponto do plano que o chunk mostra (vão horizontal 0)
         double near = 2_048.0;
         double[] xz = new double[2];
         for (double[] cam : cameras()) {
