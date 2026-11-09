@@ -68,6 +68,14 @@ public final class RocketPilot {
     }
 
     /**
+     * O foguete pilotado está chegando a outro mundo e ainda não apareceu (ou não está pronto) neste cliente? Nesses ticks o piloto não está sentado em nada,
+     * mas o voo continua: quem reage ao fim da pilotagem (o voo rápido) deve esperar.
+     */
+    public static boolean arriving() {
+        return lastRocket != null && Minecraft.getInstance().level != lastRocketLevel;
+    }
+
+    /**
      * O piloto trocou de dimensão e o foguete ainda não está pronto neste cliente (cerca de 70 ms)? Enquanto isso o desenho do mundo fica parado no último quadro.
      */
     public static boolean holdFrameForArrival() {

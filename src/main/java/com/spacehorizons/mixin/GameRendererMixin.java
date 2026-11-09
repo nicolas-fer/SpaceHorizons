@@ -33,12 +33,22 @@ abstract class GameRendererMixin {
     @Shadow
     public abstract GameRenderState gameRenderState();
 
-    /** O foguete ainda chegando ao mundo novo: sem o assento dele a câmera aponta para outro lado. O alvo principal segue com o último quadro. */
+    /**
+     * O foguete ainda chegando ao mundo novo: sem o assento dele a câmera aponta para outro lado. O mundo não é desenhado e o alvo principal, que o vanilla
+     * já limpou, recebe de volta o último mundo guardado ({@link com.spacehorizons.client.rocket.ArrivalFrame}).
+     */
     @Inject(method = "renderLevel", at = @At("HEAD"), cancellable = true)
     private void spacehorizons$holdArrival(CallbackInfo ci) {
         if (com.spacehorizons.client.rocket.RocketPilot.holdFrameForArrival()) {
+            com.spacehorizons.client.rocket.ArrivalFrame.restore(net.minecraft.client.Minecraft.getInstance());
             ci.cancel();
         }
+    }
+
+    /** Fim do desenho do mundo, antes do HUD: guarda o quadro para a espera da chegada. */
+    @Inject(method = "renderLevel", at = @At("RETURN"))
+    private void spacehorizons$saveArrivalFrame(CallbackInfo ci) {
+        com.spacehorizons.client.rocket.ArrivalFrame.save(net.minecraft.client.Minecraft.getInstance());
     }
 
     @Inject(method = "renderLevel", at = @At("HEAD"))

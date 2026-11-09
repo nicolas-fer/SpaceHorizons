@@ -43,7 +43,11 @@ public final class FastFlightClient {
     @SubscribeEvent
     static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (!RocketPilot.isPiloting()) {
+        if (!RocketPilot.isPiloting() || RocketPilot.arriving()) {
+            if (RocketPilot.arriving()) {
+                // troca de dimensão com o foguete a caminho: restaurar e reduzir de novo recarregaria todos os chunks duas vezes no quadro da troca
+                return;
+            }
             FLIGHT.reset();
             restore(mc);
             return;

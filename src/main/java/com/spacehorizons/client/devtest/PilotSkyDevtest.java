@@ -164,6 +164,7 @@ final class PilotSkyDevtest {
 
     /** Liga a medição (limpa as amostras). */
     static void start(Minecraft mc) {
+        lookAtStart = mc.player == null ? null : new float[] {mc.player.getYRot(), mc.player.getXRot()};
         FRAMES.clear();
         SERVER.clear();
         CLIENT.clear();
@@ -491,9 +492,15 @@ final class PilotSkyDevtest {
         return "n=" + v.length + " média " + f(mean) + " mín " + f(v[0]) + " máx " + f(v[v.length - 1]) + " graus por tick";
     }
 
+    /** O olhar livre do jogador (yaw, pitch) no começo da medição: se mudar, a vista girou por causa do olhar, não do foguete. */
+    private static float @org.jspecify.annotations.Nullable [] lookAtStart;
+
     /** Fim da medição de uma câmera ({@code label}: "1p" ou "3p"): analisa, registra e confere. */
     static void evaluate(Minecraft mc, String label) {
         active = false;
+        if (lookAtStart != null && mc.player != null) {
+            SpaceHorizons.LOGGER.info(TAG + "{}: olhar livre do jogador: yaw {} -> {}, pitch {} -> {}", label, f(lookAtStart[0]), f(mc.player.getYRot()), f(lookAtStart[1]), f(mc.player.getXRot()));
+        }
         List<Frame> frames = new ArrayList<>(FRAMES);
         int n = frames.size();
         SpaceHorizons.LOGGER.info(TAG + "{}: {} quadros medidos a ~30/s; atitude do servidor: {}; atitude recebida pelo cliente: {}", label, n, stats(SERVER), stats(CLIENT));

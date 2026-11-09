@@ -3729,6 +3729,10 @@ public final class AutoTest {
         if (!windowPrepared) {
             prepareWindow(mc);
         }
+        if (mc.mouseHandler.isMouseGrabbed()) {
+            // o mouse de quem usa o PC durante o teste não pode girar o jogador: o olhar livre do piloto é o yaw/pitch dele, e o pilotsky reprovava sem defeito
+            mc.mouseHandler.releaseMouse();
+        }
         if (mc.gui.screen() instanceof AccessibilityOnboardingScreen) {
             // pasta de jogo nova (sem options.txt): a tela de acessibilidade da primeira execução fica na frente do
             // menu e o roteiro esperaria para sempre; prepareClientTest já grava a opção, isto é só a rede de segurança
