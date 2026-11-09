@@ -20,24 +20,22 @@ import com.spacehorizons.space.flight.Zones;
  *       dela sobre o terreno (1.200 na Terra) e com velocidade horizontal {@code ≤ ENTER_MAX_HORIZONTAL}; ou à força,
  *       qualquer que seja a velocidade, a {@link #FORCE_ENTER_FRACTION} dela (600 na Terra): dali o piloto ainda tem
  *       segundos para frear e os chunks à frente já foram pedidos.</li>
- *   <li><b>Sair</b> da dimensão do planeta antes da altitude de saída quando a horizontal passa de
- *       {@link #LEAVE_MIN_HORIZONTAL} e o foguete está acima de {@link #LEAVE_MIN_ALTITUDE_FRACTION} da altitude de saída E
- *       de {@link #LEAVE_HEIGHT_FACTOR} vezes a altura de entrada sobre o terreno (1.500 na Terra), para o foguete que acabou
- *       de entrar à força, rápido, não sair na hora. Os 40 de sair contra os 25 de entrar são a histerese em velocidade.</li>
+ *   <li><b>Sair</b> da dimensão do planeta, em qualquer velocidade, acima de {@link #LEAVE_MIN_ALTITUDE_FRACTION} da altitude de
+ *       saída E de {@link #LEAVE_HEIGHT_FACTOR} vezes a altura de entrada sobre o terreno (1.500 na Terra, ~800 em Marte): acima
+ *       disso, ficar na dimensão do planeta só pede chunks por onde o foguete passa e o faz parar no ar esperando por eles. A diferença
+ *       para a altura de entrada é a histerese. A altitude de saída de {@link Zones} continua como limite absoluto.</li>
  * </ul>
  */
 public final class ZoneSwitch {
     /** Velocidade horizontal (blocos/tick, métrica local relativa ao chão) máxima para ENTRAR na dimensão do planeta sem ser à força. */
     public static final double ENTER_MAX_HORIZONTAL = 25.0;
-    /** Velocidade horizontal acima da qual o foguete SAI da dimensão do planeta antes da altitude de saída. */
-    public static final double LEAVE_MIN_HORIZONTAL = 40.0;
     /** Fração da altitude de saída abaixo da qual a saída antecipada nunca acontece (decolagem e subida baixa). */
     public static final double LEAVE_MIN_ALTITUDE_FRACTION = 0.2;
     /** Fração da altitude de entrada ({@link Zones#enterAltitude}) sobre o terreno em que a entrada devagar acontece (4.000 vira 1.200 na Terra). */
     public static final double ENTER_HEIGHT_FRACTION = 0.3;
     /** Fração da altitude de entrada sobre o terreno em que a entrada é forçada, qualquer que seja a velocidade (600 na Terra). */
     public static final double FORCE_ENTER_FRACTION = 0.15;
-    /** Múltiplo da altura de entrada sobre o terreno acima do qual a saída antecipada vale (histerese em altura). */
+    /** Múltiplo da altura de entrada sobre o terreno acima do qual o foguete sai (histerese em altura). */
     public static final double LEAVE_HEIGHT_FACTOR = 1.25;
     /** Múltiplo de {@link #ENTER_MAX_HORIZONTAL} até o qual vale pré-carregar a dimensão do planeta (ver {@link #shouldPreload}). */
     public static final double PRELOAD_SPEED_FACTOR = 2.0;
@@ -60,7 +58,7 @@ public final class ZoneSwitch {
         return FORCE_ENTER_FRACTION * Zones.enterAltitude(planet);
     }
 
-    /** Altura sobre o terreno acima da qual a saída antecipada (voo rápido) vale. */
+    /** Altura sobre o terreno acima da qual o foguete sai para o espaço. */
     public static double leaveHeight(PlanetDefinition planet) {
         return LEAVE_HEIGHT_FACTOR * enterHeight(planet);
     }
@@ -76,14 +74,14 @@ public final class ZoneSwitch {
         return heightAboveTerrain <= enterHeight(planet) && horizontalSpeed <= ENTER_MAX_HORIZONTAL;
     }
 
-    /** A parte barata da saída antecipada (não precisa do terreno): alto o bastante e rápido. */
-    public static boolean mayLeaveEarly(PlanetDefinition planet, double altitude, double horizontalSpeed) {
-        return altitude >= LEAVE_MIN_ALTITUDE_FRACTION * Zones.exitAltitude(planet) && horizontalSpeed > LEAVE_MIN_HORIZONTAL;
+    /** A parte barata da saída antecipada (não precisa do terreno): alto o bastante. */
+    public static boolean mayLeaveEarly(PlanetDefinition planet, double altitude) {
+        return altitude >= LEAVE_MIN_ALTITUDE_FRACTION * Zones.exitAltitude(planet);
     }
 
-    /** O foguete que está na dimensão do planeta deve sair para o espaço antes da altitude de saída (voo rápido e alto sobre o terreno)? */
-    public static boolean shouldLeaveEarly(PlanetDefinition planet, double altitude, double heightAboveTerrain, double horizontalSpeed) {
-        return mayLeaveEarly(planet, altitude, horizontalSpeed) && heightAboveTerrain >= leaveHeight(planet);
+    /** O foguete que está na dimensão do planeta deve sair para o espaço antes da altitude de saída (alto sobre o nível do mar e sobre o terreno)? */
+    public static boolean shouldLeaveEarly(PlanetDefinition planet, double altitude, double heightAboveTerrain) {
+        return mayLeaveEarly(planet, altitude) && heightAboveTerrain >= leaveHeight(planet);
     }
 
     /**

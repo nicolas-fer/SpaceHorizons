@@ -154,7 +154,7 @@ class FlightMachineTest {
         assertNull(r.next().zoneBody());
         // o destino é a posição absoluta: espaço (sx = r) vira y = sx + 20000 da dimensão de espaço
         double radius = Planets.EARTH.radius();
-        assertEquals(20_000.0 + radius + 5_000.0, r.local().y(), 400.0);
+        assertEquals(20_000.0 + radius + ZoneSwitch.leaveHeight(Planets.EARTH), r.local().y(), 400.0);
         // em órbita acima, o passo seguinte continua no espaço, sem nova troca
         Result next = step(r.next(), thrust(0.0), landed, new Quaterniond(), ALL);
         assertEquals(Event.NONE, next.event());
@@ -282,11 +282,11 @@ class FlightMachineTest {
     }
 
     @Test
-    void aFastAscentLeavesThePlanetDimensionEarlyButASlowOrLowOneDoesNot() {
+    void anAscentLeavesThePlanetDimensionEarlyAtAnySpeedButALowOneDoesNot() {
         Result fast = step(flyingFast(1_500.0, 60.0), thrust(0.0), onThePad(SolarSystem.EARTH), new Quaterniond(), ALL);
         assertEquals(Event.LEAVE_ZONE, fast.event());
         assertNull(fast.next().zoneBody());
-        assertEquals(Event.NONE, step(flyingFast(1_500.0, 30.0), thrust(0.0), onThePad(SolarSystem.EARTH), new Quaterniond(), ALL).event(), "devagar");
+        assertEquals(Event.LEAVE_ZONE, step(flyingFast(1_500.0, 5.0), thrust(0.0), onThePad(SolarSystem.EARTH), new Quaterniond(), ALL).event(), "devagar também");
         assertEquals(Event.NONE, step(flyingFast(600.0, 60.0), thrust(0.0), onThePad(SolarSystem.EARTH), new Quaterniond(), ALL).event(), "baixo");
         assertEquals(Event.NONE, step(flyingFast(1_500.0, 60.0), thrust(0.0), onThePad(SolarSystem.EARTH), new Quaterniond(), NO_SPACE).event(),
                 "sem dimensão de espaço");
@@ -294,13 +294,14 @@ class FlightMachineTest {
 
     @Test
     void thereIsHysteresisBetweenLeavingEarlyAndEnteringAgain() {
-        // saiu a mais de 40 b/tick; no espaço, a 30 b/tick (entre 25 e 40) não volta, nem a 1.500 nem a 3.000
+        // saiu a 1.500 sobre o terreno; no espaço, acima da altura de entrada (1.200) não volta, em nenhuma velocidade
         for (double altitude : new double[] {1_500.0, 3_000.0}) {
             Result r = step(inSpaceAbove(altitude, 30.0, 5.0), thrust(0.0), onThePad(SolarSystem.EARTH), new Quaterniond(), ALL);
             assertEquals(Event.NONE, r.event(), "altitude " + altitude);
         }
-        assertEquals(Event.NONE, step(flyingFast(1_500.0, 30.0), thrust(0.0), onThePad(SolarSystem.EARTH), new Quaterniond(), ALL).event());
-        assertEquals(Event.LEAVE_ZONE, step(flyingFast(1_500.0, 45.0), thrust(0.0), onThePad(SolarSystem.EARTH), new Quaterniond(), ALL).event());
+        assertEquals(Event.NONE, step(inSpaceAbove(1_300.0, 5.0, 5.0), thrust(0.0), onThePad(SolarSystem.EARTH), new Quaterniond(), ALL).event());
+        // e, dentro, entre as duas alturas, não sai
+        assertEquals(Event.NONE, step(flyingFast(1_300.0, 45.0), thrust(0.0), onThePad(SolarSystem.EARTH), new Quaterniond(), ALL).event());
     }
 
     @Test

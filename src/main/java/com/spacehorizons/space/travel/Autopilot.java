@@ -348,8 +348,8 @@ public final class Autopilot {
     }
 
     /**
-     * Altitude (sobre o nível do mar) em que o piloto automático passa da dimensão do corpo para a de espaço: a mesma saída antecipada
-     * do foguete rápido ({@code ZoneSwitch.LEAVE_MIN_ALTITUDE_FRACTION} da altitude de saída, 1.000 na Terra e 250 na Lua). O piloto
+     * Altitude (sobre o nível do mar) em que o piloto automático passa da dimensão do corpo para a de espaço: o piso da saída antecipada
+     * do foguete ({@code ZoneSwitch.LEAVE_MIN_ALTITUDE_FRACTION} da altitude de saída, 1.000 na Terra e 250 na Lua). O piloto
      * automático sempre voa rápido, e é acima disso que o gerador de terreno não acompanha.
      */
     static double leaveAltitude(SolarSystem.Body body) {

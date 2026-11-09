@@ -44,24 +44,28 @@ class ZoneSwitchTest {
     }
 
     @Test
-    void leavesEarlyOnlyWhenFastHighAndWellAboveTheTerrain() {
+    void leavesEarlyOnlyWhenHighAndWellAboveTheTerrain() {
         double h = ZoneSwitch.leaveHeight(Planets.EARTH);
         assertEquals(1_500.0, h, 1e-9);
-        assertTrue(ZoneSwitch.shouldLeaveEarly(Planets.EARTH, 1_500.0, h, 41.0));
-        assertFalse(ZoneSwitch.shouldLeaveEarly(Planets.EARTH, 1_500.0, h, 40.0), "devagar não sai");
-        assertFalse(ZoneSwitch.shouldLeaveEarly(Planets.EARTH, 999.0, h, 90.0), "baixo (altitude) não sai");
-        assertFalse(ZoneSwitch.shouldLeaveEarly(Planets.EARTH, 1_500.0, h - 1.0, 90.0), "perto do terreno não sai");
-        assertTrue(ZoneSwitch.mayLeaveEarly(Planets.EARTH, 1_000.0, 41.0));
-        assertFalse(ZoneSwitch.mayLeaveEarly(Planets.EARTH, 999.0, 41.0));
+        assertTrue(ZoneSwitch.shouldLeaveEarly(Planets.EARTH, 1_500.0, h), "em qualquer velocidade");
+        assertFalse(ZoneSwitch.shouldLeaveEarly(Planets.EARTH, 999.0, h), "baixo (altitude) não sai");
+        assertFalse(ZoneSwitch.shouldLeaveEarly(Planets.EARTH, 1_500.0, h - 1.0), "perto do terreno não sai");
+        assertTrue(ZoneSwitch.mayLeaveEarly(Planets.EARTH, 1_000.0));
+        assertFalse(ZoneSwitch.mayLeaveEarly(Planets.EARTH, 999.0));
     }
 
     @Test
-    void thereIsAGapBetweenTheLeaveAndEnterSpeedsSoTheRocketDoesNotFlipFlop() {
-        assertTrue(ZoneSwitch.LEAVE_MIN_HORIZONTAL > ZoneSwitch.ENTER_MAX_HORIZONTAL);
-        for (double speed = ZoneSwitch.ENTER_MAX_HORIZONTAL + 0.5; speed <= ZoneSwitch.LEAVE_MIN_HORIZONTAL; speed += 0.5) {
-            // nesta faixa, nem sai (já está dentro) nem entra (já está fora)
-            assertFalse(ZoneSwitch.shouldLeaveEarly(Planets.EARTH, 2_000.0, 2_000.0, speed), "sair a " + speed);
-            assertFalse(ZoneSwitch.canEnter(Planets.EARTH, 1_000.0, speed), "entrar a " + speed);
+    void thereIsAGapBetweenTheLeaveAndEnterHeightsSoTheRocketDoesNotFlipFlop() {
+        for (var planet : new com.spacehorizons.planet.PlanetDefinition[] {Planets.EARTH, Planets.MARS, Planets.MOON}) {
+            double enter = ZoneSwitch.enterHeight(planet);
+            double leave = ZoneSwitch.leaveHeight(planet);
+            assertTrue(enter < leave, planet.id().toString());
+            // entre as duas, nem sai (já está dentro) nem entra devagar (já está fora)
+            double between = (enter + leave) / 2.0;
+            assertFalse(ZoneSwitch.shouldLeaveEarly(planet, com.spacehorizons.space.flight.Zones.exitAltitude(planet), between), planet.id().toString());
+            assertFalse(ZoneSwitch.canEnter(planet, between, 0.0), planet.id().toString());
+            // quem acabou de sair na altura mínima não volta na hora
+            assertFalse(ZoneSwitch.canEnter(planet, leave, 0.0), planet.id().toString());
         }
     }
 
@@ -69,10 +73,8 @@ class ZoneSwitchTest {
     void aRocketForcedInFastDoesNotLeaveRightAway() {
         // entrou à força a 600 sobre o terreno, rápido: a saída antecipada só vale acima de 1.500 sobre o terreno
         for (double height = 0.0; height < ZoneSwitch.leaveHeight(Planets.EARTH); height += 50.0) {
-            assertFalse(ZoneSwitch.shouldLeaveEarly(Planets.EARTH, 1_200.0 + height, height, 90.0), "altura " + height);
+            assertFalse(ZoneSwitch.shouldLeaveEarly(Planets.EARTH, 1_200.0 + height, height), "altura " + height);
         }
-        // e a altura em que entra (1.200, devagar) fica abaixo da em que sai (1.500, rápido): histerese em altura
-        assertTrue(ZoneSwitch.enterHeight(Planets.EARTH) < ZoneSwitch.leaveHeight(Planets.EARTH));
     }
 
     @Test

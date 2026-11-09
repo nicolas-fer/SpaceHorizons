@@ -110,6 +110,8 @@ final class BodyRenderer {
     public static volatile long diagFlips;
     public static volatile int diagMask;
     private static boolean diagHasPrevious;
+    /** Diagnóstico: por que cada corpo (índice de {@code SKY_BODIES}) não foi desenhado neste quadro: "ok", "perto" (o próprio planeta), "dentro", "pequeno", "disco", "frustum", "esfera" ou "vaga". */
+    private static final String[] diagWhy = new String[32];
 
     /**
      * Diagnóstico do autoteste do céu da nave (shipsky3p): a matriz de vista (ordem de linhas) e a escala da projeção deste quadro e o centro
@@ -142,9 +144,15 @@ final class BodyRenderer {
         if (diagHasPrevious && mask != diagMask) {
             diagFlips++;
             if (diagFlips <= 60) {
-                SpaceHorizons.LOGGER.info("[AUTOTEST] PISCA quadro {}: corpos desenhados {} -> {} (camera y={}, planeta do observador={})", diagFrames,
+                StringBuilder why = new StringBuilder();
+                for (int i = 0; i < SolarSystem.SKY_BODIES.size() && i < diagWhy.length; i++) {
+                    if (((mask ^ diagMask) >> i & 1) != 0) {
+                        why.append(' ').append(SolarSystem.SKY_BODIES.get(i).planet().id().getPath()).append('=').append(diagWhy[i]);
+                    }
+                }
+                SpaceHorizons.LOGGER.info("[AUTOTEST] PISCA quadro {}: corpos desenhados {} -> {} (camera y={}, planeta do observador={}; motivo:{})", diagFrames,
                         Integer.toBinaryString(diagMask), Integer.toBinaryString(mask), String.format(java.util.Locale.ROOT, "%.1f", camY),
-                        home == null ? "espaco" : home.planet().id().getPath());
+                        home == null ? "espaco" : home.planet().id().getPath(), why);
             }
         }
         diagHasPrevious = true;
@@ -241,25 +249,32 @@ final class BodyRenderer {
         double halfDiagonal = Math.atan(Math.hypot(1.0 / m00, 1.0 / m11));
         List<Candidate> visible = new ArrayList<>();
         SolarSystem.Body home = observer.home();
+        java.util.Arrays.fill(diagWhy, "ok");
         for (SolarSystem.Body body : SolarSystem.SKY_BODIES) {
+            int why = SolarSystem.SKY_BODIES.indexOf(body);
             // o próprio planeta só entra de longe: no primeiro quadro depois de uma troca de dimensão a malha orbital
             // do nível novo ainda está sendo construída, e a esfera (mesma geometria, cor e luz) cobre esse vão.
             // No espaço aberto (home == null) todos os corpos são "outros" e entram sempre
             if (body == home && camY - home.planet().seaLevel() < PlanetMeshProjection.altitudeStart(home.planet().radius())) {
+                diagWhy[why] = "perto";
                 continue;
             }
             BodySky.Apparent apparent = observer.apparent(body);
             if (apparent.distance() <= body.planet().radius()) {
+                diagWhy[why] = "dentro";
                 continue; // câmera dentro do corpo
             }
             if (apparent.angularRadius() < MIN_PIXEL_RADIUS * pixelAngle) {
+                diagWhy[why] = "pequeno";
                 continue;
             }
             if (isDiscPlanet(body) && body != home && (!PlanetDisc.enabled() || !spheres.contains(body))) {
+                diagWhy[why] = "disco";
                 continue; // de longe, são o disco de drawPlanetDiscs
             }
             if (!BodySky.inFrustum(apparent.x(), apparent.y(), apparent.z(), forward.x, forward.y, forward.z,
                     halfDiagonal, apparent.angularRadius())) {
+                diagWhy[why] = "frustum";
                 continue;
             }
             visible.add(new Candidate(body, apparent, body == home));
@@ -303,7 +318,8 @@ final class BodyRenderer {
         int drawn = 0;
         for (Candidate candidate : visible) {
             if (slot >= MAX_BODIES) {
-                break;
+                diagWhy[SolarSystem.SKY_BODIES.indexOf(candidate.body())] = "vaga";
+                continue;
             }
             // cada esfera é iluminada pelo sol a partir do centro dela (a direção verdadeira em Marte; a de sempre na Terra e na Lua)
             double[] lit = new double[3];
@@ -312,6 +328,8 @@ final class BodyRenderer {
                     observer)) {
                 slot++;
                 drawn |= 1 << SolarSystem.SKY_BODIES.indexOf(candidate.body());
+            } else {
+                diagWhy[SolarSystem.SKY_BODIES.indexOf(candidate.body())] = "esfera";
             }
         }
         diagRecord(drawn, camY, home);

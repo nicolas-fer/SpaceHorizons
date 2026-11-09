@@ -204,10 +204,9 @@ public final class FlightMachine {
             Local loc = FrameBridge.toDimension(zone, clockEnd, clockRate, inZone.r(), inZone.v());
             var planet = zone.planet();
             double altitude = loc.y() - planet.seaLevel();
-            double horizontal = ZoneSwitch.horizontalSpeed(loc);
-            // o terreno só é consultado quando o resto da saída antecipada (alto e rápido) já vale
-            boolean leaves = Zones.shouldLeave(planet, loc.y()) || (ZoneSwitch.mayLeaveEarly(planet, altitude, horizontal)
-                    && ZoneSwitch.shouldLeaveEarly(planet, altitude, loc.y() - zones.terrainHeight(zone, loc.x(), loc.z()), horizontal));
+            // o terreno só é consultado quando o resto da saída antecipada (alto) já vale
+            boolean leaves = Zones.shouldLeave(planet, loc.y()) || (ZoneSwitch.mayLeaveEarly(planet, altitude)
+                    && ZoneSwitch.shouldLeaveEarly(planet, altitude, loc.y() - zones.terrainHeight(zone, loc.x(), loc.z())));
             if (leaves && zones.hasSpace()) {
                 Local dest = FrameBridge.toSpaceDimension(moved.body(), clockEnd, clockRate, moved.r(), moved.v());
                 Quaterniond localAtt = AttitudeMath.stateToSpaceLocal(moved.body(), attitude, clockEnd);
