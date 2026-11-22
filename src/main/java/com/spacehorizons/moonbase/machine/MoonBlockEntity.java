@@ -242,7 +242,7 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
         return switch (kind) {
             case SOLAR_PANEL, GEOTHERMAL_GENERATOR -> generation > 0;
             case OXYGEN_GENERATOR -> status == MachineStatus.PRESSURIZED;
-            case HELIUM3_EXTRACTOR, ELECTROLYZER, LUNAR_REFINERY -> status == MachineStatus.WORKING;
+            case HELIUM3_EXTRACTOR, HELIUM3_COLLECTOR, ELECTROLYZER, LUNAR_REFINERY -> status == MachineStatus.WORKING;
             default -> false;
         };
     }
@@ -255,6 +255,7 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
             case GEOTHERMAL_GENERATOR -> changed |= tickGeothermal(level, pos);
             case OXYGEN_GENERATOR -> changed |= tickGenerator(level, pos);
             case HELIUM3_EXTRACTOR -> changed |= tickExtractor(level);
+            case HELIUM3_COLLECTOR -> changed |= tickCollector(level, pos);
             case ELECTROLYZER -> changed |= tickElectrolyzer();
             case LUNAR_REFINERY -> changed |= tickRefinery();
             default -> {
@@ -518,6 +519,66 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
         return changed;
     }
 
+    // ---- coletor de hélio-3 (D12) ----
+
+    /** Está na faixa de coleta (cache de 10 ticks) e se já foi lido. */
+    private boolean inCollectionZone;
+    private boolean zoneKnown;
+
+    /**
+     * Raspa a atmosfera de Júpiter: enquanto a nave que tem este bloco voa em órbita baixa de Júpiter ({@link HeliumCollection#collects}), o
+     * tanque interno ({@code fluidMb}) ganha hélio-3 e a energia desce. Depois empurra o hélio-3 para os motores de fusão encostados.
+     */
+    private boolean tickCollector(ServerLevel level, BlockPos pos) {
+        if (!zoneKnown || level.getGameTime() % 10 == 0) {
+            var orbit = HeliumSite.orbitOf(level, pos);
+            inCollectionZone = orbit != null && HeliumCollection.collects(orbit.body(), orbit.altitude());
+            zoneKnown = true;
+        }
+        HeliumCollection.Step step = HeliumCollection.advance(inCollectionZone, fluidMb, energy);
+        boolean changed = step.status() != status || step.gained() > 0;
+        fluidMb = step.tankMb();
+        energy = step.energy();
+        status = step.status();
+        return feedEngines(level, pos) | changed;
+    }
+
+    /** Empurra hélio-3 do tanque para os motores de fusão encostados (cada um guarda até 1.000 mB), {@link HeliumCollection#FEED_PER_TICK_MB} por tick. */
+    private boolean feedEngines(ServerLevel level, BlockPos pos) {
+        boolean moved = false;
+        for (Direction direction : Direction.values()) {
+            if (fluidMb <= 0) {
+                break;
+            }
+            BlockPos other = pos.relative(direction);
+            if (level.getBlockState(other).getBlock() instanceof com.spacehorizons.rocket.ChargedEngineBlock engine
+                    && engine.type() == com.spacehorizons.rocket.EngineType.FUSION
+                    && level.getBlockEntity(other) instanceof com.spacehorizons.rocket.EngineChargeBlockEntity be) {
+                int amount = MoonMachineMath.transfer(fluidMb, be.capacityMb() - be.chargeMb(), HeliumCollection.FEED_PER_TICK_MB);
+                if (amount > 0) {
+                    be.setCharge(be.chargeMb() + amount);
+                    fluidMb -= amount;
+                    moved = true;
+                }
+            }
+        }
+        return moved;
+    }
+
+    /** Esvazia o tanque do coletor no galão de hélio-3 (o que couber); devolve os mB que passaram. */
+    public int drainInto(ItemStack canister) {
+        if (kind != MachineKind.HELIUM3_COLLECTOR || fluidMb <= 0 || !isCanister(canister, Propellant.HELIUM3)) {
+            return 0;
+        }
+        int moved = MoonMachineMath.transfer(fluidMb, CanisterFuel.space(FuelCanisterItem.getFuel(canister)), Integer.MAX_VALUE);
+        if (moved > 0) {
+            FuelCanisterItem.setFuel(canister, FuelCanisterItem.getFuel(canister) + moved);
+            fluidMb -= moved;
+            setChanged();
+        }
+        return moved;
+    }
+
     // ---- eletrolisador ----
 
     private boolean tickElectrolyzer() {
@@ -623,6 +684,9 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
         return switch (kind) {
             case SOLAR_PANEL -> Component.translatable("message.spacehorizons.solar_panel", generation, energy, kind.capacity());
             case GEOTHERMAL_GENERATOR -> Component.translatable("message.spacehorizons.geothermal_generator", generation, energy, kind.capacity());
+            case HELIUM3_COLLECTOR -> Component.translatable("message.spacehorizons.helium3_collector",
+                    Component.translatable("message.spacehorizons.helium3_collector.status." + status.name().toLowerCase(java.util.Locale.ROOT)), fluidMb,
+                    HeliumCollection.TANK_CAPACITY_MB, energy, kind.capacity());
             case BATTERY -> Component.translatable("message.spacehorizons.battery", energy, kind.capacity());
             default -> Component.translatable("message.spacehorizons.power_cable", energy, kind.capacity());
         };

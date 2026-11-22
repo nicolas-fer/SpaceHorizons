@@ -178,6 +178,10 @@ public final class ModBlocks {
     public static final DeferredBlock<MoonBlock> HELIUM3_EXTRACTOR = registerBlockWithItem(ContentIds.HELIUM3_EXTRACTOR,
             props -> new MoonBlock(props, MachineKind.HELIUM3_EXTRACTOR), props -> props.mapColor(MapColor.METAL).strength(3.5F)
                     .sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion().lightLevel(state -> state.getValue(MoonBlock.LIT) ? 10 : 0));
+    /** D12 da F5: coletor de hélio-3 da órbita de Júpiter (vai na nave; a regra está em {@code HeliumCollection}). */
+    public static final DeferredBlock<MoonBlock> HELIUM3_COLLECTOR = registerBlockWithItem(ContentIds.HELIUM3_COLLECTOR,
+            props -> new MoonBlock(props, MachineKind.HELIUM3_COLLECTOR), props -> props.mapColor(MapColor.METAL).strength(3.5F)
+                    .sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion().lightLevel(state -> state.getValue(MoonBlock.LIT) ? 10 : 0));
     public static final DeferredBlock<MoonBlock> ELECTROLYZER = registerBlockWithItem(ContentIds.ELECTROLYZER,
             props -> new MoonBlock(props, MachineKind.ELECTROLYZER), props -> props.mapColor(MapColor.METAL).strength(3.5F)
                     .sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion().lightLevel(state -> state.getValue(MoonBlock.LIT) ? 10 : 0));

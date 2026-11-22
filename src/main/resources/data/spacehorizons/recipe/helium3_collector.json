@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "P": "spacehorizons:titanium_plate",
+    "S": "spacehorizons:steel_plate",
+    "B": "spacehorizons:basic_circuit",
+    "H": "minecraft:hopper"
+  },
+  "pattern": [
+    "PHP",
+    "SBS",
+    "PSP"
+  ],
+  "result": {
+    "id": "spacehorizons:helium3_collector"
+  },
+  "category": "misc"
+}
