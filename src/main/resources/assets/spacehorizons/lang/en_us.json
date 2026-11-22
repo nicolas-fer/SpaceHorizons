@@ -531,6 +531,14 @@
   "block.spacehorizons.salt_deposit": "Salt Deposit",
   "block.spacehorizons.geothermal_generator": "Geothermal Generator",
   "message.spacehorizons.geothermal_generator": "Geothermal generator: %s FE/t | %s / %s FE",
+  "block.spacehorizons.helium3_collector": "Helium-3 Collector",
+  "message.spacehorizons.helium3_collector": "Helium-3 collector: %s | tank %s / %s mB | %s / %s FE",
+  "message.spacehorizons.helium3_collector.status.working": "scooping Jupiter's atmosphere",
+  "message.spacehorizons.helium3_collector.status.wrong_planet": "outside low Jupiter orbit",
+  "message.spacehorizons.helium3_collector.status.no_power": "no power",
+  "message.spacehorizons.helium3_collector.status.output_full": "tank full",
+  "message.spacehorizons.helium3_collector.status.idle": "idle",
+  "jei.spacehorizons.info.helium3_collector": "Goes on a ship (the shipyard). While the ship flies in low Jupiter orbit (Jupiter's sphere of influence, altitude up to 15,000), it scoops helium-3 from the atmosphere: 2 mB per tick at 30 FE/t into a 4,000 mB internal tank. Right-click with a helium-3 canister to fill it; it also feeds fusion engines touching it. Does nothing anywhere else.",
   "death.attack.spacehorizons_radiation": "%1$s died of radiation sickness",
   "death.attack.spacehorizons_radiation.player": "%1$s died of radiation sickness while trying to escape %2$s"
 }

@@ -14,6 +14,7 @@ import com.spacehorizons.moonbase.energy.EnergyMath.Role;
  *  helium3_extractor  0 regolito (blocos da tag helium3_sources)         2 galão de hélio-3 (enche)
  *  electrolyzer       0 gelo   1 tanque de oxigênio (enche)              2 galão de hidrogênio (enche)
  *  lunar_refinery     0 gelo                                             2 galão de combustível químico (enche)
+ *  helium3_collector  (sem slot: tanque interno de hélio-3; esvazia no galão por clique e nos motores de fusão encostados)
  * </pre>
  */
 public enum MachineKind {
@@ -25,7 +26,9 @@ public enum MachineKind {
     ELECTROLYZER(ContentIds.ELECTROLYZER, Role.CONSUMER, EnergyMath.MACHINE_CAPACITY, true),
     LUNAR_REFINERY(ContentIds.LUNAR_REFINERY, Role.CONSUMER, EnergyMath.MACHINE_CAPACITY, true),
     /** F5: no fim do enum para não mudar os ordinais dos outros (o tipo é sincronizado pela posição). */
-    GEOTHERMAL_GENERATOR(ContentIds.GEOTHERMAL_GENERATOR, Role.PRODUCER, EnergyMath.PANEL_CAPACITY, false);
+    GEOTHERMAL_GENERATOR(ContentIds.GEOTHERMAL_GENERATOR, Role.PRODUCER, EnergyMath.PANEL_CAPACITY, false),
+    /** D12 da F5: coletor de hélio-3 da órbita de Júpiter (na nave; {@link HeliumCollection}). Sem menu: clique com o galão. */
+    HELIUM3_COLLECTOR(ContentIds.HELIUM3_COLLECTOR, Role.CONSUMER, EnergyMath.MACHINE_CAPACITY, false);
 
     public static final int SLOT_COUNT = 3;
     private static final MachineKind[] VALUES = values();

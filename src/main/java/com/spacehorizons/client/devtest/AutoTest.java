@@ -439,6 +439,10 @@ public final class AutoTest {
             planetContentScenario();
             return;
         }
+        if ("helium3collector".equals(ONLY)) {
+            helium3CollectorScenario();
+            return;
+        }
         if ("rochas".equals(ONLY)) {
             rochasScenario();
             return;
@@ -8874,6 +8878,32 @@ public final class AutoTest {
         step(10, mc -> EvaDevtest.checkGravity(mc, c + "H dentro de novo, a gravidade é 1", 1.0));
         step(20, mc -> {
             ShipDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * O COLETOR de hélio-3 da órbita de Júpiter (D12 da F5; {@code -PshOnly=helium3collector}): quatro naves de voo, cada uma com um coletor e uma
+     * bateria na sala da ponte, em órbita baixa de Júpiter, da Terra, de Júpiter bem acima da faixa e de Io. Só a primeira junta hélio-3 (a taxa e o
+     * gasto de energia conferem); depois o galão recebe o tanque e um motor de fusão encostado recebe o hélio-3 que sobe. Conferências no
+     * {@link Helium3CollectorDevtest}.
+     */
+    private void helium3CollectorScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(5, mc -> Helium3CollectorDevtest.checkRegistry());
+        for (int i = 0; i < 4; i++) {
+            cmd(10, "spacehorizons ship create flight");
+        }
+        step(60, Helium3CollectorDevtest::setup);
+        step(200, Helium3CollectorDevtest::checkCollecting);
+        step(5, Helium3CollectorDevtest::checkCanister);
+        step(100, Helium3CollectorDevtest::checkEngine);
+        cmd(5, "gamerule send_command_feedback true");
+        step(20, mc -> {
+            Helium3CollectorDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });

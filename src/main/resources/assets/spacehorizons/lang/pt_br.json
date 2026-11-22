@@ -531,6 +531,14 @@
   "block.spacehorizons.salt_deposit": "Depósito de Sal",
   "block.spacehorizons.geothermal_generator": "Gerador Geotérmico",
   "message.spacehorizons.geothermal_generator": "Gerador geotérmico: %s FE/t | %s / %s FE",
+  "block.spacehorizons.helium3_collector": "Coletor de Hélio-3",
+  "message.spacehorizons.helium3_collector": "Coletor de hélio-3: %s | tanque %s / %s mB | %s / %s FE",
+  "message.spacehorizons.helium3_collector.status.working": "raspando a atmosfera de Júpiter",
+  "message.spacehorizons.helium3_collector.status.wrong_planet": "fora da órbita baixa de Júpiter",
+  "message.spacehorizons.helium3_collector.status.no_power": "sem energia",
+  "message.spacehorizons.helium3_collector.status.output_full": "tanque cheio",
+  "message.spacehorizons.helium3_collector.status.idle": "parado",
+  "jei.spacehorizons.info.helium3_collector": "Vai na nave (o estaleiro). Enquanto a nave voa em órbita baixa de Júpiter (esfera de influência de Júpiter, altitude até 15.000), raspa hélio-3 da atmosfera: 2 mB por tick a 30 FE/t num tanque interno de 4.000 mB. Clique com um galão de hélio-3 para enchê-lo; também alimenta os motores de fusão encostados nele. Em qualquer outro lugar não faz nada.",
   "death.attack.spacehorizons_radiation": "%1$s morreu de doença da radiação",
   "death.attack.spacehorizons_radiation.player": "%1$s morreu de doença da radiação ao tentar escapar de %2$s"
 }
