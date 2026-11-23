@@ -4943,7 +4943,8 @@ public final class AutoTest {
         // a nave cai: o piloto da descida (ShipDescentDevtest) comanda desde que ela apareceu na overworld; aqui só se espera o fim (pouso ou batida)
         thirdPerson();
         shot(10, "sd_3_atmosfera");
-        tickerStep(5, waitFor("end", 6_000));
+        // Antes da saída antecipada: < 6.000 ticks; depois: pouso ~3 s após 6.000 ticks (~6.060 ticks)
+        tickerStep(5, waitFor("end", 7_000));
         shot(40, "sd_4_pousada");
         step(10, ShipDescentDevtest::landAndCheck);
         tickerStep(5, waitFor("sd_landed", 200));
