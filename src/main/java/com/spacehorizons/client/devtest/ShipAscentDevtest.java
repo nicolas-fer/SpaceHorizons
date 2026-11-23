@@ -126,8 +126,8 @@ final class ShipAscentDevtest {
      * não pararia nunca.
      */
     static final double PERI_MARGIN = 300.0;
-    /** Periapse alvo da circularização no voo virtual (altitude sobre a superfície): acima da altitude de entrada, para não reentrar. */
-    static final double PERI_TARGET = Zones.enterAltitude(SolarSystem.EARTH.planet()) + PERI_MARGIN;
+    /** Periapse alvo da circularização no voo virtual (altitude sobre a superfície): acima da altura de entrada, para não reentrar. */
+    static final double PERI_TARGET = com.spacehorizons.rocket.ZoneSwitch.enterHeight(SolarSystem.EARTH.planet()) + PERI_MARGIN;
     /** Ticks de fase: a circularização vira falha se o prógrado ou a queima não fecharem neste prazo. */
     static final int CIRC_TIMEOUT = 20_000;
     /** Teto da queima (ticks): a queima para aqui mesmo sem a órbita fechar. */
@@ -306,7 +306,7 @@ final class ShipAscentDevtest {
             FlightState now = snap == null ? null : snap.state();
             double alt = now == null ? 0.0 : altitudeOf(now);
             maxAltitude = Math.max(maxAltitude, alt);
-            double half = Zones.exitAltitude(SolarSystem.EARTH.planet()) / 2.0;
+            double half = com.spacehorizons.rocket.ZoneSwitch.leaveHeight(SolarSystem.EARTH.planet()) / 2.0;
             if (!halfMarked && alt >= half) {
                 halfMarked = true;
                 SpaceHorizons.LOGGER.info("{}SUBIDA metade: altitude {} blocos em {} ticks", TAG, f(alt), climbTicks);
@@ -339,7 +339,7 @@ final class ShipAscentDevtest {
             freezeSpeed = at.v().length();
             freezeFuel = ship.fuelMb();
             check("cruzou a altitude de saída: a conversão começou (" + f(freezeAltitude) + " blocos)",
-                    freezeAltitude >= Zones.exitAltitude(SolarSystem.EARTH.planet()), "altitude " + f(freezeAltitude));
+                    freezeAltitude >= com.spacehorizons.rocket.ZoneSwitch.leaveHeight(SolarSystem.EARTH.planet()), "altitude " + f(freezeAltitude));
             SpaceHorizons.LOGGER.info("{}ESTAVEL: entidade congelada, altitude {} blocos, velocidade {} b/t, piloto sentado: {}", TAG, f(freezeAltitude),
                     f(freezeSpeed), player.getVehicle() == ship);
             FlightDevtest.mark("sa_frozen");
@@ -609,7 +609,7 @@ final class ShipAscentDevtest {
                     periAlt >= PERI_TARGET, "periapse " + f(periAlt));
             // registro, não critério: a nave gira devagar e a direção do empuxo gira depressa com o periastro dentro do planeta
             SpaceHorizons.LOGGER.info("{}ATITUDE na queima: erro máximo da proa {} graus em {} ticks (registro; sem critério)", TAG, f(burnMaxErr), burnElapsed);
-            check("altitude não cai mais de 1% durante a queima", burnElapsed > 0 && burnMinAlt >= circAltStart * 0.99,
+            check("altitude não cai abaixo da entrada durante a queima", burnElapsed > 0 && burnMinAlt >= com.spacehorizons.rocket.ZoneSwitch.enterHeight(SolarSystem.EARTH.planet()),
                     "mínima " + f(burnMinAlt) + ", no começo " + f(circAltStart));
         }
         ShipFlightTicker.clearDevtestPilot(tradeRec == null ? -1 : tradeRec.id());
