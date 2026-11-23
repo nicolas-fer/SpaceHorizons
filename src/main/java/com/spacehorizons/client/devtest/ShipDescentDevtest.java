@@ -412,6 +412,9 @@ final class ShipDescentDevtest {
     private static double firstSeenDeviation = Double.NaN;
     private static double firstSeenY;
     private static double pilotLastClock = Double.NaN;
+    private static net.minecraft.world.phys.Vec3 pilotLastPos;
+    private static double pilotLastAlt = Double.NaN;
+    private static double pilotLastSpeed = Double.NaN;
 
     private static void startPilot(MinecraftServer server, RocketEntity ship) {
         if (descentPilot != null || pilotShip == ship) {
@@ -433,12 +436,25 @@ final class ShipDescentDevtest {
 
     /** Todo tick do servidor: o piloto da descida comanda a nave até a fase DONE (pouso ou batida). */
     private static void drivePilot(MinecraftServer server) {
-        if (descentPilot == null || pilotShip == null || pilotShip.isRemoved()) {
+        if (descentPilot == null || pilotShip == null) {
+            return;
+        }
+        if (pilotShip.isRemoved()) {
+            ShipAscentDevtest.check("a nave foi destruída na descida", false,
+                    "última posição " + pilotLastPos + ", altura " + f(pilotLastAlt) + ", velocidade " + f(pilotLastSpeed));
+            descentPilot = null;
+            pilotShip = null;
+            FlightDevtest.mark("end");
             return;
         }
         var snap = pilotShip.flight().snapshot();
         if (snap == null) {
             return;
+        }
+        pilotLastPos = pilotShip.position();
+        if (snap.state() != null) {
+            pilotLastAlt = snap.state().altitude();
+            pilotLastSpeed = snap.state().v().length();
         }
         double clock = SpaceClock.ticks(server.overworld());
         double rate = Double.isNaN(pilotLastClock) ? 1.0 : clock - pilotLastClock;

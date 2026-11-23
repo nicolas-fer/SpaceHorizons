@@ -4880,7 +4880,7 @@ public final class AutoTest {
         thirdPerson();
         shot(20, "sa_2_subindo");
         tickerStep(5, waitFor("sa_frozen", 6_000));
-        tickerStep(5, waitFor("sa_done", 1_200));
+        tickerStep(5, waitFor("sa_done", 6_000));
         look(20, 140f, 12f);
         shot(60, "sa_3_estaleiro");
         look(20, 0f, -70f);
@@ -4927,7 +4927,7 @@ public final class AutoTest {
         thirdPerson();
         shot(20, "sd_2_subindo");
         tickerStep(5, waitFor("sa_frozen", 6_000));
-        tickerStep(5, waitFor("sa_done", 1_200));
+        tickerStep(5, waitFor("sa_done", 6_000));
         // a desorbitação: gira para o retrógrado (devagar), queima até o momento angular da entrada e marca "sd_burned"
         step(20, ShipDescentDevtest::deorbit);
         tickerStep(5, waitFor("sd_burned", 12_000));
@@ -4943,8 +4943,7 @@ public final class AutoTest {
         // a nave cai: o piloto da descida (ShipDescentDevtest) comanda desde que ela apareceu na overworld; aqui só se espera o fim (pouso ou batida)
         thirdPerson();
         shot(10, "sd_3_atmosfera");
-        // Antes da saída antecipada: < 6.000 ticks; depois: pouso ~3 s após 6.000 ticks (~6.060 ticks)
-        tickerStep(5, waitFor("end", 7_000));
+        tickerStep(5, waitFor("end", 6_000));
         shot(40, "sd_4_pousada");
         step(10, ShipDescentDevtest::landAndCheck);
         tickerStep(5, waitFor("sd_landed", 200));
@@ -5753,7 +5752,7 @@ public final class AutoTest {
         step(10, ShipAscentDevtest::climb);
         tickerStep(5, waitFor("sa_half", 6_000));
         tickerStep(5, waitFor("sa_frozen", 6_000));
-        tickerStep(5, waitFor("sa_done", 1_200));
+        tickerStep(5, waitFor("sa_done", 6_000));
         // (a) parada em órbita, no estaleiro, com o jogador andando e virando dentro da nave
         for (net.minecraft.client.CameraType type : new net.minecraft.client.CameraType[] {net.minecraft.client.CameraType.FIRST_PERSON,
                 net.minecraft.client.CameraType.THIRD_PERSON_BACK}) {

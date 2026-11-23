@@ -127,7 +127,10 @@ final class ShipAscentDevtest {
      */
     static final double PERI_MARGIN = 300.0;
     /** Periapse alvo da circularização no voo virtual (altitude sobre a superfície): acima da altura de entrada, para não reentrar. */
-    static final double PERI_TARGET = com.spacehorizons.rocket.ZoneSwitch.enterHeight(SolarSystem.EARTH.planet()) + PERI_MARGIN;
+    static final double PERI_TARGET = Zones.enterAltitude(SolarSystem.EARTH.planet()) + PERI_MARGIN;
+    /** Apoapse alvo da re-aceleração no estaleiro após a troca antecipada (blocos de altitude). */
+    static final double REIGNITE_APO_TARGET = 8_500.0;
+    private static boolean reigniteDone;
     /** Ticks de fase: a circularização vira falha se o prógrado ou a queima não fecharem neste prazo. */
     static final int CIRC_TIMEOUT = 20_000;
     /** Teto da queima (ticks): a queima para aqui mesmo sem a órbita fechar. */
@@ -284,6 +287,10 @@ final class ShipAscentDevtest {
                     settled = true;
                     settle(server);
                 }
+                return;
+            }
+            if (!reigniteDone) {
+                reignite(server);
                 return;
             }
             circularize(server);
@@ -504,6 +511,43 @@ final class ShipAscentDevtest {
     }
 
     /**
+     * Re-acelera no voo virtual do estaleiro após a troca antecipada, usando a lei de {@link HorizontalBurn} com {@link #ASCENT_THROTTLE}
+     * até o apoapse alcançar {@link #REIGNITE_APO_TARGET} blocos de altitude, para que a circularização feche acima da entrada.
+     */
+    private static void reignite(MinecraftServer server) {
+        ShipFlightTicker.Live live = tradeRec == null ? null : ShipFlightTicker.live(tradeRec.id());
+        if (live == null) {
+            reigniteDone = true;
+            return;
+        }
+        int id = tradeRec.id();
+        double clock = SpaceClock.ticks(server.overworld());
+        FlightState st = live.state().orbit();
+        Orbit o = Orbit.of(st, clock);
+        double radius = st.body().planet().radius();
+        double apoAlt = o.bound() ? o.apoapsis() - radius : Double.POSITIVE_INFINITY;
+        if (o.bound() && apoAlt >= REIGNITE_APO_TARGET) {
+            ShipFlightTicker.applyControl(id, new RocketControlPayload(0.0F, 0.0F, 0.0F, 0.0F, (byte) 0),
+                    server.overworld().getGameTime(), true);
+            reigniteDone = true;
+            SpaceHorizons.LOGGER.info("{}REIGNITE concluído: apoapse {} blocos de altitude, v {} b/t",
+                    TAG, f(apoAlt), f(st.v().length()));
+            return;
+        }
+        if (st.fuelMb() <= 0.0) {
+            reigniteDone = true;
+            return;
+        }
+        AttitudeMath.SasMode sas = live.state().sas();
+        V3 dir = HorizontalBurn.direction(st.r(), st.v(), BodyPhysics.of(st.body()).gravityAt(st.r().length()),
+                live.stats().acceleration(st.fuelMb(), 1.0));
+        double[] c = MissionPilot.steer(live.state().attitude(), dir);
+        int flags = sas != AttitudeMath.SasMode.STABILIZE ? RocketControlPayload.FLAG_NEXT_SAS : 0;
+        ShipFlightTicker.applyControl(id, new RocketControlPayload((float) -c[0], (float) -c[1], 0.0F, (float) ASCENT_THROTTLE, (byte) flags),
+                server.overworld().getGameTime(), true);
+    }
+
+    /**
      * A circularização no voo virtual, depois da conferência de estabilidade (receita do {@link MissionPilot}): a proa aponta para a direção
      * de {@link HorizontalBurn} (horizontal, segurando a altitude), coasta até o erro de atitude ficar abaixo de {@link #CIRC_ALIGN_DEG} perto
      * do apoastro e queima com o acelerador de {@link CircularBurn#throttle} (o periastro sobe até o apoastro). Para quando a
@@ -609,7 +653,7 @@ final class ShipAscentDevtest {
                     periAlt >= PERI_TARGET, "periapse " + f(periAlt));
             // registro, não critério: a nave gira devagar e a direção do empuxo gira depressa com o periastro dentro do planeta
             SpaceHorizons.LOGGER.info("{}ATITUDE na queima: erro máximo da proa {} graus em {} ticks (registro; sem critério)", TAG, f(burnMaxErr), burnElapsed);
-            check("altitude não cai abaixo da entrada durante a queima", burnElapsed > 0 && burnMinAlt >= com.spacehorizons.rocket.ZoneSwitch.enterHeight(SolarSystem.EARTH.planet()),
+            check("altitude não cai mais de 1% durante a queima", burnElapsed > 0 && burnMinAlt >= circAltStart * 0.99,
                     "mínima " + f(burnMinAlt) + ", no começo " + f(circAltStart));
         }
         ShipFlightTicker.clearDevtestPilot(tradeRec == null ? -1 : tradeRec.id());
