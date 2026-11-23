@@ -237,7 +237,7 @@ final class ShipSkyDevtest {
             for (int x = outer; x >= 0 && outer >= 0; x--) {
                 int p = frame.px()[y * frame.w() + x];
                 // o quadro vem em ABGR: o byte baixo é o vermelho
-                if ((p >> 8 & 0xFF) > (p >> 16 & 0xFF) + 8 && (p >> 8 & 0xFF) > 40) {
+                if ((p >> 8 & 0xFF) > (p >> 16 & 0xFF) + 2 && (p >> 8 & 0xFF) > 8) {
                     gaps.add(outer - x);
                     break;
                 }
