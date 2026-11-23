@@ -9,6 +9,7 @@ import com.spacehorizons.rocket.RocketControlPayload;
 import com.spacehorizons.rocket.RocketEntity;
 import com.spacehorizons.rocket.RocketFuelTankBlockEntity;
 import com.spacehorizons.rocket.RocketPortrait;
+import com.spacehorizons.rocket.ZoneSwitch;
 import com.spacehorizons.ship.ShipAssembler;
 import com.spacehorizons.ship.ShipCensusService;
 import com.spacehorizons.ship.ShipConversions;
@@ -313,7 +314,7 @@ final class ShipAscentDevtest {
             FlightState now = snap == null ? null : snap.state();
             double alt = now == null ? 0.0 : altitudeOf(now);
             maxAltitude = Math.max(maxAltitude, alt);
-            double half = com.spacehorizons.rocket.ZoneSwitch.leaveHeight(SolarSystem.EARTH.planet()) / 2.0;
+            double half = ZoneSwitch.leaveHeight(SolarSystem.EARTH.planet()) / 2.0;
             if (!halfMarked && alt >= half) {
                 halfMarked = true;
                 SpaceHorizons.LOGGER.info("{}SUBIDA metade: altitude {} blocos em {} ticks", TAG, f(alt), climbTicks);
@@ -346,7 +347,7 @@ final class ShipAscentDevtest {
             freezeSpeed = at.v().length();
             freezeFuel = ship.fuelMb();
             check("cruzou a altitude de saída: a conversão começou (" + f(freezeAltitude) + " blocos)",
-                    freezeAltitude >= com.spacehorizons.rocket.ZoneSwitch.leaveHeight(SolarSystem.EARTH.planet()), "altitude " + f(freezeAltitude));
+                    freezeAltitude >= ZoneSwitch.leaveHeight(SolarSystem.EARTH.planet()), "altitude " + f(freezeAltitude));
             SpaceHorizons.LOGGER.info("{}ESTAVEL: entidade congelada, altitude {} blocos, velocidade {} b/t, piloto sentado: {}", TAG, f(freezeAltitude),
                     f(freezeSpeed), player.getVehicle() == ship);
             FlightDevtest.mark("sa_frozen");
