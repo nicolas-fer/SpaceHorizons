@@ -478,3 +478,11 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
 
 - `AutoTest.java`: `SATURN_PSI_MIN` ajustado de `264.0` para `258.0` (a janela real de Saturno ocorre em `psi ≈ 262°`, que era bloqueada pelo piso anterior copiado de Júpiter) e relógio inicial de `saturnTripScenario` ajustado para `205_000` (próximo da janela).
 - `./gradlew runClientTestSaturntrip -PshPreset=cube --console=plain` verde: **9/0** (`9 verificações passaram, 0 falharam`) em 13 min 15 s, entrando em órbita de Saturno (`combustível=46515.0`).
+
+## S3: resultado
+
+- `SolarSystem.java` + `Planets.java`: `TITAN_ORBIT` (`4_001_000.0` de raio, fase `220°`, μ de Saturno), `TITAN` (`BODIES`, `SKY_PLANETS`, `TREE`) e `Planets.TITAN`.
+- `Planner.java`: rota `SolarSystem.TITAN` com `EARTH_TO_SATURN` e `moonLeg(SolarSystem.TITAN)`.
+- Dados e dimensões: `planet/titan.json` (`circumference = 264832`, `gravity = 0.138`, `day_length_ticks = 1391600`, `temperature = -179.0`, `surface_density = 1.5`, `packed_ice` + `ochre_sand`/`ochre_rock`/`umber_sand`/`umber_rock`/`chalk_rock`, minérios `ice_deposit` e `ammonia_ice_ore`), `dimension_type/titan.json`, `dimension_type/titan_cube.json`, `world_preset/earth.json`, `world_preset/cube.json`, `advancement/landing_titan.json`, `en_us.json` e `pt_br.json`.
+- `PlanetCommands.java`: `/spacehorizons goto titan`.
+- Testes: `OrbitasPlanetasTest`, `SolarYieldTest`, `PlannerRotasTest`, `PlanetSpecTest`, `PlanetResourcesTest` atualizados e `./gradlew test --console=plain` verde (`BUILD SUCCESSFUL`). Autotestes `titanland`, `saturnmoon` e `rochas` (com `titan`) registrados em `AutoTest.java` e `build.gradle`.

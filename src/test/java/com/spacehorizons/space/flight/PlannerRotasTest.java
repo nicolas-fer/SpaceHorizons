@@ -40,11 +40,11 @@ class PlannerRotasTest {
     void asRotasDoPainelNaOrdemDaTeclaDeDestino() {
         List<SolarSystem.Body> targets = Planner.ROUTES.stream().map(Planner.Route::target).toList();
         assertEquals(List.of(SolarSystem.MARS, SolarSystem.VENUS, SolarSystem.MERCURY, SolarSystem.JUPITER, SolarSystem.CERES, SolarSystem.IO,
-                SolarSystem.EUROPA, SolarSystem.GANYMEDE, SolarSystem.CALLISTO, SolarSystem.SATURN), targets);
+                SolarSystem.EUROPA, SolarSystem.GANYMEDE, SolarSystem.CALLISTO, SolarSystem.SATURN, SolarSystem.TITAN), targets);
         assertEquals(Planner.ROUTES.size(), Planner.DESTINATIONS.size());
         assertSame(Planner.EARTH_TO_CERES, Planner.destinationAt(4));
         assertSame(Planner.routeAt(4).first(), Planner.destinationAt(4));
-        assertSame(Planner.routeAt(14).target(), Planner.routeAt(4).target(), "o índice dá a volta");
+        assertSame(Planner.routeAt(15).target(), Planner.routeAt(4).target(), "o índice dá a volta");
     }
 
     @Test

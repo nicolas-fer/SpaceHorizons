@@ -134,7 +134,8 @@ public final class Planner {
             new Route(SolarSystem.EUROPA, EARTH_TO_JUPITER, moonLeg(SolarSystem.EUROPA)),
             new Route(SolarSystem.GANYMEDE, EARTH_TO_JUPITER, moonLeg(SolarSystem.GANYMEDE)),
             new Route(SolarSystem.CALLISTO, EARTH_TO_JUPITER, moonLeg(SolarSystem.CALLISTO)),
-            new Route(SolarSystem.SATURN, EARTH_TO_SATURN, null));
+            new Route(SolarSystem.SATURN, EARTH_TO_SATURN, null),
+            new Route(SolarSystem.TITAN, EARTH_TO_SATURN, moonLeg(SolarSystem.TITAN)));
     /**
      * O primeiro trecho de cada rota do painel (o planejador da Terra ao planeta do sol): os campos {@code mars*} da telemetria são os dele. Para
      * uma lua é o de Júpiter; o destino final está em {@link #ROUTES}.

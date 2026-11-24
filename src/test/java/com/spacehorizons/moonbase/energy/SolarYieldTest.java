@@ -20,6 +20,8 @@ class SolarYieldTest {
         for (SolarSystem.Body moon : new SolarSystem.Body[] {SolarSystem.IO, SolarSystem.EUROPA, SolarSystem.GANYMEDE, SolarSystem.CALLISTO}) {
             assertEquals(SolarYield.forBody(SolarSystem.JUPITER), SolarYield.forBody(moon), 1.0e-12, "uma lua vale o planeta que ela orbita");
         }
+        assertEquals(0.011, SolarYield.forBody(SolarSystem.SATURN), 0.001, "1,1% em Saturno");
+        assertEquals(SolarYield.forBody(SolarSystem.SATURN), SolarYield.forBody(SolarSystem.TITAN), 1.0e-12, "Titã vale Saturno");
         assertEquals(SolarYield.MAX, SolarYield.forBody(SolarSystem.MERCURY), 1.0e-12, "Mercúrio (~667%) fica no teto de 300%");
     }
 

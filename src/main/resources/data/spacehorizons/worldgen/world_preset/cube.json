@@ -203,6 +203,25 @@
         }
       }
     },
+    "spacehorizons:titan": {
+      "type": "spacehorizons:titan_cube",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:titan",
+        "geometry": "cube",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:titan",
+          "geometry": "cube",
+          "biomes": {
+            "regolith": "spacehorizons:jovian_moon",
+            "mare": "spacehorizons:jovian_moon",
+            "highland": "spacehorizons:jovian_moon",
+            "crater_floor": "spacehorizons:jovian_moon"
+          }
+        }
+      }
+    },
     "spacehorizons:shipyard": {
       "type": "spacehorizons:shipyard",
       "generator": {

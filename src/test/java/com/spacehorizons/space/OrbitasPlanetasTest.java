@@ -108,6 +108,7 @@ class OrbitasPlanetasTest {
                 SolarSystem.childrenOf(SolarSystem.SUN));
         assertEquals(java.util.List.of(SolarSystem.IO, SolarSystem.EUROPA, SolarSystem.GANYMEDE, SolarSystem.CALLISTO),
                 SolarSystem.childrenOf(SolarSystem.JUPITER));
+        assertEquals(java.util.List.of(SolarSystem.TITAN), SolarSystem.childrenOf(SolarSystem.SATURN));
         assertEquals(java.util.List.of(SolarSystem.MOON), SolarSystem.childrenOf(SolarSystem.EARTH));
         assertEquals(java.util.List.of(), SolarSystem.childrenOf(SolarSystem.MOON));
     }
