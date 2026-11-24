@@ -257,7 +257,7 @@ public final class SoiTracker {
     }
 
     /** Centro de um planeta do sol no sistema Terra-Lua (I), relativo à Terra. */
-    private static V3 inEarthCenter(SolarSystem.Body planet, double clock) {
+    static V3 inEarthCenter(SolarSystem.Body planet, double clock) {
         double[] out = new double[3];
         Heliocentric.inEarthSystem(planet.orbit(), clock, out);
         return V3.of(out);

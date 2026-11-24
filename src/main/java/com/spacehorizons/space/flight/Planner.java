@@ -98,6 +98,12 @@ public final class Planner {
     public static final Planner EARTH_TO_CERES = new Planner(SolarSystem.EARTH, SolarSystem.CERES, 150.0, 205.0, false, 400_000.0);
 
     /**
+     * Saturno (S1 de {@code docs/PLANO_SATURNO.md}): destino externo como Júpiter (margem de injeção fixa), com prazo de previsão de
+     * 1.100.000 ticks (o voo leva ~730.000 ticks).
+     */
+    public static final Planner EARTH_TO_SATURN = new Planner(SolarSystem.EARTH, SolarSystem.SATURN, 255.0, 272.5, false, 1_100_000.0);
+
+    /**
      * Um destino do painel: o corpo final, o trecho Terra → planeta do sol ({@code first}, o que a tabela de janelas e a telemetria mostram) e, só
      * para as luas de Júpiter, o cruzeiro planeta → lua ({@code moon}). Com destino numa lua a missão ENCADEIA Terra → Júpiter → lua: o piloto voa
      * {@link #legs} em ordem.
@@ -127,7 +133,8 @@ public final class Planner {
             new Route(SolarSystem.IO, EARTH_TO_JUPITER, moonLeg(SolarSystem.IO)),
             new Route(SolarSystem.EUROPA, EARTH_TO_JUPITER, moonLeg(SolarSystem.EUROPA)),
             new Route(SolarSystem.GANYMEDE, EARTH_TO_JUPITER, moonLeg(SolarSystem.GANYMEDE)),
-            new Route(SolarSystem.CALLISTO, EARTH_TO_JUPITER, moonLeg(SolarSystem.CALLISTO)));
+            new Route(SolarSystem.CALLISTO, EARTH_TO_JUPITER, moonLeg(SolarSystem.CALLISTO)),
+            new Route(SolarSystem.SATURN, EARTH_TO_SATURN, null));
     /**
      * O primeiro trecho de cada rota do painel (o planejador da Terra ao planeta do sol): os campos {@code mars*} da telemetria são os dele. Para
      * uma lua é o de Júpiter; o destino final está em {@link #ROUTES}.
