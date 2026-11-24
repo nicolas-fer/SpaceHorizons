@@ -31,6 +31,14 @@ public final class RocketException extends Exception {
         NOT_UPRIGHT,
         /** Pouso: o foguete não está pousado (em voo). */
         NOT_LANDED,
+        /** Estágios: um desacoplador que não separa dois estágios (toca só um pedaço do foguete). */
+        DECOUPLER_USELESS,
+        /** Estágios: o estágio de baixo não fica inteiro abaixo do de cima (booster ao lado, junta na vertical): só empilhamento linear. */
+        STAGE_LATERAL,
+        /** Estágios: mais de um componente no mesmo nível, cockpit no meio da pilha ou laço entre estágios. */
+        STAGE_AMBIGUOUS,
+        /** Estágios: mais estágios que o teto (arg = o teto). */
+        TOO_MANY_STAGES,
         /** Comando: não há foguete por perto. */
         NO_ROCKET,
         /** Sem permissão para mexer nesta posição (proteção de spawn etc.). */

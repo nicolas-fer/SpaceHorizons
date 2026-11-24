@@ -3,8 +3,11 @@ package com.spacehorizons.rocket;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.spacehorizons.rocket.stage.StageGraph;
+import com.spacehorizons.rocket.stage.StagePlan;
 import com.spacehorizons.space.SolarSystem;
 import com.spacehorizons.space.flight.BodyPhysics;
+import com.spacehorizons.space.flight.FlightConstants;
 import com.spacehorizons.space.flight.FuelLoad;
 import com.spacehorizons.space.flight.Propellant;
 import com.spacehorizons.space.flight.RocketStats;
@@ -24,11 +27,25 @@ import net.minecraft.network.FriendlyByteBuf;
  * <p>Tier 2: {@code engineBlocks}, {@code soloEngines}, {@code engines2}, {@code engines3}, {@code tankBlocks}, {@code looseTanks} e {@code tankColumns}
  * são as peças QUÍMICAS (as do Tier 1); os motores e tanques dos outros tipos e os geradores RTG vêm em {@code lines} ({@link Line}), e o Δv, o TWR e as
  * massas já contam tudo (cada motor queimando o seu combustível, os motores nucleares e de fusão carregados, {@link RocketStats#deltaV(FuelLoad)}).
+ *
+ * <p>Estágios (docs/PLANO_ESTAGIOS.md, E1): com desacopladores, {@code stages} traz um {@link Stage} por estágio (do que queima primeiro ao do cockpit) e
+ * {@code deltaV} passa a ser o TOTAL dos estágios (é ele que o {@link MissionBudget} recebe), {@code twr} e {@code thrust} os da decolagem (o estágio 0).
+ * Sem desacoplador {@code stages} fica vazio e todos os números são exatamente os de antes.
  */
 public record DesignReport(int padX, int padY, int padZ, boolean found, int blocks, int sizeX, int sizeY, int sizeZ, double dryMassT, double wetMassT,
         double fuelCapacityMb, double thrust, double ispTicks, double twr, double deltaV, int engineBlocks, int soloEngines, int engines2,
         int engines3, int tankBlocks, int looseTanks, int tankColumns, int parachutes, boolean assemblable, byte destination,
-        double nextRequiredDeltaV, List<Problem> problems, List<Line> lines) {
+        double nextRequiredDeltaV, List<Problem> problems, List<Line> lines, List<Stage> stages) {
+
+    /** Com peças do Tier 2 e sem estágios. */
+    public DesignReport(int padX, int padY, int padZ, boolean found, int blocks, int sizeX, int sizeY, int sizeZ, double dryMassT, double wetMassT,
+            double fuelCapacityMb, double thrust, double ispTicks, double twr, double deltaV, int engineBlocks, int soloEngines, int engines2,
+            int engines3, int tankBlocks, int looseTanks, int tankColumns, int parachutes, boolean assemblable, byte destination,
+            double nextRequiredDeltaV, List<Problem> problems, List<Line> lines) {
+        this(padX, padY, padZ, found, blocks, sizeX, sizeY, sizeZ, dryMassT, wetMassT, fuelCapacityMb, thrust, ispTicks, twr, deltaV, engineBlocks,
+                soloEngines, engines2, engines3, tankBlocks, looseTanks, tankColumns, parachutes, assemblable, destination, nextRequiredDeltaV, problems,
+                lines, List.of());
+    }
 
     /** Sem peças do Tier 2 (o relatório de antes). */
     public DesignReport(int padX, int padY, int padZ, boolean found, int blocks, int sizeX, int sizeY, int sizeZ, double dryMassT, double wetMassT,
@@ -37,13 +54,29 @@ public record DesignReport(int padX, int padY, int padZ, boolean found, int bloc
             double nextRequiredDeltaV, List<Problem> problems) {
         this(padX, padY, padZ, found, blocks, sizeX, sizeY, sizeZ, dryMassT, wetMassT, fuelCapacityMb, thrust, ispTicks, twr, deltaV, engineBlocks,
                 soloEngines, engines2, engines3, tankBlocks, looseTanks, tankColumns, parachutes, assemblable, destination, nextRequiredDeltaV, problems,
-                List.of());
+                List.of(), List.of());
     }
 
     public DesignReport {
         problems = List.copyOf(problems);
         lines = List.copyOf(lines);
+        stages = List.copyOf(stages);
     }
+
+    /**
+     * Um estágio no painel: o índice (0 = o primeiro a queimar, o de baixo), a massa seca e a cheia dele (t), o empuxo a 100% (0 sem motor), o TWR
+     * no início da queima (na gravidade da Terra) e o Δv dele (blocos/tick), tudo de {@link StagePlan}.
+     */
+    public record Stage(int index, double dryMassT, double wetMassT, double thrust, double twr, double deltaV) {
+    }
+
+    /** Há mais de um estágio (o foguete tem desacopladores). */
+    public boolean staged() {
+        return this.stages.size() > 1;
+    }
+
+    /** O máximo de estágios que o pacote do painel aceita. */
+    public static final int MAX_STAGES = StageGraph.MAX_STAGES;
 
     /**
      * Uma linha do Tier 2 no painel: um tipo de motor, de tanque ou os geradores RTG ({@code kind}, o papel do bloco). Motor: {@code blocks} e os
@@ -59,6 +92,8 @@ public record DesignReport(int padX, int padY, int padZ, boolean found, int bloc
         // impedem a montagem (as mesmas recusas de RocketException)
         NO_COCKPIT(true), MULTIPLE_COCKPITS(true), NO_ENGINE(true), NO_TANK(true), NO_PAD(true), TOO_LARGE(true), TOUCHES_TERRAIN(true),
         FORBIDDEN_BLOCK(true), UNLOADED_CHUNK(true),
+        // estágios (E1): desacoplador que não separa, estágio lateral, pilha ambígua, estágios demais
+        DECOUPLER_USELESS(true), STAGE_LATERAL(true), STAGE_AMBIGUOUS(true), TOO_MANY_STAGES(true),
         // avisos de projeto
         NO_PARACHUTE(false), ENGINE_WITHOUT_TANK(false), INCOMPLETE_TANK(false), LOW_TWR(false),
         // Tier 2: motor sem nenhum tanque do combustível dele (arg = o papel do tanque que falta) e motores iônicos sem energia bastante (arg = %)
@@ -84,6 +119,10 @@ public record DesignReport(int padX, int padY, int padZ, boolean found, int bloc
                 case TOUCHES_TERRAIN -> TOUCHES_TERRAIN;
                 case FORBIDDEN_BLOCK -> FORBIDDEN_BLOCK;
                 case UNLOADED_CHUNK -> UNLOADED_CHUNK;
+                case DECOUPLER_USELESS -> DECOUPLER_USELESS;
+                case STAGE_LATERAL -> STAGE_LATERAL;
+                case STAGE_AMBIGUOUS -> STAGE_AMBIGUOUS;
+                case TOO_MANY_STAGES -> TOO_MANY_STAGES;
                 default -> TOO_LARGE;
             };
         }
@@ -122,6 +161,24 @@ public record DesignReport(int padX, int padY, int padZ, boolean found, int bloc
         double twr = chemical ? stats.twr(fuel, EARTH_GRAVITY) : stats.twr(full, EARTH_GRAVITY);
         double dv = chemical ? stats.deltaV(fuel) : stats.deltaV(full);
         double wet = chemical ? stats.wetMass(fuel) : stats.wetMass(full);
+        double thrust = stats.thrust();
+        double isp = stats.ispTicks();
+        // com desacopladores: o Δv é a soma dos estágios (o MissionBudget recebe o total), o TWR e o empuxo são os da decolagem (estágio 0)
+        List<Stage> stages = List.of();
+        StagePlan plan = r.stagePlan();
+        if (plan.count() > 1) {
+            List<Stage> list = new ArrayList<>(plan.count());
+            for (int i = 0; i < plan.count(); i++) {
+                list.add(new Stage(i, plan.stages().get(i).dryMassT(), plan.stages().get(i).wetMassT(), plan.stages().get(i).thrust(),
+                        plan.twr(i, EARTH_GRAVITY), plan.deltaV(i)));
+            }
+            stages = list;
+            dv = plan.totalDeltaV();
+            twr = plan.twr(0, EARTH_GRAVITY);
+            wet = plan.initialMassT(0);
+            thrust = plan.stages().get(0).thrust();
+            isp = plan.stages().get(0).exhaustVelocity() / FlightConstants.G0;
+        }
         MissionBudget.Destination destination = MissionBudget.reachable(dv, twr, census.parachutes() > 0);
         MissionBudget.Destination next = MissionBudget.next(destination);
 
@@ -136,10 +193,10 @@ public record DesignReport(int padX, int padY, int padZ, boolean found, int bloc
             problems = new ArrayList<>(problems.subList(0, MAX_PROBLEMS));
         }
         return new DesignReport(padX, padY, padZ, true, r.cells().size(), r.sizeX(), r.sizeY(), r.sizeZ(), stats.dryMassT(), wet, fuel,
-                stats.thrust(), stats.ispTicks(), twr, dv, census.engines(), census.soloEngines(), census.engineStructuresOfSide(Multiblocks.ENGINE_SMALL),
+                thrust, isp, twr, dv, census.engines(), census.soloEngines(), census.engineStructuresOfSide(Multiblocks.ENGINE_SMALL),
                 census.engineStructuresOfSide(Multiblocks.ENGINE_LARGE), census.tanks(), census.looseTanks(), census.tankStructures().size(),
                 census.parachutes(), report.assemblable(), (byte) destination.ordinal(),
-                next == null ? 0.0 : MissionBudget.required(next), List.copyOf(problems), tier2Lines(census, stats));
+                next == null ? 0.0 : MissionBudget.required(next), List.copyOf(problems), tier2Lines(census, stats), stages);
     }
 
     /** As linhas do Tier 2: cada tipo de motor e de tanque presente e os geradores RTG. */
@@ -346,6 +403,14 @@ public record DesignReport(int padX, int padY, int padZ, boolean found, int bloc
             buf.writeDouble(l.capacityMb());
             buf.writeVarInt(l.power());
         }
+        buf.writeVarInt(this.stages.size());
+        for (Stage s : this.stages) {
+            buf.writeDouble(s.dryMassT());
+            buf.writeDouble(s.wetMassT());
+            buf.writeDouble(s.thrust());
+            buf.writeDouble(s.twr());
+            buf.writeDouble(s.deltaV());
+        }
     }
 
     public static DesignReport read(FriendlyByteBuf buf) {
@@ -403,7 +468,15 @@ public record DesignReport(int padX, int padY, int padZ, boolean found, int bloc
             lines.add(new Line(RocketBlockKind.values()[kind], buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readDouble(),
                     buf.readDouble(), buf.readDouble(), buf.readVarInt()));
         }
+        int stageCount = buf.readVarInt();
+        if (stageCount < 0 || stageCount > MAX_STAGES) {
+            throw new IllegalArgumentException("estágios demais no painel: " + stageCount);
+        }
+        List<Stage> stages = new ArrayList<>(stageCount);
+        for (int i = 0; i < stageCount; i++) {
+            stages.add(new Stage(i, buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble()));
+        }
         return new DesignReport(padX, padY, padZ, found, blocks, sizeX, sizeY, sizeZ, dry, wet, capacity, thrust, isp, twr, dv, engineBlocks, solo, e2, e3,
-                tankBlocks, loose, columns, chutes, assemblable, destination, next, List.copyOf(problems), lines);
+                tankBlocks, loose, columns, chutes, assemblable, destination, next, List.copyOf(problems), lines, stages);
     }
 }

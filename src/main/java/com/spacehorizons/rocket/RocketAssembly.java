@@ -3,6 +3,9 @@ package com.spacehorizons.rocket;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.spacehorizons.rocket.stage.StageGraph;
+import com.spacehorizons.rocket.stage.StagePlan;
+
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 /**
@@ -65,9 +68,23 @@ public final class RocketAssembly {
      *
      * @param padContacts quantas faces de plataforma de lançamento os blocos do foguete tocam
      * @param structures  as colunas de tanque e os cubos de motor que os blocos formam (o censo já as conta)
+     * @param stages      a partição em estágios (docs/PLANO_ESTAGIOS.md, E1): o estágio de cada célula de {@code cells}, na mesma ordem. Foguete
+     *                    sem desacoplador (e a nave) tem 1 estágio; o cockpit está sempre no último. A fase E2 corta o retrato por ela
      */
     public record Result(List<Cell> cells, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int cockpitX, int cockpitY,
-            int cockpitZ, RocketCensus census, int padContacts, Multiblocks.Analysis structures) {
+            int cockpitZ, RocketCensus census, int padContacts, Multiblocks.Analysis structures, StageGraph.Layout stages) {
+        /** Sem estágios: tudo no estágio único. */
+        public Result(List<Cell> cells, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int cockpitX, int cockpitY, int cockpitZ,
+                RocketCensus census, int padContacts, Multiblocks.Analysis structures) {
+            this(cells, minX, minY, minZ, maxX, maxY, maxZ, cockpitX, cockpitY, cockpitZ, census, padContacts, structures,
+                    StageGraph.Layout.single(cells.size()));
+        }
+
+        /** Os estágios com massa, combustível, empuxo e Δv de cada um (um só, igual ao foguete de hoje, sem desacoplador). */
+        public StagePlan stagePlan() {
+            return StageReports.planOf(this.cells, this.stages, this.census);
+        }
+
         public int sizeX() {
             return this.maxX - this.minX + 1;
         }
@@ -227,6 +244,16 @@ public final class RocketAssembly {
             Cell extra = cockpits.get(1);
             blockers.add(new Blocker(RocketException.Reason.MULTIPLE_COCKPITS, extra.x(), extra.y(), extra.z(), new Object[] {census.cockpits()}));
         }
+        // os estágios (só o foguete: a nave ignora o desacoplador). Uma busca truncada não tem o conjunto inteiro, então não se parte
+        StageGraph.Layout layout = StageGraph.Layout.single(cells.size());
+        if (rules.needEngine() && !truncated) {
+            StageGraph.Outcome stages = StageGraph.partition(cells);
+            if (stages.ok()) {
+                layout = stages.layout();
+            } else {
+                blockers.add(new Blocker(stages.reason(), stages.x(), stages.y(), stages.z(), stages.args()));
+            }
+        }
         Cell first = cells.isEmpty() ? new Cell(0, 0, 0, RocketBlockKind.AIR) : cells.get(0);
         if (rules.needEngine() && census.allEngines() < 1) {
             blockers.add(new Blocker(RocketException.Reason.NO_ENGINE, first.x(), first.y(), first.z(), new Object[0]));
@@ -242,8 +269,19 @@ public final class RocketAssembly {
         }
         Cell cockpit = cockpits.isEmpty() ? first : cockpits.get(0);
         Result result = new Result(List.copyOf(cells), minX, minY, minZ, maxX, maxY, maxZ, cockpit.x(), cockpit.y(), cockpit.z(), census,
-                padContacts, structures);
+                padContacts, structures, layout);
         return new Report(result, structures, List.copyOf(blockers), List.copyOf(cockpits), truncated);
+    }
+
+    /** O censo de um subconjunto de células (um estágio): as contagens e as estruturas multibloco que só elas formam. */
+    static RocketCensus censusOf(List<Cell> cells) {
+        java.util.Map<RocketBlockKind, List<Long>> partCells = RocketCensus.emptyCellLists();
+        for (Cell cell : cells) {
+            if (cell.kind().isEngine() || cell.kind().isTank()) {
+                partCells.get(cell.kind()).add(pack(cell.x(), cell.y(), cell.z()));
+            }
+        }
+        return RocketCensus.of(cells.stream().map(Cell::kind).toList()).withStructures(Multiblocks.analyze(RocketCensus.cellsByKind(partCells)));
     }
 
     /** Mesma codificação de BlockPos.asLong (26 bits em x e z, 12 em y), sem depender da classe. */
