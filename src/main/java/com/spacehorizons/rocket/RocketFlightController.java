@@ -110,11 +110,27 @@ final class RocketFlightController {
                         if (spent != null) {
                             Vec3 impulse = com.spacehorizons.rocket.stage.StageSeparation.separationImpulse(
                                     rocket.attitude(), com.spacehorizons.rocket.stage.StageSeparation.DEFAULT_SEPARATION_SPEED);
+                            Vec3 worldVel = com.spacehorizons.rocket.stage.StageSeparation.worldVelocityFromState(
+                                    snap.state(), zone, clock, rate);
                             spent.setPortrait(bottom);
                             spent.setAttitude(rocket.attitude());
                             spent.setOwnerRocket(rocket.getUUID());
-                            spent.setPos(rocket.getX(), rocket.getY(), rocket.getZ());
-                            spent.setDeltaMovement(rocket.getDeltaMovement().add(impulse));
+                            if (zone == null) {
+                                Vec3 virtualPos = com.spacehorizons.rocket.stage.StageSeparation.separationSpawnPosition(
+                                        new Vec3(snap.state().r().x(), snap.state().r().y(), snap.state().r().z()),
+                                        rocket.attitude(),
+                                        com.spacehorizons.rocket.stage.StageSeparation.DEFAULT_SPAWN_OFFSET);
+                                spent.setPos(rocket.getX(), rocket.getY(), rocket.getZ());
+                                spent.setDeltaMovement(Vec3.ZERO);
+                                spent.setVirtualSpaceState(virtualPos, worldVel.add(impulse));
+                            } else {
+                                Vec3 spawnPos = com.spacehorizons.rocket.stage.StageSeparation.separationSpawnPosition(
+                                        rocket.position(),
+                                        rocket.attitude(),
+                                        com.spacehorizons.rocket.stage.StageSeparation.DEFAULT_SPAWN_OFFSET);
+                                spent.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+                                spent.setDeltaMovement(worldVel.add(impulse));
+                            }
                             level.addFreshEntity(spent);
                         }
                     }
