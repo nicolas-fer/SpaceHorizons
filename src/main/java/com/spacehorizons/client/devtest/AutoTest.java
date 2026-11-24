@@ -7714,6 +7714,11 @@ public final class AutoTest {
             shot(20, p + "_13_landed_third_person");
             step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
             shot(20, p + "_14_landed_first_person");
+        } else if (planner == com.spacehorizons.space.flight.Planner.EARTH_TO_SATURN) {
+            cmd(2, "tick rate 20");
+            step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+            step(5, mc -> SkyDiscDevtest.aim(mc, SolarSystem.SATURN));
+            shot(20, p + "_10_rings_first_person");
         }
         cmd(2, "tick rate 20");
         step(40, mc -> {

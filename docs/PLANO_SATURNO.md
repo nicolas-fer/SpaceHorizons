@@ -515,3 +515,8 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
 - Testes: `OrbitasPlanetasTest`, `PlannerRotasTest`, `PlanetSpecTest`, `PlanetResourcesTest` atualizados e verdes.
 - `AutoTest.java` + `build.gradle`: `enceladusScenario()` registrado como `enceladus` em `regressionSuites`.
 - `./gradlew runClientTestEnceladus -PshPreset=cube --console=plain` verde: **6/0** (`6 verificações passaram, 0 falharam`) em 1 min 52 s.
+
+## S2d: resultado
+
+- `AutoTest.java` (`planetTripScenario` para `Planner.EARTH_TO_SATURN`): ao concluir o `saturntrip` em órbita de Saturno, volta para `tick rate 20`, muda para primeira pessoa, mira `SolarSystem.SATURN` (`SkyDiscDevtest.aim`) e captura o print `st_10_rings_first_person`.
+- `./gradlew test --console=plain` verde (`BUILD SUCCESSFUL`). Autoteste `saturntrip` (~13 min) não executado nesta tarefa.
