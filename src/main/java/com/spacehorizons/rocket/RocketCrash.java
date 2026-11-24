@@ -20,7 +20,7 @@ import net.minecraft.world.phys.Vec3;
  * A batida do foguete: sem explosão de terreno, os blocos do retrato viram itens no ponto do impacto e o piloto toma dano
  * proporcional à velocidade ({@link LandingRules#impactDamage}), como uma queda. A entidade some.
  */
-final class RocketCrash {
+public final class RocketCrash {
     private RocketCrash() {
     }
 
@@ -33,6 +33,12 @@ final class RocketCrash {
      * impacto (blocos/tick). O piloto sai em pé ao lado do foguete antes do dano.
      */
     static Outcome crash(ServerLevel level, RocketEntity rocket, @Nullable ServerPlayer pilot, Vec3 at, double speed) {
+        Outcome outcome = crashPortrait(level, rocket.portrait(), at, speed, pilot);
+        rocket.discard();
+        return outcome;
+    }
+
+    public static Outcome crashPortrait(ServerLevel level, RocketPortrait portrait, Vec3 at, double speed, @Nullable ServerPlayer pilot) {
         double damage = LandingRules.impactDamage(speed);
         if (pilot != null) {
             // o assento sai dos blocos antes de eles virarem itens; "pousado" faz o foguete devolver o ponto de saída no chão
@@ -43,7 +49,6 @@ final class RocketCrash {
             }
         }
         Map<Item, Integer> drops = new LinkedHashMap<>();
-        RocketPortrait portrait = rocket.portrait();
         for (int y = 0; y < portrait.sizeY; y++) {
             for (int z = 0; z < portrait.sizeZ; z++) {
                 for (int x = 0; x < portrait.sizeX; x++) {
@@ -73,7 +78,6 @@ final class RocketCrash {
                 stacks++;
             }
         }
-        rocket.discard();
         SpaceHorizons.LOGGER.info("Foguete bateu a {} blocos/tick em {}: {} blocos viraram {} pilhas de itens, dano ao piloto={} PV",
                 String.format(java.util.Locale.ROOT, "%.2f", speed), at, total, stacks,
                 String.format(java.util.Locale.ROOT, "%.1f", damage));

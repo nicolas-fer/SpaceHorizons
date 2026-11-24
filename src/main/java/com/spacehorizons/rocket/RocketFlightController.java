@@ -100,8 +100,25 @@ final class RocketFlightController {
                 if (pilot != null) {
                     pilot.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.spacehorizons.rocket.stage_landed"));
                 }
-            } else if (rocket.separateStage() && snap.state() != null) {
-                snap = snap.withState(snap.state().withFuelLoad(rocket.fuel()));
+            } else {
+                RocketPortrait bottom = com.spacehorizons.rocket.stage.StageSeparation.extractBottomStagePortrait(rocket.portrait());
+                if (rocket.separateStage() && snap.state() != null) {
+                    snap = snap.withState(snap.state().withFuelLoad(rocket.fuel()));
+                    if (!bottom.isEmpty()) {
+                        com.spacehorizons.rocket.stage.SpentStageEntity spent = com.spacehorizons.content.ModEntities.SPENT_STAGE.get()
+                                .create(level, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+                        if (spent != null) {
+                            Vec3 impulse = com.spacehorizons.rocket.stage.StageSeparation.separationImpulse(
+                                    rocket.attitude(), com.spacehorizons.rocket.stage.StageSeparation.DEFAULT_SEPARATION_SPEED);
+                            spent.setPortrait(bottom);
+                            spent.setAttitude(rocket.attitude());
+                            spent.setOwnerRocket(rocket.getUUID());
+                            spent.setPos(rocket.getX(), rocket.getY(), rocket.getZ());
+                            spent.setDeltaMovement(rocket.getDeltaMovement().add(impulse));
+                            level.addFreshEntity(spent);
+                        }
+                    }
+                }
             }
             edges &= ~RocketControlPayload.FLAG_STAGE;
         }

@@ -22,6 +22,7 @@ public final class RocketClient {
     @SubscribeEvent
     static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.ROCKET.get(), RocketRenderer::new);
+        event.registerEntityRenderer(ModEntities.SPENT_STAGE.get(), SpentStageRenderer::new);
     }
 
     @SubscribeEvent
