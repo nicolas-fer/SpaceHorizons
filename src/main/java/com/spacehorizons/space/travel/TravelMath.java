@@ -128,19 +128,21 @@ public final class TravelMath {
      * referencial, usa o spawn como ponto "de casa" (a configuração de referência, com a Lua no zênite dele).
      */
     public static void facingPoint(SolarSystem.Body body, double[] out) {
-        SolarSystem.Body nearest = null;
-        double best = Double.MAX_VALUE;
-        for (SolarSystem.Body other : SolarSystem.BODIES) {
-            if (other == body) {
-                continue;
-            }
-            double dx = other.x() - body.x();
-            double dy = other.y() - body.y();
-            double dz = other.z() - body.z();
-            double d = dx * dx + dy * dy + dz * dz;
-            if (d < best) {
-                best = d;
-                nearest = other;
+        SolarSystem.Body nearest = body.parent();
+        if (nearest == null) {
+            double best = Double.MAX_VALUE;
+            for (SolarSystem.Body other : SolarSystem.BODIES) {
+                if (other == body) {
+                    continue;
+                }
+                double dx = other.x() - body.x();
+                double dy = other.y() - body.y();
+                double dz = other.z() - body.z();
+                double d = dx * dx + dy * dy + dz * dz;
+                if (d < best) {
+                    best = d;
+                    nearest = other;
+                }
             }
         }
         double[] local = new double[3];
