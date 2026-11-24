@@ -520,3 +520,11 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
 
 - `AutoTest.java` (`planetTripScenario` para `Planner.EARTH_TO_SATURN`): ao concluir o `saturntrip` em órbita de Saturno, volta para `tick rate 20`, muda para primeira pessoa, mira `SolarSystem.SATURN` (`SkyDiscDevtest.aim`) e captura o print `st_10_rings_first_person`.
 - `./gradlew test --console=plain` verde (`BUILD SUCCESSFUL`). Autoteste `saturntrip` (~13 min) não executado nesta tarefa.
+
+## S5: resultado
+
+- `HeliumCollection.java` + `HeliumCollectionTest.java`: coletor de hélio-3 passa a coletar também em órbita baixa de Saturno (`0` a `ceilingAltitude(SATURN) ≈ 12.500`, DS7).
+- `PanelDestDevtest.java`: verificação `destino_<corpo>_rota_encadeada` generalizada para o corpo pai da lua (`JUPITER` ou `SATURN`), cobrindo as 12 rotas no painel (`paineldest` verde).
+- `AutoTest.java` (`planetContentScenario`): adicionadas verificações de temperatura, radiação `0.0` e conquista de primeiro pouso para `titan` e `enceladus`.
+- `docs/SATURNO_IDS.md`: criado com o registro dos IDs novos de Saturno, Titã e Encélado.
+- Verificação: `./gradlew test --console=plain` verde, `./gradlew runClientTestPaineldest -PshPreset=cube --console=plain` verde e `./gradlew runClientTestPlanetcontent -PshPreset=cube --console=plain` verde (`78/0`).

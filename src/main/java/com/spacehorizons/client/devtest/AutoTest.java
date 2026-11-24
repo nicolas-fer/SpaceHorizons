@@ -7506,6 +7506,8 @@ public final class AutoTest {
         planetContentBody("europa", -160.0, 3.0);
         planetContentBody("ganymede", -160.0, 2.0);
         planetContentBody("callisto", -190.0, 1.0);
+        planetContentBody("titan", -179.0, 0.0);
+        planetContentBody("enceladus", -198.0, 0.0);
         planetContentBody("io", -150.0, 3.0);
         // Io: o gerador geotérmico (16 FE/t com o calor do planeta)
         step(0, mc -> PlanetContentDevtest.placeGenerator(mc, com.spacehorizons.content.ModBlocks.GEOTHERMAL_GENERATOR.get()));
