@@ -24,14 +24,21 @@ public final class RocketControlLink {
      */
     public record Keys(boolean forward, boolean backward, boolean left, boolean right, boolean rollLeft, boolean rollRight,
             boolean throttleUp, boolean throttleDown, boolean fullThrottle, boolean cutThrottle, boolean nextSas, boolean parachute,
-            boolean disassemble, boolean nextDestination) {
+            boolean disassemble, boolean nextDestination, boolean stage) {
         public static final Keys NONE = new Keys(false, false, false, false, false, false, false, false, false, false, false, false, false);
 
         /** Sem a tecla de destino do planejador (as 13 teclas de antes). */
         public Keys(boolean forward, boolean backward, boolean left, boolean right, boolean rollLeft, boolean rollRight, boolean throttleUp,
                 boolean throttleDown, boolean fullThrottle, boolean cutThrottle, boolean nextSas, boolean parachute, boolean disassemble) {
             this(forward, backward, left, right, rollLeft, rollRight, throttleUp, throttleDown, fullThrottle, cutThrottle, nextSas, parachute, disassemble,
-                    false);
+                    false, false);
+        }
+
+        public Keys(boolean forward, boolean backward, boolean left, boolean right, boolean rollLeft, boolean rollRight, boolean throttleUp,
+                boolean throttleDown, boolean fullThrottle, boolean cutThrottle, boolean nextSas, boolean parachute, boolean disassemble,
+                boolean nextDestination) {
+            this(forward, backward, left, right, rollLeft, rollRight, throttleUp, throttleDown, fullThrottle, cutThrottle, nextSas, parachute, disassemble,
+                    nextDestination, false);
         }
     }
 
@@ -65,6 +72,9 @@ public final class RocketControlLink {
         }
         if (keys.nextDestination) {
             flags |= RocketControlPayload.FLAG_NEXT_DESTINATION;
+        }
+        if (keys.stage) {
+            flags |= RocketControlPayload.FLAG_STAGE;
         }
         if (keys.fullThrottle && !keys.cutThrottle) {
             flags |= RocketControlPayload.FLAG_FULL_THROTTLE;

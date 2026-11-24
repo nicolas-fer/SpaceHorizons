@@ -265,6 +265,19 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
                 new com.spacehorizons.ship.deck.PortraitDeltaPayload(this.getId(), old.id(), next.id(), List.copyOf(changes)));
     }
 
+    public boolean separateStage() {
+        if (this.level().isClientSide() || this.ship || this.portrait.isEmpty()) {
+            return false;
+        }
+        List<PortraitChange> changes = com.spacehorizons.rocket.stage.StageSeparation.cutBottomStageChanges(this.portrait);
+        if (changes.isEmpty()) {
+            return false;
+        }
+        this.changePortrait(changes);
+        this.setFuel(this.fuel);
+        return true;
+    }
+
     /** Cliente: aplica um delta do servidor; se o retrato dele ainda não chegou (retrato grande em partes), guarda o delta para depois. */
     public void applyDelta(com.spacehorizons.ship.deck.PortraitDeltaPayload delta) {
         if (this.portrait.id().equals(delta.newId())) {
