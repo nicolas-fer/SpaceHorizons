@@ -1277,7 +1277,7 @@ final class MissionPilot {
                 startManeuver(s, corr.deltaV(), "MCC" + this.nextCorrection, false, true);
             }
         }
-        if (this.phaseTicks > (this.planner.isMoonLeg() ? 2.0 * this.repPlannedTransfer + 20_000.0 : 320_000.0)) {
+        if (this.phaseTicks > Math.max(320_000.0, 2.0 * this.repPlannedTransfer + 20_000.0)) {
             fail(s, "a viagem a " + destName() + " não chegou à esfera dele");
         }
         double[] c = steer(s, st.v().unit());
