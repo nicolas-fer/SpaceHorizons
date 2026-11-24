@@ -31,3 +31,13 @@ Execução sequencial (um cliente por vez) no preset `cube` (`-PshPreset=cube`),
 | `tier2` | ✅ **37/0** | 1 min 43 s | `BUILD SUCCESSFUL` |
 | `shipsee` | ✅ **24/0** | 1 min 25 s | `BUILD SUCCESSFUL` |
 | `shipsky` | ❌ **29/1** | 5 min 37 s | Repetido 1x (1ª: 5 min 38 s, 29/1; 2ª: 5 min 37 s, 29/1). Falhou `SKY 1P órbita: andando, o halo não sai da borda da Terra` (desvio máximo andando 51 px, limite 24.5000). Causa provável: desalinhamento/bobbing do halo em relação à borda da Terra durante movimento em 1ª pessoa em órbita. |
+
+## Parte 2 — parte 2b
+
+| Trecho | Resultado | Tempo | Observação |
+|---|---|---|---|
+| `planetcontent` | ✅ **78/0** | 4 min 13 s | `BUILD SUCCESSFUL` |
+| `paineldest` | ✅ **77/0** | 2 min 34 s | `BUILD SUCCESSFUL` |
+| `ceres` | ✅ **8/0** | 2 min 57 s | `BUILD SUCCESSFUL` |
+| `skydiscs` | ✅ `BUILD SUCCESSFUL` | 4 min 9 s | Sem resumo numérico no log; `SHIPCHECK PASSOU` |
+| `marsorbit` | ✅ `BUILD SUCCESSFUL` | 5 min 29 s | Sem resumo numérico no log; `CHECK PASSOU pouso de volta em Marte: fase DONE` |
