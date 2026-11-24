@@ -41,3 +41,13 @@ Execução sequencial (um cliente por vez) no preset `cube` (`-PshPreset=cube`),
 | `ceres` | ✅ **8/0** | 2 min 57 s | `BUILD SUCCESSFUL` |
 | `skydiscs` | ✅ `BUILD SUCCESSFUL` | 4 min 9 s | Sem resumo numérico no log; `SHIPCHECK PASSOU` |
 | `marsorbit` | ✅ `BUILD SUCCESSFUL` | 5 min 29 s | Sem resumo numérico no log; `CHECK PASSOU pouso de volta em Marte: fase DONE` |
+
+## Parte 2 — parte 2c
+
+| Trecho | Resultado | Tempo | Observação |
+|---|---|---|---|
+| `venustrip` | ✅ **9/0** | 2 min 32 s | `BUILD SUCCESSFUL` |
+| `jupitertrip` | ✅ **11/0** | 6 min 53 s | `BUILD SUCCESSFUL` |
+| `jupitermoon` | ✅ **33/0** | 6 min 28 s | `BUILD SUCCESSFUL` (prints até `*_07_moon_orbit_end.png`; trecho orbital sem pouso) |
+| `moonsland` | ✅ **12/0** | 3 min 28 s | `BUILD SUCCESSFUL`. Print `autotest_ml_callisto_07_landed_first_person.png`: apenas estrelas no céu, Júpiter não aparece no quadro após o pouso. |
+| `rochas` | ✅ **10/0** | 4 min 8 s | `BUILD SUCCESSFUL` |
