@@ -1,6 +1,7 @@
 package com.spacehorizons.moonbase.energy;
 
 import com.spacehorizons.space.SolarSystem;
+import com.spacehorizons.space.eclipse.Eclipses;
 
 /**
  * Rendimento do painel solar pela distância ao sol (F5 dos planetas distantes, seção 3.9 do plano): a luz cai com o quadrado da distância, então
@@ -29,5 +30,14 @@ public final class SolarYield {
             b = b.parent();
         }
         return b == null ? 1.0 : forOrbitRadius(b.orbit().radius());
+    }
+
+    /**
+     * O rendimento no corpo {@code body} no relógio do espaço {@code clock}: o {@link #forBody(SolarSystem.Body)} vezes a fração do disco do sol
+     * que o corpo vê ({@link Eclipses}, D15). Zero na umbra de Júpiter sobre uma lua dele; fora de eclipse (e em qualquer corpo sem eclipse) é
+     * igual ao {@code forBody(body)}.
+     */
+    public static double forBody(SolarSystem.Body body, double clock) {
+        return forBody(body) * Eclipses.sunVisibleFraction(body, clock);
     }
 }
