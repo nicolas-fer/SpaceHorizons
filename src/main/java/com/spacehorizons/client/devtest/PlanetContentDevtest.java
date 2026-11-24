@@ -219,7 +219,7 @@ final class PlanetContentDevtest {
             ServerLevel level = player.level();
             int x = player.blockPosition().getX() + 3;
             int z = player.blockPosition().getZ();
-            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
             level.setBlockAndUpdate(new BlockPos(x, y, z), generator.defaultBlockState());
             level.setBlockAndUpdate(new BlockPos(x + 1, y, z), ModBlocks.BATTERY.get().defaultBlockState());
             placed = new BlockPos(x, y, z);
