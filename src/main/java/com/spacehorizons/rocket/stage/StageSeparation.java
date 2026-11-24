@@ -9,12 +9,18 @@ import org.joml.Vector3f;
 
 import com.spacehorizons.rocket.PortraitChange;
 import com.spacehorizons.rocket.RocketPortrait;
+import com.spacehorizons.space.SolarSystem;
+import com.spacehorizons.space.flight.FlightState;
+import com.spacehorizons.space.flight.FrameBridge;
+import com.spacehorizons.space.flight.FrameBridge.Local;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 public final class StageSeparation {
     public static final double DEFAULT_SEPARATION_SPEED = 0.25;
+    public static final double DEFAULT_SPAWN_OFFSET = 0.5;
     public static final double MAX_SPACE_DISTANCE = 2048.0;
     public static final long MAX_SPACE_AGE_TICKS = 12000L;
     public static final long MAX_ATMOSPHERE_AGE_TICKS = 6000L;
@@ -64,6 +70,18 @@ public final class StageSeparation {
         Vector3f back = new Vector3f(0.0F, -1.0F, 0.0F);
         attitude.transform(back);
         return new Vec3(back.x * speed, back.y * speed, back.z * speed);
+    }
+
+    public static Vec3 separationSpawnPosition(Vec3 rocketPos, Quaternionfc attitude, double offset) {
+        return rocketPos.add(separationImpulse(attitude, offset));
+    }
+
+    public static Vec3 worldVelocityFromState(FlightState state, SolarSystem.@Nullable Body body, double clock, double rate) {
+        if (body == null) {
+            return new Vec3(state.v().x(), state.v().y(), state.v().z());
+        }
+        Local l = FrameBridge.toDimension(body, clock, rate, state.r(), state.v());
+        return new Vec3(l.vx(), l.vy(), l.vz());
     }
 
     public static boolean shouldDiscardInSpace(double distanceToActiveRocket, long ageTicks) {

@@ -85,7 +85,7 @@ class RocketFlightControlTest {
         assertEquals(0.0F, c.yaw());
         assertEquals(-1.0F, c.roll());
         assertEquals(1.0F, c.throttle());
-        assertEquals(0x3F, c.flags());
+        assertEquals(0x7F, c.flags());
     }
 
     @Test
