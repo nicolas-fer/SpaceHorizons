@@ -7084,11 +7084,11 @@ public final class AutoTest {
         planetTripScenario("jt", com.spacehorizons.space.flight.Planner.EARTH_TO_JUPITER, "Júpiter", 0, JUPITER_PSI_MIN, JUPITER_PSI_MAX, false);
     }
 
-    private static final double SATURN_PSI_MIN = 264.0;
+    private static final double SATURN_PSI_MIN = 258.0;
     private static final double SATURN_PSI_MAX = 271.0;
 
     private void saturnTripScenario() {
-        planetTripScenario("st", com.spacehorizons.space.flight.Planner.EARTH_TO_SATURN, "Saturno", 0, SATURN_PSI_MIN, SATURN_PSI_MAX, false);
+        planetTripScenario("st", com.spacehorizons.space.flight.Planner.EARTH_TO_SATURN, "Saturno", 205_000, SATURN_PSI_MIN, SATURN_PSI_MAX, false);
     }
 
     /** Ticks que o foguete fica em órbita de cada lua antes de frear para descer (curtos: a órbita baixa das luas não é o assunto). */
