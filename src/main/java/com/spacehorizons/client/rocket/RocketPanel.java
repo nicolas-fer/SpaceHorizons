@@ -209,14 +209,20 @@ public final class RocketPanel {
         String fuelText = RocketPanelModel.fuel(fuelMb, capacity);
         Component bodyLabel = Component.translatable("hud.spacehorizons.rocket.body");
         String bodyText = bodyName(t).getString();
+        int stages = rocket.portrait().stageCount();
+        Component stageLabel = Component.translatable("hud.spacehorizons.rocket.stage");
+        String stageText = stages > 1 ? "1/" + stages + " [" + RocketKeys.STAGE.getTranslatedKeyMessage().getString() + "]" : "";
         int side = 0;
         for (int i = 0; i < labels.length; i++) {
             side = Math.max(side, needed(font, labels[i], values[i]));
         }
         int width = Math.max(Math.max(BARS_WIDTH + side, needed(font, fuelLabel, fuelText)), needed(font, bodyLabel, bodyText));
+        if (stages > 1) {
+            width = Math.max(width, needed(font, stageLabel, stageText));
+        }
         width = Math.max(width, font.width(Component.translatable("hud.spacehorizons.rocket.title_engine")) + 12);
 
-        int height = 16 + BAR_HEIGHT + 14 + ROW + ROW + 6;
+        int height = 16 + BAR_HEIGHT + 14 + ROW + ROW + (stages > 1 ? ROW : 0) + 6;
         int x = g.guiWidth() - MARGIN - width;
         int y = Math.max(MARGIN, (g.guiHeight() - height) / 2 - 30);
         box(g, x, y, width, height);
@@ -246,6 +252,9 @@ public final class RocketPanel {
         g.centeredText(font, Component.translatable("hud.spacehorizons.rocket.bar_fuel"), x + 41, below, COLOR_LABEL);
         row(g, font, x, below + 12, width, fuelLabel, fuelText, fuelColor);
         row(g, font, x, below + 12 + ROW, width, bodyLabel, bodyText, COLOR_VALUE);
+        if (stages > 1) {
+            row(g, font, x, below + 12 + ROW * 2, width, stageLabel, stageText, COLOR_VALUE);
+        }
     }
 
     // ---------------------------------------------------------------- avisos e brilho

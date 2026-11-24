@@ -95,6 +95,16 @@ final class RocketFlightController {
             rocket.cycleDestination();
             edges &= ~RocketControlPayload.FLAG_NEXT_DESTINATION;
         }
+        if ((edges & RocketControlPayload.FLAG_STAGE) != 0) {
+            if (snap.mode() == FlightMode.LANDED) {
+                if (pilot != null) {
+                    pilot.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.spacehorizons.rocket.stage_landed"));
+                }
+            } else if (rocket.separateStage() && snap.state() != null) {
+                snap = snap.withState(snap.state().withFuelLoad(rocket.fuel()));
+            }
+            edges &= ~RocketControlPayload.FLAG_STAGE;
+        }
 
         // ---- desmontar (só pousado): os blocos voltam; o foguete some
         if ((edges & RocketControlPayload.FLAG_DISASSEMBLE) != 0 && snap.mode() == FlightMode.LANDED) {
