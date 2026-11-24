@@ -55,7 +55,7 @@ isso não muda o eclipse, que usa a posição real.
 
 | Fase | O quê | Estado |
 |---|---|---|
-| K1 | Cálculo (`com.spacehorizons.space.eclipse.Eclipses`) e `SolarYield.forBody(body, clock)`; JUnit | feito em código. **Falta ligar** o `MoonBlockEntity.tickSolar` (hoje `SolarYield.forBody(body)`) ao `forBody(body, SpaceClock.ticks(level))`; é arquivo fora dos touches desta tarefa |
+| K1 | Cálculo (`com.spacehorizons.space.eclipse.Eclipses`) e `SolarYield.forBody(body, clock)`; JUnit | ✅ ligado no jogo (`MoonBlockEntity.tickSolar` lê `SolarYield.forBody(body, SpaceClock.ticks(level))` a cada 20 ticks) |
 | K2 | Visual do céu e da luz | ⬜ |
 | K3 | Autoteste em jogo | ⬜ |
 
