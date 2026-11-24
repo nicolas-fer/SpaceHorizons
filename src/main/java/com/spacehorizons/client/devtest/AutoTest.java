@@ -8164,6 +8164,53 @@ public final class AutoTest {
      */
     private void saturnRingScenario() {
         step(1, mc -> SaturnRingDevtest.checkConstants());
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "gamerule advance_time false");
+        fly(10);
+        step(5, mc -> {
+            mc.options.fov().set(70);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        });
+        tickerStep(0, waitForMap(24000));
+        // 1. Espaço perto da Terra
+        cmd(10, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + 30_000.0 + SpaceDimension.Y_BIAS));
+        step(100, mc -> logSpace(mc, "saturnring terra"));
+        saturnRingView("terra");
+        // 2. Espaço perto de Júpiter
+        step(5, mc -> mc.player.connection.sendCommand(SaturnRingDevtest.gotoNearBodyCommand(mc, SolarSystem.JUPITER, 4.0)));
+        step(100, mc -> logSpace(mc, "saturnring jupiter"));
+        saturnRingView("jupiter");
+        // 3. De Titã (Saturno grande no céu com anéis)
+        cmd(100, "spacehorizons goto titan latlon 0 0");
+        step(100, mc -> logSpace(mc, "saturnring titan"));
+        saturnRingView("titan");
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void saturnRingView(String name) {
+        step(10, mc -> SkyDiscDevtest.aim(mc, SolarSystem.SATURN));
+        step(2, mc -> com.spacehorizons.client.space.PlanetDisc.setEnabled(false));
+        step(8, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            ShipSeeDevtest.capture(mc);
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(1, mc -> {
+            seeBase = ShipSeeDevtest.take();
+            com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
+        });
+        step(8, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            ShipSeeDevtest.capture(mc);
+            grab(mc, "saturnring_" + name);
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(1, mc -> SaturnRingDevtest.evaluateView(name, seeBase, ShipSeeDevtest.take()));
     }
 
     private void skyDiscsScenario() {
