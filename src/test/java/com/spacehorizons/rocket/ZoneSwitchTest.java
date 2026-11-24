@@ -70,6 +70,24 @@ class ZoneSwitchTest {
     }
 
     @Test
+    void leaveHeightsOfTheBodiesMatchThePlan() {
+        assertEquals(1_500.0, ZoneSwitch.leaveHeight(Planets.EARTH), 1e-9);
+        assertEquals(375.0, ZoneSwitch.leaveHeight(Planets.MOON), 1e-9);
+        // Marte ~800 (o plano diz "~")
+        assertEquals(800.0, ZoneSwitch.leaveHeight(Planets.MARS), 100.0);
+    }
+
+    @Test
+    void theAltitudeFloorNeverDominatesTheHeightAboveTerrainSoTheLeaveDoesNotDependOnTheSpeed() {
+        // sobre terreno ao nível do mar, a altura de saída já passa do piso de altitude: quem manda é a altura sobre o terreno
+        for (var planet : new com.spacehorizons.planet.PlanetDefinition[] {Planets.EARTH, Planets.MARS, Planets.MOON}) {
+            double floor = ZoneSwitch.LEAVE_MIN_ALTITUDE_FRACTION * com.spacehorizons.space.flight.Zones.exitAltitude(planet);
+            assertTrue(ZoneSwitch.leaveHeight(planet) >= floor, planet.id().toString());
+            assertTrue(ZoneSwitch.leaveHeight(planet) < com.spacehorizons.space.flight.Zones.exitAltitude(planet), planet.id().toString());
+        }
+    }
+
+    @Test
     void aRocketForcedInFastDoesNotLeaveRightAway() {
         // entrou à força a 600 sobre o terreno, rápido: a saída antecipada só vale acima de 1.500 sobre o terreno
         for (double height = 0.0; height < ZoneSwitch.leaveHeight(Planets.EARTH); height += 50.0) {

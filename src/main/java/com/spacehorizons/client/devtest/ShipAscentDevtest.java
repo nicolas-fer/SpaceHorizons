@@ -9,6 +9,7 @@ import com.spacehorizons.rocket.RocketControlPayload;
 import com.spacehorizons.rocket.RocketEntity;
 import com.spacehorizons.rocket.RocketFuelTankBlockEntity;
 import com.spacehorizons.rocket.RocketPortrait;
+import com.spacehorizons.rocket.ZoneSwitch;
 import com.spacehorizons.ship.ShipAssembler;
 import com.spacehorizons.ship.ShipCensusService;
 import com.spacehorizons.ship.ShipConversions;
@@ -126,8 +127,11 @@ final class ShipAscentDevtest {
      * não pararia nunca.
      */
     static final double PERI_MARGIN = 300.0;
-    /** Periapse alvo da circularização no voo virtual (altitude sobre a superfície): acima da altitude de entrada, para não reentrar. */
+    /** Periapse alvo da circularização no voo virtual (altitude sobre a superfície): acima da altura de entrada, para não reentrar. */
     static final double PERI_TARGET = Zones.enterAltitude(SolarSystem.EARTH.planet()) + PERI_MARGIN;
+    /** Apoapse alvo da re-aceleração no estaleiro após a troca antecipada (blocos de altitude). */
+    static final double REIGNITE_APO_TARGET = 8_500.0;
+    private static boolean reigniteDone;
     /** Ticks de fase: a circularização vira falha se o prógrado ou a queima não fecharem neste prazo. */
     static final int CIRC_TIMEOUT = 20_000;
     /** Teto da queima (ticks): a queima para aqui mesmo sem a órbita fechar. */
@@ -286,6 +290,10 @@ final class ShipAscentDevtest {
                 }
                 return;
             }
+            if (!reigniteDone) {
+                reignite(server);
+                return;
+            }
             circularize(server);
             return;
         }
@@ -306,7 +314,7 @@ final class ShipAscentDevtest {
             FlightState now = snap == null ? null : snap.state();
             double alt = now == null ? 0.0 : altitudeOf(now);
             maxAltitude = Math.max(maxAltitude, alt);
-            double half = Zones.exitAltitude(SolarSystem.EARTH.planet()) / 2.0;
+            double half = ZoneSwitch.leaveHeight(SolarSystem.EARTH.planet()) / 2.0;
             if (!halfMarked && alt >= half) {
                 halfMarked = true;
                 SpaceHorizons.LOGGER.info("{}SUBIDA metade: altitude {} blocos em {} ticks", TAG, f(alt), climbTicks);
@@ -339,7 +347,7 @@ final class ShipAscentDevtest {
             freezeSpeed = at.v().length();
             freezeFuel = ship.fuelMb();
             check("cruzou a altitude de saída: a conversão começou (" + f(freezeAltitude) + " blocos)",
-                    freezeAltitude >= Zones.exitAltitude(SolarSystem.EARTH.planet()), "altitude " + f(freezeAltitude));
+                    freezeAltitude >= ZoneSwitch.leaveHeight(SolarSystem.EARTH.planet()), "altitude " + f(freezeAltitude));
             SpaceHorizons.LOGGER.info("{}ESTAVEL: entidade congelada, altitude {} blocos, velocidade {} b/t, piloto sentado: {}", TAG, f(freezeAltitude),
                     f(freezeSpeed), player.getVehicle() == ship);
             FlightDevtest.mark("sa_frozen");
@@ -501,6 +509,43 @@ final class ShipAscentDevtest {
         double periAlt = orbit.periapsis() - radius;
         SpaceHorizons.LOGGER.info("{}ORBITA antes da circularização: apoapse {} periapse {} (altitudes sobre a superfície; ligada: {}), altitude máxima da subida {} blocos",
                 TAG, f(apoAlt), f(periAlt), orbit.bound(), f(maxAltitude));
+    }
+
+    /**
+     * Re-acelera no voo virtual do estaleiro após a troca antecipada, usando a lei de {@link HorizontalBurn} com {@link #ASCENT_THROTTLE}
+     * até o apoapse alcançar {@link #REIGNITE_APO_TARGET} blocos de altitude, para que a circularização feche acima da entrada.
+     */
+    private static void reignite(MinecraftServer server) {
+        ShipFlightTicker.Live live = tradeRec == null ? null : ShipFlightTicker.live(tradeRec.id());
+        if (live == null) {
+            reigniteDone = true;
+            return;
+        }
+        int id = tradeRec.id();
+        double clock = SpaceClock.ticks(server.overworld());
+        FlightState st = live.state().orbit();
+        Orbit o = Orbit.of(st, clock);
+        double radius = st.body().planet().radius();
+        double apoAlt = o.bound() ? o.apoapsis() - radius : Double.POSITIVE_INFINITY;
+        if (o.bound() && apoAlt >= REIGNITE_APO_TARGET) {
+            ShipFlightTicker.applyControl(id, new RocketControlPayload(0.0F, 0.0F, 0.0F, 0.0F, (byte) 0),
+                    server.overworld().getGameTime(), true);
+            reigniteDone = true;
+            SpaceHorizons.LOGGER.info("{}REIGNITE concluído: apoapse {} blocos de altitude, v {} b/t",
+                    TAG, f(apoAlt), f(st.v().length()));
+            return;
+        }
+        if (st.fuelMb() <= 0.0) {
+            reigniteDone = true;
+            return;
+        }
+        AttitudeMath.SasMode sas = live.state().sas();
+        V3 dir = HorizontalBurn.direction(st.r(), st.v(), BodyPhysics.of(st.body()).gravityAt(st.r().length()),
+                live.stats().acceleration(st.fuelMb(), 1.0));
+        double[] c = MissionPilot.steer(live.state().attitude(), dir);
+        int flags = sas != AttitudeMath.SasMode.STABILIZE ? RocketControlPayload.FLAG_NEXT_SAS : 0;
+        ShipFlightTicker.applyControl(id, new RocketControlPayload((float) -c[0], (float) -c[1], 0.0F, (float) ASCENT_THROTTLE, (byte) flags),
+                server.overworld().getGameTime(), true);
     }
 
     /**

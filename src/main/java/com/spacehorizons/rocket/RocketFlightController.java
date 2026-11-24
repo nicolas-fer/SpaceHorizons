@@ -320,7 +320,8 @@ final class RocketFlightController {
             }
         }
         // a nave cruzou a altitude de saída: vai para o estaleiro (uma vez; a entidade fica congelada até o fim da conversão)
-        if (zone != null && ShipAscent.shouldConvert(rocket.isShip(), next.flying(), Zones.shouldLeave(zone.planet(), loc.y()), f.yardRequested)) {
+        if (zone != null && ShipAscent.shouldConvert(rocket.isShip(), next.flying(),
+                rocket.isShip() && ShipAscent.shouldLeave(zone.planet(), loc.y(), () -> zones.terrainHeight(zone, loc.x(), loc.z())), f.yardRequested)) {
             f.yardRequested = true;
             requestYard(level, rocket, next, pilot);
         }

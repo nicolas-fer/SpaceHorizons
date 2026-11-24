@@ -45,7 +45,7 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MoonBlockEntity>> MOON =
             TYPES.register("moon", () -> new BlockEntityType<>(MoonBlockEntity::new, Set.of(ModBlocks.SOLAR_PANEL.get(), ModBlocks.BATTERY.get(),
                     ModBlocks.POWER_CABLE.get(), ModBlocks.OXYGEN_GENERATOR.get(), ModBlocks.HELIUM3_EXTRACTOR.get(), ModBlocks.ELECTROLYZER.get(),
-                    ModBlocks.LUNAR_REFINERY.get(), ModBlocks.GEOTHERMAL_GENERATOR.get())));
+                    ModBlocks.LUNAR_REFINERY.get(), ModBlocks.GEOTHERMAL_GENERATOR.get(), ModBlocks.HELIUM3_COLLECTOR.get())));
 
     private ModBlockEntities() {
     }

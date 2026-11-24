@@ -381,7 +381,7 @@ Cada destino precisa de uma razão para ir (`PLANO_TIERS.md`, seção 2: "um tie
 | Ganimedes | **gelo** e **amônia** (nova, ideia) | amônia como refrigerante do traje (ideia, F5) | depósito de combustível |
 | Calisto | gelo (base de reabastecimento) | hidrogênio e oxigênio | ponto de volta |
 | Ceres | **gelo de água**, **sais de sódio** | hidrogênio no cinturão; sal como fundente (ideia) | depósito de combustível para o cinturão |
-| Júpiter (órbita) | **hélio-3 da atmosfera** (coletor voando em órbita, sem pousar; novo bloco) | combustível da fusão sem a Lua | opcional, F5 (D12) |
+| Júpiter (órbita) | **hélio-3 da atmosfera** (coletor voando em órbita, sem pousar; novo bloco) | combustível da fusão sem a Lua | **feito** (D12, ver "F5: resultado") |
 
 Regra de sustentação: a fusão (708 b/t) e o nuclear (425) precisam de hélio-3 e de hidrogênio. O hidrogênio de Europa e
 Ceres dá o combustível para voltar, então quem vai ao sistema externo não carrega tudo na ida.
@@ -1101,7 +1101,27 @@ supercondutora** (`superconductor_coil_from_niobium`, 2 por receita, no lugar do
 - **Gerador geotérmico** (`geothermal_generator`): produtor como o painel (a adjacência leva a energia), **16 FE/t** com calor 1 (o dobro do painel
   a pino), sem depender do sol. O calor é o `"geothermal"` do JSON do planeta (**Io = 1**, tidal) mais 1 se há lava ou bloco de magma encostado;
   máximo 2.
-- **Coletor de hélio-3 em órbita de Júpiter (D12)**: opcional, **não feito** (pendência).
+- **Coletor de hélio-3 em órbita de Júpiter (D12)**: **feito** (21/11/2026), bloco `helium3_collector` (`MachineKind.HELIUM3_COLLECTOR`, o mesmo block entity das máquinas
+  da base lunar; regra e números em `HeliumCollection`, onde o bloco está no voo em `HeliumSite`).
+  - **Onde monta**: na NAVE (estaleiro). Só a nave tem bloco que tica em voo; no foguete em voo os blocos são o retrato da entidade e não ticam (o coletor volta a
+    funcionar na nave em que o foguete se converte). A posição vem do voo da nave (`ShipFlightTicker.live`, ou o último voo gravado no `ShipRecord` se a nave
+    está descarregada). Fora do estaleiro, ou em nave que não voa, não coleta.
+  - **Onde coleta**: corpo dominante do voo = Júpiter (dentro da esfera de influência dele, não dentro da de uma lua) e altitude de 0 até **15.000** blocos
+    (`BodyPhysics.exitAltitude` de Júpiter: os 5.000 da Terra vezes os 3 raios; é o topo da atmosfera que a física de voo já usa). A órbita baixa do plano
+    (5.000, a da captura) cabe; as luas e o cruzeiro ficam centenas de milhares de blocos acima, fora da faixa. Terra, Io (esfera de lua) e Júpiter alto não coletam.
+  - **Taxa e custo**: **2 mB de hélio-3 por tick**, gastando **30 FE por tick** (15 FE por mB), num tanque interno de **4.000 mB**. Um motor de fusão (1.000 mB)
+    enche em 500 ticks. O extrator lunar rende 6,25 mB/t a 1,6 FE por mB (pede regolito e a viagem à Lua); o coletor rende um terço, a 9 vezes o custo em energia,
+    e em Júpiter o painel solar dá ~3,7%, então pede bateria ou RTG: a Lua continua valendo a visita, mas a fusão deixa de depender dela.
+  - **Como se esvazia**: clique direito com um galão de hélio-3 (`helium3_canister`) passa o tanque para o galão (o que couber, 1.000 mB); e o coletor empurra
+    `FEED_PER_TICK_MB` = 10 mB por tick para cada **motor de fusão encostado** (o hélio-3 do mod vive no próprio motor, `EngineChargeBlockEntity`; não há tanque de He-3 no
+    veículo, então "alimentar os tanques" é alimentar os motores). Sem menu: o clique sem item mostra a situação (tanque, energia, "raspando a atmosfera de Júpiter" ou "fora da órbita baixa de Júpiter").
+  - **Energia**: FE pela capability `Capabilities.Energy.BLOCK` (o mesmo `MoonEnergyHandler` das máquinas), consumidor de 4.000 FE de buffer.
+  - **Receita**: 4 placas de titânio, 3 de aço, 1 circuito básico e 1 funil; conquista de receita própria. **Arte provisória**: o modelo usa as texturas do
+    extrator de hélio-3 (`helium3_extractor_side`, `_side_on`, `_top`) e do `machine_casing`; nenhum PNG novo.
+  - **Verificação**: JUnit `HeliumCollectionTest` (9: faixa, teto, só Júpiter, taxa, custo, tanque cheio, sem energia, galão em 500 ticks); autoteste
+    `helium3collector` (`Helium3CollectorDevtest`): 4 naves de voo, cada uma com coletor e bateria; órbita baixa de Júpiter junta 398 mB em 200 ticks (esperado 350 a 404)
+    e gasta ~5.970 FE; Terra, Júpiter a 100.000 de altitude e Io a 5.000 não juntam nada nem gastam energia; o galão recebe o tanque, o de hidrogênio não;
+    o motor de fusão encostado recebe 2 mB por tick coletado. **24/0** em 1 min 25 s.
 
 **Conquistas** (`landing_<corpo>`, gatilho próprio `spacehorizons:body_landing`, a cada segundo de pé na superfície do corpo): Vênus → Mercúrio →
 Ceres → Io → Europa → Ganimedes → Calisto, em cadeia a partir de `suit_up`; mais uma conquista de receita para cada receita nova.
@@ -1122,13 +1142,14 @@ geotérmico a 16 FE/t e o dano de radiação com o traje espacial (um golpe a ca
 - Receitas do traje de radiação, da placa de radiação, da bobina de nióbio (2 por receita), da barra de tório (4 de terras raras), do gerador
   geotérmico, da pólvora e da farinha de osso.
 - Gerador geotérmico a 16 FE/t (dobro do painel); `geothermal` 1 em Io.
+- Coletor de hélio-3 (D12): 2 mB/t a 30 FE/t, tanque de 4.000 mB, faixa de 0 a 15.000 de altitude em Júpiter, receita (4 placas de titânio, 3 de aço, 1 circuito, 1 funil).
 - Temperaturas dos corpos frios (as da tabela 3.9, iguais de dia e de noite).
 - A receita do traje térmico (1 peça do traje + 2 placas de titânio) segue provisória.
 
 ### Pendências
 
 - Arte dos 22 ids de `docs/F5_IDS.md` (e a do traje térmico, da F2) pela skill `minecraft-entity`, com escolha do usuário.
-- Coletor de hélio-3 da órbita de Júpiter (D12, opcional) e o trecho da história do sistema externo (o plano não tem texto).
+- O trecho da história do sistema externo (o plano não tem texto).
 - A ida Terra → Ceres e Terra → Júpiter → lua, de ponta a ponta, não foi voada em jogo numa sessão só: Ceres tem o solver provado em JUnit (arco
   inteiro, a ±2° de fase) e o pouso no `ceres`; a lua tem o cruzeiro no `paineldest`/`jupitermoon` e a ida a Júpiter no `jupitertrip`.
 - A radiação em nave com sala selada só vale se o jogador está dentro de uma sala pressurizada do gerador de oxigênio; o convés da nave sem essa

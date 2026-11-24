@@ -70,7 +70,7 @@ Linha do tempo de uma nave: **chão (blocos) → montagem (entidade) → subida 
 ### 3.2 Subida e entrada no espaço (entidade → blocos no estaleiro)
 
 1. A nave sobe como `RocketEntity` (reuso total: `RocketFlightController`, `FlightMachine`, `ChunkGate`, paraquedas etc.; a tripulação vai presa ao casco por `positionRider` via assentos). A "gravidade artificial" é só o piloto sentado; tripulação extra sentada em assentos (`ShipSeat`, uma entidade invisível por assento, igual aos "seats" do Create).
-2. Ao cruzar `Zones.shouldLeave` (altitude de saída: Terra 5.000 blocos): em vez de teleportar a entidade para a dimensão `space`, o servidor executa `ShipYardEnter`:
+2. Ao cruzar `ShipAscent.shouldLeave` (`ZoneSwitch.leaveHeight` sobre o terreno, 1.500 na Terra, com `Zones.shouldLeave` a 5.000 como teto absoluto): em vez de teleportar a entidade para a dimensão `space`, o servidor executa `ShipYardEnter`:
    - aloca a célula (2.3) e **escreve os blocos do retrato** no `shipyard` com a mesma rotina de reposição do foguete (dois passes: sólidos, presos), sem rotacionar (a atitude inercial vira atitude do céu, ver 4.2);
    - repõe block entities com NBT (baús, tanques) e **cada** `RocketFuelTankBlockEntity` mantém seu `mB`;
    - reposiciona cada passageiro e entidade de bordo: `local = R⁻¹(rocketAttitudeLocal) · (pos − pivô)` + âncora → posição no estaleiro (`shipyardPos`); a vista do jogador mantém a mesma orientação *relativa à nave* (yaw/pitch relativos à ponte). Uma transferência por `TravelTransferPayload` (existente) sem tela de carregamento;
@@ -363,7 +363,7 @@ Autotestes (estilo `AutoTest`, cenários com `-PshOnly=`): `ship` (fase 1: cria 
 
 **Feito** (pacote `com.spacehorizons.ship`, teste `ShipAscentTest`, autoteste `-PshOnly=shipascent`):
 
-- **Gatilho.** Quando a nave voando cruza `Zones.shouldLeave` (5.000 blocos na Terra), `RocketFlightController` chama `ShipConversions.startRocketToYard(level, rocket, flight)` uma vez só (`RocketFlight.yardRequested`, testado em `ShipAscent.shouldConvert`). A entidade fica congelada até o fim do job; o piloto continua sentado. Não há mais o aviso de "sem dimensão de espaço" para a nave, que nunca vai para `space`.
+- **Gatilho.** Quando a nave voando cruza `ShipAscent.shouldLeave` (`ZoneSwitch.leaveHeight` sobre o terreno, 1.500 na Terra, ou `Zones.shouldLeave` a 5.000), `RocketFlightController` chama `ShipConversions.startRocketToYard(level, rocket, flight)` uma vez só (`RocketFlight.yardRequested`, testado em `ShipAscent.shouldConvert`). A entidade fica congelada até o fim do job; o piloto continua sentado. Não há mais o aviso de "sem dimensão de espaço" para a nave, que nunca vai para `space`.
 - **Estado de voo.** `ShipAscent.flightState` copia o `FlightState` (posição e velocidade inerciais, o mesmo referencial do voo virtual da fase 1), a atitude de estilo foguete, o spin, o SAS e o acelerador do instante da troca. `ShipFlightTicker.startWith` liga o voo virtual com esse estado e o censo do estaleiro, em vez da órbita de teste.
 - **Piloto.** Ao cruzar, o piloto da subida vai para a ponte (`ShipSpots.nearCockpit`) e senta num assento invisível (`ShipAscent.sitPilot`), que é o que `ShipPilots.pilotOf` procura. Os outros passageiros ficam em pé, como no S3.
 - **Reuso.** `RocketToYardJob` continua fazendo a conversão (blocos, NBT, mB, romaneio, perdas). O overload sem estado (`flight == null`) é o da conversão de teste do S3, sem mudança de comportamento.
