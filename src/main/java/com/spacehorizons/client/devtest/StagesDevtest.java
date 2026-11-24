@@ -292,8 +292,7 @@ final class StagesDevtest {
                     spacePrevFuelMb = fuelNow;
                 }
                 boolean tankEmpty = fuelNow <= spaceInitialFuelMb - RocketSpecs.TANK_CAPACITY_MB + 1e-3;
-                boolean stoppedBurning = phaseTicks > 5 && fuelNow >= spacePrevFuelMb - 1e-6;
-                if (tankEmpty || stoppedBurning) {
+                if (tankEmpty) {
                     double fuelBurnedMb = spaceInitialFuelMb - fuelNow;
                     double m0 = rocketPlan.initialMassT(0);
                     double burnedFraction = fuelBurnedMb / RocketSpecs.TANK_CAPACITY_MB;

@@ -116,8 +116,12 @@ public final class RocketFlightController {
                             spent.setAttitude(rocket.attitude());
                             spent.setOwnerRocket(rocket.getUUID());
                             if (zone == null) {
+                                Vec3 rocketVirtual = rocket.virtualSpacePosition(1.0F);
+                                Vec3 basePos = rocketVirtual != null
+                                        ? rocketVirtual
+                                        : new Vec3(snap.state().r().x(), snap.state().r().y(), snap.state().r().z());
                                 Vec3 virtualPos = com.spacehorizons.rocket.stage.StageSeparation.separationSpawnPosition(
-                                        new Vec3(snap.state().r().x(), snap.state().r().y(), snap.state().r().z()),
+                                        basePos,
                                         rocket.attitude(),
                                         com.spacehorizons.rocket.stage.StageSeparation.DEFAULT_SPAWN_OFFSET);
                                 spent.setPos(rocket.getX(), rocket.getY(), rocket.getZ());
