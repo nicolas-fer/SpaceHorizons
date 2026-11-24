@@ -73,7 +73,9 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
      * voo; este dado é a posição real (coordenadas da dimensão de espaço, em float: o céu é desenhado dali) e o outro diz se vale.
      */
     private static final EntityDataAccessor<Boolean> VIRTUAL = SynchedEntityData.defineId(RocketEntity.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Vector3fc> VIRTUAL_POS = SynchedEntityData.defineId(RocketEntity.class, EntityDataSerializers.VECTOR3);
+    private static final EntityDataAccessor<Long> VIRTUAL_X = SynchedEntityData.defineId(RocketEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Long> VIRTUAL_Y = SynchedEntityData.defineId(RocketEntity.class, EntityDataSerializers.LONG);
+    private static final EntityDataAccessor<Long> VIRTUAL_Z = SynchedEntityData.defineId(RocketEntity.class, EntityDataSerializers.LONG);
     /**
      * Convés andável (S5): o tick do servidor em que a pose (posição e atitude) deste momento vale, enviado a cada tick enquanto há tripulação a pé
      * a bordo (zero sem tripulação). O cliente de um tripulante usa isto para desenhar a nave numa linha do tempo de ticks do servidor, sem os
@@ -149,7 +151,9 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         builder.define(HEAT, 0.0F);
         builder.define(HELD, false);
         builder.define(VIRTUAL, false);
-        builder.define(VIRTUAL_POS, new Vector3f());
+        builder.define(VIRTUAL_X, 0L);
+        builder.define(VIRTUAL_Y, 0L);
+        builder.define(VIRTUAL_Z, 0L);
         builder.define(POSE_STAMP, 0);
         builder.define(POSE_CLOCK, Long.MIN_VALUE);
         builder.define(SEATS, "");
@@ -174,9 +178,11 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         if (POSE_STAMP.equals(accessor) && this.level().isClientSide()) {
             recordPoseStamp(this.entityData.get(POSE_STAMP));
         }
-        if (VIRTUAL_POS.equals(accessor) || VIRTUAL.equals(accessor)) {
-            Vector3fc v = this.entityData.get(VIRTUAL_POS);
-            this.virtualTarget.set(v.x(), v.y(), v.z());
+        if (VIRTUAL_X.equals(accessor) || VIRTUAL_Y.equals(accessor) || VIRTUAL_Z.equals(accessor) || VIRTUAL.equals(accessor)) {
+            this.virtualTarget.set(
+                    Double.longBitsToDouble(this.entityData.get(VIRTUAL_X)),
+                    Double.longBitsToDouble(this.entityData.get(VIRTUAL_Y)),
+                    Double.longBitsToDouble(this.entityData.get(VIRTUAL_Z)));
             if (!this.virtualSeeded && this.entityData.get(VIRTUAL)) {
                 // primeiro valor: sem varredura a partir da origem
                 this.virtualSeeded = true;
@@ -400,7 +406,9 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
     /** Marca como estacionado com a posição real já em I (a carga do NBT e o servidor, depois da conversão). */
     private void setVirtualInertial(Vec3 inertial) {
         this.entityData.set(VIRTUAL, true);
-        this.entityData.set(VIRTUAL_POS, new Vector3f((float) inertial.x, (float) inertial.y, (float) inertial.z));
+        this.entityData.set(VIRTUAL_X, Double.doubleToRawLongBits(inertial.x));
+        this.entityData.set(VIRTUAL_Y, Double.doubleToRawLongBits(inertial.y));
+        this.entityData.set(VIRTUAL_Z, Double.doubleToRawLongBits(inertial.z));
     }
 
     /** Servidor: o foguete anda de verdade (na dimensão de um corpo): sem posição virtual. O dado só é reenviado quando o valor muda. */
@@ -620,13 +628,14 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         Vec3 p = handler.hasActiveInterpolation() && target != null ? target.position() : this.position();
         long clockRaw = this.entityData.get(POSE_CLOCK);
         double clockAt = clockRaw == Long.MIN_VALUE ? Double.NaN : clockRaw / CLOCK_SCALE;
-        Vector3fc virtual = this.entityData.get(VIRTUAL_POS);
         boolean parked = this.entityData.get(VIRTUAL);
         if (sampleProbe != null) {
             sampleProbe.accept(new Object[] {stamp, clock.getAsDouble(), new Quaternionf(this.attitudeTarget), clockAt});
         }
-        this.deckTimeline.record(stamp, p.x, p.y, p.z, this.attitudeTarget, clock.getAsDouble(), parked ? virtual.x() : Double.NaN,
-                parked ? virtual.y() : Double.NaN, parked ? virtual.z() : Double.NaN, clockAt);
+        this.deckTimeline.record(stamp, p.x, p.y, p.z, this.attitudeTarget, clock.getAsDouble(),
+                parked ? Double.longBitsToDouble(this.entityData.get(VIRTUAL_X)) : Double.NaN,
+                parked ? Double.longBitsToDouble(this.entityData.get(VIRTUAL_Y)) : Double.NaN,
+                parked ? Double.longBitsToDouble(this.entityData.get(VIRTUAL_Z)) : Double.NaN, clockAt);
     }
 
     /** O tempo do cliente (ticks do jogo com fração) de um quadro com a parcial dada. */
@@ -1130,10 +1139,9 @@ public class RocketEntity extends Entity implements IEntityWithComplexSpawn {
         output.store("Attitude", QUATERNION_CODEC, List.of(this.attitude.x, this.attitude.y, this.attitude.z, this.attitude.w));
         if (this.isVirtual()) {
             // a posição real (virtual) acompanha a entidade na troca de dimensão, que a recria por NBT, até o primeiro passo do voo
-            Vector3fc v = this.entityData.get(VIRTUAL_POS);
-            output.putDouble("VirtualX", v.x());
-            output.putDouble("VirtualY", v.y());
-            output.putDouble("VirtualZ", v.z());
+            output.putDouble("VirtualX", Double.longBitsToDouble(this.entityData.get(VIRTUAL_X)));
+            output.putDouble("VirtualY", Double.longBitsToDouble(this.entityData.get(VIRTUAL_Y)));
+            output.putDouble("VirtualZ", Double.longBitsToDouble(this.entityData.get(VIRTUAL_Z)));
         }
         this.flight.save(output);
     }
