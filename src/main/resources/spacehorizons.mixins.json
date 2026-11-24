@@ -14,7 +14,8 @@
     "ShaderManagerConfigsMixin",
     "ShaderManagerMixin",
     "SkyRendererMixin",
-    "TerrainTransformMixin"
+    "TerrainTransformMixin",
+    "WeatherLevelMixin"
   ],
   "injectors": {
     "defaultRequire": 1
