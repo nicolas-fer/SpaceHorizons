@@ -78,12 +78,25 @@ final class BodyPipelines {
             .withCull(false)
             .build();
 
+    static final RenderPipeline RING = RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "pipeline/space_ring"))
+            .withVertexShader(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "space/ring"))
+            .withFragmentShader(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "space/ring"))
+            .withBindGroupLayout(INFO_LAYOUT)
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+            .withColorTargetState(new ColorTargetState(ALPHA_KEEP_ALPHA))
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false))
+            .withCull(false)
+            .build();
+
     private BodyPipelines() {
     }
 
     /** Opcional: se o shader não compilar o jogo segue sem os corpos (o renderer checa getCompiledPipelineNullable). */
     static void register(RegisterRenderPipelinesEvent event) {
         event.registerOptionalPipeline(BODY);
+        event.registerOptionalPipeline(RING);
         event.registerOptionalPipeline(SUN_DISC);
         event.registerOptionalPipeline(VESSEL);
     }

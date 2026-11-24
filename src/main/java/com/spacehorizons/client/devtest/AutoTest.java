@@ -307,6 +307,10 @@ public final class AutoTest {
             skyDiscsScenario();
             return;
         }
+        if ("saturnring".equals(ONLY)) {
+            saturnRingScenario();
+            return;
+        }
         if ("cubecross".equals(ONLY)) {
             cubeCrossScenario();
             return;
@@ -8149,6 +8153,10 @@ public final class AutoTest {
      * para a direção esperada de Vênus e de Mercúrio, e por fim para Júpiter visto de Io (o mapa com as faixas e a Grande Mancha); o quadro sem o corpo
      * e com ele tem de mudar onde o corpo devia estar ({@link SkyDiscDevtest}). Os prints {@code skydiscs_*} mostram o resultado.
      */
+    private void saturnRingScenario() {
+        step(1, mc -> SaturnRingDevtest.checkConstants());
+    }
+
     private void skyDiscsScenario() {
         cmd(5, "gamerule send_command_feedback false");
         cmd(20, "weather clear 1000000");

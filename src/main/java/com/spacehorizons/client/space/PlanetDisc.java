@@ -141,6 +141,51 @@ public final class PlanetDisc {
             pass.draw(VERTEX_COUNT, 1, 0, 0);
             pass.popDebugGroup();
         }
+        if (body == SolarSystem.SATURN && angular * RingMesh.OUTER_RATIO >= 0.004) {
+            drawSaturnRingDisc(main, pipeline, encoder, transform, angular);
+        }
+    }
+
+    private static void drawSaturnRingDisc(RenderTarget main, CompiledRenderPipeline pipeline, CommandEncoder encoder,
+            GpuBufferSlice transform, double angular) {
+        double inner = angular * RingMesh.INNER_RATIO;
+        double outer = angular * RingMesh.OUTER_RATIO;
+        double flatten = Math.sin(Math.toRadians(RingRenderer.TILT_DEGREES));
+        int vertCount = SEGMENTS * 6;
+        try (ByteBufferBuilder alloc = new ByteBufferBuilder(vertCount * DefaultVertexFormat.POSITION_COLOR.getVertexSize())) {
+            BufferBuilder vb = new BufferBuilder(alloc, PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            for (int i = 0; i < SEGMENTS; i++) {
+                double a0 = (2.0 * Math.PI * i) / SEGMENTS;
+                double a1 = (2.0 * Math.PI * (i + 1)) / SEGMENTS;
+                float c0 = (float) Math.cos(a0);
+                float s0 = (float) (Math.sin(a0) * flatten);
+                float c1 = (float) Math.cos(a1);
+                float s1 = (float) (Math.sin(a1) * flatten);
+                int col = 0xAAEADBC0;
+                vb.addVertex((float) (inner * c0), (float) (inner * s0), 0.0F).setColor(col);
+                vb.addVertex((float) (outer * c0), (float) (outer * s0), 0.0F).setColor(col);
+                vb.addVertex((float) (inner * c1), (float) (inner * s1), 0.0F).setColor(col);
+                vb.addVertex((float) (inner * c1), (float) (inner * s1), 0.0F).setColor(col);
+                vb.addVertex((float) (outer * c0), (float) (outer * s0), 0.0F).setColor(col);
+                vb.addVertex((float) (outer * c1), (float) (outer * s1), 0.0F).setColor(col);
+            }
+            MeshData built = vb.buildOrThrow();
+            GpuBuffer buf = RenderSystem.getDevice().createBuffer(() -> "SpaceHorizons saturn ring disc",
+                    GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, built.vertexBuffer());
+            built.close();
+            try (RenderPass pass = encoder.createRenderPass(() -> "SpaceHorizons saturn ring disc",
+                    main.getColorTextureView(), Optional.empty())) {
+                pass.pushDebugGroup(() -> "Saturn ring disc");
+                pass.setPipeline(pipeline);
+                RenderSystem.bindDefaultUniforms(pass);
+                pass.setUniform("DynamicTransforms", transform);
+                pass.setVertexBuffer(0, buf.slice());
+                pass.draw(vertCount, 1, 0, 0);
+                pass.popDebugGroup();
+            } finally {
+                buf.close();
+            }
+        }
     }
 
     /** Escreve a malha deste disco (tamanho {@code angular}, sombra {@code sun} e cor {@code rgb}) no buffer e o devolve. */
