@@ -39,14 +39,26 @@ class HeliumCollectionTest {
     }
 
     @Test
-    void doesNotCollectAnywhereButJupiter() {
+    void collectsInLowSaturnOrbit() {
+        assertTrue(HeliumCollection.collects(SolarSystem.SATURN, LOW_ORBIT), "a órbita baixa de Saturno (5.000) coleta");
+        assertTrue(HeliumCollection.collects(SolarSystem.SATURN, 0.0), "rente ao raio de Saturno ainda é atmosfera");
+        double saturnCeiling = HeliumCollection.ceilingAltitude(SolarSystem.SATURN);
+        assertEquals(12_500.0, saturnCeiling, 100.0, "2,5 raios da Terra x 5.000");
+        assertTrue(HeliumCollection.collects(SolarSystem.SATURN, saturnCeiling));
+        assertFalse(HeliumCollection.collects(SolarSystem.SATURN, saturnCeiling + 1.0));
+        assertFalse(HeliumCollection.collects(SolarSystem.SATURN, -1.0));
+    }
+
+    @Test
+    void doesNotCollectAnywhereButJupiterAndSaturn() {
         for (SolarSystem.Body body : SolarSystem.BODIES) {
-            if (body != SolarSystem.JUPITER) {
+            if (body != SolarSystem.JUPITER && body != SolarSystem.SATURN) {
                 assertFalse(HeliumCollection.collects(body, LOW_ORBIT), body.planet().id() + " não tem coleta");
             }
         }
         assertFalse(HeliumCollection.collects(SolarSystem.EARTH, LOW_ORBIT));
         assertFalse(HeliumCollection.collects(SolarSystem.IO, LOW_ORBIT), "dentro da esfera de uma lua o corpo dominante é a lua");
+        assertFalse(HeliumCollection.collects(SolarSystem.TITAN, LOW_ORBIT), "dentro da esfera de Titã o corpo dominante é Titã");
         assertFalse(HeliumCollection.collects(SolarSystem.SUN, LOW_ORBIT), "cruzeiro entre planetas");
     }
 

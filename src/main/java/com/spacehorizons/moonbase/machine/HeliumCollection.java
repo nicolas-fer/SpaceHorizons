@@ -37,12 +37,19 @@ public final class HeliumCollection {
 
     /** A altitude máxima (blocos acima do raio) em que o coletor raspa a atmosfera de Júpiter. */
     public static double ceilingAltitude() {
-        return BodyPhysics.of(SolarSystem.JUPITER).exitAltitude();
+        return ceilingAltitude(SolarSystem.JUPITER);
+    }
+
+    /** A altitude máxima (blocos acima do raio) em que o coletor raspa a atmosfera de {@code body}. */
+    public static double ceilingAltitude(SolarSystem.Body body) {
+        return BodyPhysics.of(body).exitAltitude();
     }
 
     /** O voo em {@code body}, a {@code altitude} blocos acima do raio do corpo, está onde o coletor funciona? */
     public static boolean collects(SolarSystem.Body body, double altitude) {
-        return body == SolarSystem.JUPITER && altitude >= 0.0 && altitude <= ceilingAltitude();
+        return (body == SolarSystem.JUPITER || body == SolarSystem.SATURN)
+                && altitude >= 0.0
+                && altitude <= ceilingAltitude(body);
     }
 
     /** Resultado de um tick: o tanque e a energia novos, a situação e quanto entrou no tanque. */
