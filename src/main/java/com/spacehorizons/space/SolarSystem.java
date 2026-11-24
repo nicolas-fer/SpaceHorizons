@@ -81,11 +81,20 @@ public final class SolarSystem {
     /** Dia de Júpiter (ticks): 9,93 h reais em dias de 24 h do jogo (9.930 ticks). Júpiter não tem dimensão; só gira no céu. */
     public static final double JUPITER_DAY_TICKS = 9_930.0;
 
+    /** Dia de Saturno (ticks): 10,7 h reais em dias de 24 h do jogo (10.700 ticks). Saturno não tem dimensão; só gira no céu. */
+    public static final double SATURN_DAY_TICKS = 10_700.0;
+
     /**
      * Parâmetro gravitacional de Júpiter (blocos³/tick²): 5 massas da Terra (D1 dos planetas distantes), 0,0992 do μ do sol. A gravidade de
      * superfície sai dele com o raio de 3 raios da Terra (D2): 5/3² = 0,556 g.
      */
     public static final double JUPITER_MU = 5.0 * EARTH_MU;
+
+    /**
+     * Parâmetro gravitacional de Saturno (blocos³/tick²): 1,5 massa da Terra (DS1 de {@code docs/PLANO_SATURNO.md}). A gravidade de
+     * superfície sai dele com o raio de 2,5 raios da Terra: 1,5/2,5² = 0,24 g.
+     */
+    public static final double SATURN_MU = 1.5 * EARTH_MU;
 
     private static final double[] IDENTITY = {1, 0, 0, 0, 1, 0, 0, 0, 1};
 
@@ -382,6 +391,18 @@ public final class SolarSystem {
             new Pose(Heliocentric.JUPITER_ORBIT.radius() - Heliocentric.EARTH_ORBIT_RADIUS, 0, 0, IDENTITY));
 
     /**
+     * Saturno (S1 de {@code docs/PLANO_SATURNO.md}): 1,5 massa e 2,5 raios da Terra (DS1), raio 260.759 (circunferência 1.638.400),
+     * gravidade 0,24 g, esfera de influência de ~9,35 milhões. Só no céu e na física (sem dimensão, fora de {@link #BODIES}).
+     */
+    public static final PlanetDefinition SATURN_PLANET = saturnPlanet();
+
+    public static final Body SATURN = new Body(SATURN_PLANET, SUN, Heliocentric.SATURN_ORBIT, Frame.HELIOCENTRIC,
+            clock -> orbitPose(Heliocentric.SATURN_ORBIT, clock),
+            clock -> planetHelioPose(Heliocentric.SATURN_ORBIT, SATURN_DAY_TICKS, clock),
+            clock -> planetEarthPose(Heliocentric.SATURN_ORBIT, SATURN_DAY_TICKS, clock),
+            new Pose(Heliocentric.SATURN_ORBIT.radius() - Heliocentric.EARTH_ORBIT_RADIUS, 0, 0, IDENTITY));
+
+    /**
      * Órbitas das luas de Júpiter em J (comprimidas 5x): raio da tabela 1.1 do plano, período de Kepler com o μ de Júpiter. As fases no
      * relógio 0 são distintas (nenhuma ressonância); o dia síncrono (D7) é o período, o mesmo valor do {@code day_length_ticks} do JSON de
      * cada lua (um teste confere).
@@ -419,8 +440,8 @@ public final class SolarSystem {
             ? List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CERES, CUBETEST)
             : List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CERES);
 
-    /** Os gigantes gasosos: corpos da física e do céu SEM dimensão (Júpiter). Fora de {@link #BODIES}. */
-    public static final List<Body> GIANTS = List.of(JUPITER);
+    /** Os gigantes gasosos: corpos da física e do céu SEM dimensão (Júpiter e Saturno). Fora de {@link #BODIES}. */
+    public static final List<Body> GIANTS = List.of(JUPITER, SATURN);
 
     /** Tudo o que o céu pode desenhar como esfera: os corpos de superfície e os gigantes. */
     public static final List<Body> SKY_BODIES = Stream.concat(BODIES.stream(), GIANTS.stream()).toList();
@@ -429,12 +450,12 @@ public final class SolarSystem {
      * Planetas que, de longe, são um DISCO com fase no céu (F1 dos planetas distantes): Vênus e Mercúrio. Também estão em {@link #BODIES}
      * (têm dimensão e zona desde a F2): o disco vale enquanto o planeta é pequeno na tela e a esfera ({@code BodyRenderer}) assume de perto.
      */
-    public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, CERES);
+    public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, CERES, SATURN);
 
     /** Os corpos da árvore de esferas exceto o sol (o sol é a raiz). Ver {@link #childrenOf}. */
     private static final List<Body> TREE = CUBETEST_ENABLED
-            ? List.of(EARTH, MOON, MARS, MERCURY, VENUS, CERES, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, CUBETEST)
-            : List.of(EARTH, MOON, MARS, MERCURY, VENUS, CERES, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO);
+            ? List.of(EARTH, MOON, MARS, MERCURY, VENUS, CERES, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, SATURN, CUBETEST)
+            : List.of(EARTH, MOON, MARS, MERCURY, VENUS, CERES, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, SATURN);
 
     /** Filhos de cada corpo da árvore, lidos do {@link Body#parent()} uma vez. */
     private static final Map<Body, List<Body>> CHILDREN = childrenMap();
@@ -510,6 +531,15 @@ public final class SolarSystem {
         double gravity = JUPITER_MU / (FlightConstants.G0 * radius * radius);
         // latitude máxima de 89,5°: sem chão não há calota de gelo, e o mapa vai até os polos
         return new PlanetDefinition(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "jupiter"), 0L, circumference, 63, 89.5, 0,
+                TerrainStyle.PARAMETRIC, gravity);
+    }
+
+    private static PlanetDefinition saturnPlanet() {
+        // 2,5 raios da Terra (DS1): circunferência 2,5 x 655.360; a gravidade sai do mu de 1,5 massa da Terra: mu = G0 · g · R²
+        int circumference = 1_638_400;
+        double radius = circumference / (2.0 * Math.PI);
+        double gravity = SATURN_MU / (FlightConstants.G0 * radius * radius);
+        return new PlanetDefinition(Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "saturn"), 0L, circumference, 63, 89.5, 0,
                 TerrainStyle.PARAMETRIC, gravity);
     }
 

@@ -68,6 +68,9 @@ public final class Heliocentric {
     /** Fase de Júpiter em H no relógio 0 (graus). Escolhida com o {@code Planner} da F3 (ver {@code docs/PLANO_PLANETAS_DISTANTES.md}). */
     public static final double JUPITER_PHASE0_DEGREES = 163.0;
 
+    /** Fase de Saturno em H no relógio 0 (graus). Escolhida com o {@code Planner} da S1 (ver {@code docs/PLANO_SATURNO.md}). */
+    public static final double SATURN_PHASE0_DEGREES = 111.0;
+
     /**
      * Órbita de Vênus (F1 dos planetas distantes). Raio a 0,723 UA (razão real, 2.892.000 blocos); período de Kepler de 147.543
      * ticks (6,1 dias do jogo). Fase no relógio 0: a fase ideal do Hohmann para a Terra é Vênus 54° ATRÁS da Terra no lançamento
@@ -88,6 +91,12 @@ public final class Heliocentric {
      * jogo). Fase no relógio 0 provisória (ajustada com o {@code Planner} da F3 para a primeira janela cair cedo). Giro próprio prógrado.
      */
     public static final Orbit JUPITER_ORBIT = new Orbit(20_812_000.0, Math.toRadians(JUPITER_PHASE0_DEGREES), 1);
+
+    /**
+     * Órbita de Saturno (S1 de {@code docs/PLANO_SATURNO.md}). Raio a 9,537 UA (38.148.000 blocos); período de Kepler de 7.068.527 ticks
+     * (294,5 dias do jogo). Giro próprio prógrado.
+     */
+    public static final Orbit SATURN_ORBIT = new Orbit(38_148_000.0, Math.toRadians(SATURN_PHASE0_DEGREES), 1);
 
     /**
      * Órbita de Ceres (F4 dos planetas distantes). Raio a 2,77 UA (11.080.000 blocos); período de Kepler de ~1.106.000 ticks (46 dias do jogo).

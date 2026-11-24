@@ -104,7 +104,7 @@ class OrbitasPlanetasTest {
         assertSame(SolarSystem.SUN, SolarSystem.EARTH.parent());
         assertSame(SolarSystem.SUN, SolarSystem.MARS.parent());
         assertSame(SolarSystem.EARTH, SolarSystem.MOON.parent());
-        assertEquals(java.util.List.of(SolarSystem.EARTH, SolarSystem.MARS, SolarSystem.MERCURY, SolarSystem.VENUS, SolarSystem.CERES, SolarSystem.JUPITER),
+        assertEquals(java.util.List.of(SolarSystem.EARTH, SolarSystem.MARS, SolarSystem.MERCURY, SolarSystem.VENUS, SolarSystem.CERES, SolarSystem.JUPITER, SolarSystem.SATURN),
                 SolarSystem.childrenOf(SolarSystem.SUN));
         assertEquals(java.util.List.of(SolarSystem.IO, SolarSystem.EUROPA, SolarSystem.GANYMEDE, SolarSystem.CALLISTO),
                 SolarSystem.childrenOf(SolarSystem.JUPITER));
