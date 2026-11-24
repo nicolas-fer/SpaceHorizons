@@ -8186,10 +8186,25 @@ public final class AutoTest {
         step(5, mc -> mc.player.connection.sendCommand(SaturnRingDevtest.gotoNearBodyCommand(mc, SolarSystem.JUPITER, 4.0)));
         step(100, mc -> logSpace(mc, "saturnring jupiter"));
         saturnRingView("jupiter");
-        // 3. De Titã (Saturno grande no céu com anéis)
+        // 3. De Titã (Saturno grande no céu com anéis, modo esfera + custo por quadro)
         cmd(100, "spacehorizons goto titan latlon 0 0");
         step(100, mc -> logSpace(mc, "saturnring titan"));
         saturnRingView("titan");
+        step(5, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
+            FrameProbe.begin();
+        });
+        step(100, mc -> FrameProbe.report(mc, "saturnring titan com aneis"));
+        step(5, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            com.spacehorizons.client.space.PlanetDisc.setEnabled(false);
+            FrameProbe.begin();
+        });
+        step(100, mc -> {
+            FrameProbe.report(mc, "saturnring titan sem aneis");
+            com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
+        });
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);

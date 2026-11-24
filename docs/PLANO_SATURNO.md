@@ -499,6 +499,13 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
 - `./gradlew runClientTestTitanland -PshPreset=cube --console=plain` verde: **6/0** (`6 verificações passaram, 0 falharam`) em 1 min 45 s.
 - `./gradlew runClientTestSaturnmoon -PshPreset=cube --console=plain` verde: **9/0** (`9 verificações passaram, 0 falharam`) em 6 min 2 s.
 
+## S2c: resultado
+
+- `AutoTest.java` (`saturnRingScenario`): medição de custo por quadro (`FrameProbe`) na visada de perto em modo esfera a partir de Titã (`245.005` pixels alterados, `3/0` checks):
+  - com anéis/disco: `118,3 fps`, quadro `p50 8,4 ms`, `p95 9,4 ms`, `p99 9,8 ms`, desenho `0,4 ms` (590 quadros);
+  - sem anéis/disco: `118,9 fps`, quadro `p50 8,3 ms`, `p95 9,3 ms`, `p99 10,0 ms`, desenho `0,4 ms` (594 quadros) — diferença de `0,1 ms` no `p50` (dentro do ruído).
+- `./gradlew runClientTestSaturnring -PshPreset=cube --console=plain` verde (`BUILD SUCCESSFUL`).
+
 ## S4: resultado
 
 - `SolarSystem.java` + `Planets.java`: `ENCELADUS_ORBIT` (`779_000.0` de raio, fase `40°`, μ de Saturno), `ENCELADUS` (`BODIES`, `SKY_PLANETS`, `TREE`) e `Planets.ENCELADUS`.
