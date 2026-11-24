@@ -62,6 +62,7 @@ final class PlanetCommands {
                         .then(bodyNode("callisto", SolarSystem.CALLISTO, false))
                         .then(bodyNode("ceres", SolarSystem.CERES, false))
                         .then(bodyNode("titan", SolarSystem.TITAN, false))
+                        .then(bodyNode("enceladus", SolarSystem.ENCELADUS, false))
                         .then(Commands.literal("cubetest")
                                 .executes(ctx -> gotoSurface(ctx.getSource(), Planets.CUBETEST, 0, 0))
                                 .then(Commands.argument("x", IntegerArgumentType.integer())

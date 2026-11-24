@@ -379,6 +379,10 @@ public final class AutoTest {
             titanLandScenario();
             return;
         }
+        if ("enceladus".equals(ONLY)) {
+            enceladusScenario();
+            return;
+        }
         if ("saturnmoon".equals(ONLY)) {
             saturnMoonScenario();
             return;
@@ -9092,6 +9096,48 @@ public final class AutoTest {
         tickerStep(0, waitFor("end", 6_000));
         step(20, mc -> FlightDevtest.clientCheck(mc, p + " capturado"));
         cmd(2, "tick rate 20");
+        step(40, mc -> {
+            MissionDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void enceladusScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "time set 6000");
+        cmd(5, "gamerule advance_time true");
+        final String p = "en_enceladus";
+        step(0, mc -> {
+            for (String marker : new String[] {"built_m", "end", "failed", "phase_ASCENT", "phase_COAST_TO_APOAPSIS", "phase_CIRCULARIZE",
+                    "phase_MARS_ORBIT", "phase_MARS_BRAKE", "phase_MARS_DESCENT", "phase_DONE"}) {
+                FlightDevtest.forget(marker);
+            }
+        });
+        cmd(20, "spacehorizons goto enceladus");
+        cmd(200, "time set 6000");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma em enceladus"));
+        shot(40, p + "_01_pad");
+        step(0, mc -> moonSkyLog(mc, p + "_pad"));
+        step(0, mc -> MissionDevtest.goMoonLaunch(mc, com.spacehorizons.space.flight.Planner.landingOnly(SolarSystem.ENCELADUS), MOON_ORBIT_WAIT));
+        marsShot("phase_ASCENT", p + "_02_liftoff", 400);
+        marsShot("phase_MARS_ORBIT", p + "_03_orbit", 4_000);
+        step(0, mc -> moonSkyLog(mc, p + "_orbit"));
+        marsShot("phase_MARS_BRAKE", p + "_04_brake", 2_000);
+        marsShot("phase_MARS_DESCENT", p + "_05_descent", 2_000);
+        marsShot("phase_DONE", p + "_06_landed", 20_000);
+        tickerStep(0, waitFor("end", 20_000));
+        step(20, mc -> FlightDevtest.clientCheck(mc, "M pousado em enceladus"));
+        cmd(2, "tick rate 20");
+        step(40, mc -> moonSkyLog(mc, p + "_landed"));
+        step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        shot(20, p + "_07_landed_first_person");
         step(40, mc -> {
             MissionDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");

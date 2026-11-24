@@ -498,3 +498,13 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
 - `MissionPilot.java`: apoapse alvo de subida em Titã ajustada para `4_800.0` (compensando o arrasto da atmosfera de densidade `1.5` antes da circularização).
 - `./gradlew runClientTestTitanland -PshPreset=cube --console=plain` verde: **6/0** (`6 verificações passaram, 0 falharam`) em 1 min 45 s.
 - `./gradlew runClientTestSaturnmoon -PshPreset=cube --console=plain` verde: **9/0** (`9 verificações passaram, 0 falharam`) em 6 min 2 s.
+
+## S4: resultado
+
+- `SolarSystem.java` + `Planets.java`: `ENCELADUS_ORBIT` (`779_000.0` de raio, fase `40°`, μ de Saturno), `ENCELADUS` (`BODIES`, `SKY_PLANETS`, `TREE`) e `Planets.ENCELADUS`.
+- `Planner.java`: rota `SolarSystem.ENCELADUS` com `EARTH_TO_SATURN` e `moonLeg(SolarSystem.ENCELADUS)`.
+- Dados e dimensões: `planet/enceladus.json` (`circumference = 25920`, `gravity = 0.0115`, `day_length_ticks = 119600`, `temperature = -198.0`, sem atmosfera, `chalk_sand`/`chalk_rock`/`packed_ice`/`blue_ice`, minérios `ice_deposit` e `ammonia_ice_ore`), `dimension_type/enceladus.json`, `dimension_type/enceladus_cube.json`, `world_preset/earth.json`, `world_preset/cube.json`, `advancement/landing_enceladus.json`, `en_us.json` e `pt_br.json`.
+- `PlanetCommands.java`: `/spacehorizons goto enceladus`.
+- Testes: `OrbitasPlanetasTest`, `PlannerRotasTest`, `PlanetSpecTest`, `PlanetResourcesTest` atualizados e verdes.
+- `AutoTest.java` + `build.gradle`: `enceladusScenario()` registrado como `enceladus` em `regressionSuites`.
+- `./gradlew runClientTestEnceladus -PshPreset=cube --console=plain` verde: **6/0** (`6 verificações passaram, 0 falharam`) em 1 min 52 s.
