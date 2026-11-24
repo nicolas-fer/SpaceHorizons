@@ -457,3 +457,10 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
 - `BodyRenderer.MAX_BODIES` subiu de `12` para `16` (comporta os 12 corpos atuais e as 2 luas futuras, Titã e Encélado).
 - `PlanetDisc` e `BodyMeshCache` já cobrem `SolarSystem.SATURN` por `SolarSystem.SKY_PLANETS`; `RocketPanelModel.destinationBodyKey` já lê `Planner.routeAt(index).target().planet().id().getPath()`, e as chaves `hud.spacehorizons.rocket.body.saturn` foram adicionadas em `en_us.json` e `pt_br.json`.
 - `./gradlew test` verde.
+
+## S1c: resultado
+
+- `MissionPilot.java`: o timeout da fase de cruzeiro (`MARS_COAST`) passou a usar `Math.max(320_000.0, 2.0 * this.repPlannedTransfer + 20_000.0)` para comportar viagens longas como Saturno (~730.000 ticks).
+- `AutoTest.java`: adicionado o trecho `saturntrip` (`saturnTripScenario()` usando `Planner.EARTH_TO_SATURN`).
+- `build.gradle`: `saturntrip` registrado em `regressionSuites` (habilitando `./gradlew runClientTestSaturntrip`).
+- `./gradlew compileJava test` verde.
