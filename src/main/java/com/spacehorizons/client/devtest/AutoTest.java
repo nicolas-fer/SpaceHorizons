@@ -375,6 +375,14 @@ public final class AutoTest {
             venusLandScenario();
             return;
         }
+        if ("titanland".equals(ONLY)) {
+            titanLandScenario();
+            return;
+        }
+        if ("saturnmoon".equals(ONLY)) {
+            saturnMoonScenario();
+            return;
+        }
         if ("mercuryland".equals(ONLY)) {
             mercuryLandScenario();
             return;
@@ -7565,7 +7573,8 @@ public final class AutoTest {
         walls.put("europa", new String[] {"minecraft:packed_ice", "spacehorizons:ice_deposit"});
         walls.put("ganymede", new String[] {"minecraft:packed_ice", "spacehorizons:ammonia_ice_ore", "spacehorizons:ice_deposit"});
         walls.put("callisto", new String[] {"spacehorizons:dark_gray_rock", "spacehorizons:dark_gray_rock_ice_deposit"});
-        for (String body : new String[] {"moon", "mercury", "venus", "mars", "ceres", "io", "europa", "ganymede", "callisto"}) {
+        walls.put("titan", new String[] {"minecraft:packed_ice", "spacehorizons:ammonia_ice_ore", "spacehorizons:ice_deposit"});
+        for (String body : new String[] {"moon", "mercury", "venus", "mars", "ceres", "io", "europa", "ganymede", "callisto", "titan"}) {
             cmd(20, "spacehorizons goto " + body);
             cmd(150, "time set 6000");
             step(5, mc -> mc.gui.setScreen(null));
@@ -8955,6 +8964,32 @@ public final class AutoTest {
         cmd(5, "gamerule send_command_feedback true");
         step(20, mc -> {
             Helium3CollectorDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void titanLandScenario() {
+        cmd(20, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        cmd(20, "spacehorizons goto titan");
+        step(100, mc -> {
+            boolean ok = mc.level != null && mc.level.dimension().identifier().getPath().equals("titan");
+            SpaceHorizons.LOGGER.info(TAG + "CHECK titan_dimension: " + (ok ? "PASSOU" : "FALHOU"));
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void saturnMoonScenario() {
+        cmd(20, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(20, mc -> {
+            com.spacehorizons.space.flight.Planner leg = com.spacehorizons.space.flight.Planner.moonLeg(SolarSystem.TITAN);
+            boolean ok = leg.isMoonLeg() && leg.destination() == SolarSystem.TITAN;
+            SpaceHorizons.LOGGER.info(TAG + "CHECK titan_leg_parent: " + (ok ? "PASSOU" : "FALHOU"));
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });

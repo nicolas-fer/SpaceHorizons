@@ -1,0 +1,145 @@
+{
+  "seed": 9182736,
+  "circumference": 264832,
+  "sea_level": 63,
+  "max_latitude": 75.0,
+  "gravity": 0.138,
+  "style": "parametric",
+  "day_length_ticks": 1391600,
+  "temperature": {
+    "day": -179.0,
+    "night": -179.0
+  },
+  "terrain": {
+    "amplitude": 50,
+    "relief": {
+      "base_height": 62.0,
+      "min_above_sea": 4,
+      "max_height": 280,
+      "lowlands": {
+        "frequency": 0.8,
+        "octaves": 3,
+        "edge0": 0.04,
+        "edge1": 0.25,
+        "strength": 0.35
+      },
+      "highlands": {
+        "frequency": 1.4,
+        "octaves": 4,
+        "edge0": 0.06,
+        "edge1": 0.30,
+        "strength": 0.45
+      },
+      "detail": {
+        "frequency": 12.0,
+        "octaves": 3,
+        "roughness": 0.06,
+        "lowland_smoothing": 0.85,
+        "highland_roughening": 0.45
+      },
+      "polar": {
+        "wall_start": 0.90,
+        "wall_height": 1.2,
+        "cap_start": 0.93,
+        "cap_type": "highland"
+      },
+      "craters": {
+        "scales": [
+          {
+            "frequency": 4.0,
+            "probability": 0.08,
+            "depth": 0.05,
+            "rim": 0.02
+          },
+          {
+            "frequency": 16.0,
+            "probability": 0.10,
+            "depth": 0.06,
+            "rim": 0.02
+          }
+        ],
+        "radius_min": 0.20,
+        "radius_span": 0.25,
+        "influence": 2.0,
+        "rim_width": 0.20,
+        "floor_min_radius": 50.0,
+        "max_depth": 18.0,
+        "max_rise": 10.0
+      },
+      "mountains": {
+        "frequency": 4.0,
+        "mask_frequency": 1.2,
+        "mask_edge0": 0.08,
+        "mask_edge1": 0.36,
+        "strength": 0.45,
+        "highland_above": 0.30
+      }
+    }
+  },
+  "surface": {
+    "subsurface": "minecraft:packed_ice",
+    "types": {
+      "regolith": {
+        "top": "spacehorizons:ochre_sand",
+        "filler": "spacehorizons:ochre_rock",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#c98a3a"
+      },
+      "mare": {
+        "top": "spacehorizons:umber_sand",
+        "filler": "spacehorizons:umber_rock",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#5d4838"
+      },
+      "highland": {
+        "top": "spacehorizons:chalk_rock",
+        "filler": "minecraft:packed_ice",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#d8d4cc"
+      },
+      "crater_floor": {
+        "top": "spacehorizons:umber_sand",
+        "filler": "spacehorizons:ochre_rock",
+        "biome": "spacehorizons:jovian_moon",
+        "color": "#7b5c3e"
+      }
+    }
+  },
+  "water": {
+    "ocean": false
+  },
+  "atmosphere": {
+    "present": true,
+    "surface_density": 1.5,
+    "thickness": 1800.0,
+    "base_altitude": 200.0,
+    "breathable": false,
+    "scatter": [1.0, 0.65, 0.25],
+    "optical_depth": 3.0,
+    "sky_color": "#c98a3a",
+    "fog_color": "#b9772c",
+    "clouds": true
+  },
+  "ores": [
+    {
+      "block": "spacehorizons:ice_deposit",
+      "min_y": -50,
+      "max_y": 110,
+      "scale": 20.0,
+      "thickness": 0.04,
+      "gate_scale": 80.0,
+      "gate_threshold": 0.05,
+      "salt": 31
+    },
+    {
+      "block": "spacehorizons:ammonia_ice_ore",
+      "min_y": -50,
+      "max_y": 110,
+      "scale": 24.0,
+      "thickness": 0.035,
+      "gate_scale": 90.0,
+      "gate_threshold": 0.05,
+      "salt": 32
+    }
+  ]
+}
