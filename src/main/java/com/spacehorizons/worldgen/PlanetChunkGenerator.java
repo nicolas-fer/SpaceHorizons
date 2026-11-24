@@ -141,7 +141,13 @@ public final class PlanetChunkGenerator extends ChunkGenerator {
                 }
             }
         }
-        Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG, Heightmap.Types.OCEAN_FLOOR_WG));
+        Heightmap.primeHeightmaps(chunk, EnumSet.of(
+                Heightmap.Types.WORLD_SURFACE_WG,
+                Heightmap.Types.OCEAN_FLOOR_WG,
+                Heightmap.Types.WORLD_SURFACE,
+                Heightmap.Types.OCEAN_FLOOR,
+                Heightmap.Types.MOTION_BLOCKING,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES));
         LongAdder[] stats = STATS.computeIfAbsent(planet.id(), id -> new LongAdder[] {new LongAdder(), new LongAdder()});
         stats[0].increment();
         stats[1].add(System.nanoTime() - start);
