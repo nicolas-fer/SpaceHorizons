@@ -92,6 +92,7 @@ final class BodyRenderer {
 
     private final BodyMeshCache cache = new BodyMeshCache();
     private final BodyCap cap = new BodyCap();
+    private final RingRenderer ringRenderer = new RingRenderer();
     /** Diagnóstico do autoteste: bytes das esferas na GPU no último quadro. */
     static volatile long diagSphereBytes;
     private final MappableRingBuffer[] ubos = new MappableRingBuffer[MAX_BODIES];
@@ -173,6 +174,7 @@ final class BodyRenderer {
         cap.reset();
         spheres.clear();
         PlanetDisc.reset();
+        ringRenderer.reset();
         lastSegments.clear();
         if (depthTarget != null) {
             depthTarget.destroyBuffers();
@@ -504,6 +506,11 @@ final class BodyRenderer {
             }
         }
         ubo.rotate();
+
+        if (candidate.body() == SolarSystem.SATURN) {
+            ringRenderer.draw(main, depth, projection, camera.viewRotationMatrix, model,
+                    planet.radius(), scale, sunX, sunY, sunZ, NIGHT_AMBIENT, fade);
+        }
 
         // halo de atmosfera visto de fora: o mesmo shader do limbo, com centro, raio e espessura na escala do desenho
         AtmosphereModel atmosphere = AtmosphereModel.of(planet);

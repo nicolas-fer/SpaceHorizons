@@ -464,3 +464,12 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
 - `AutoTest.java`: adicionado o trecho `saturntrip` (`saturnTripScenario()` usando `Planner.EARTH_TO_SATURN`).
 - `build.gradle`: `saturntrip` registrado em `regressionSuites` (habilitando `./gradlew runClientTestSaturntrip`).
 - `./gradlew compileJava test` verde.
+
+## S2: resultado
+
+- `RingMesh.java`: malha de anel plano (`128` segmentos, razão interna `1,24`, razão externa `2,27` do raio de Saturno).
+- `RingRenderer.java` + `shaders/space/ring.vsh` + `shaders/space/ring.fsh` + `BodyPipelines.RING`: renderização dos anéis de Saturno inclinados `26,7°` (`TILT_DEGREES`), com teste de profundidade contra a esfera de Saturno (`CompareOp.GREATER_THAN_OR_EQUAL`, `depthWrite = false`), perfil radial procedural provisório por código (anéis C, B, Divisão de Cassini e A) e sombra projetada de Saturno nos anéis.
+- `BodyRenderer.java`: chama `ringRenderer.draw(...)` para `SolarSystem.SATURN` preservando o depth buffer da esfera e libera em `reset()`.
+- `PlanetDisc.java`: desenha os anéis como elipse achatada pela inclinação quando `SolarSystem.SATURN` está no modo disco e `angular * 2,27 >= 0,004`.
+- `SaturnRingDevtest.java`, `AutoTest.java` (`saturnring`) e `build.gradle` (`regressionSuites`): trecho `saturnring` registrado.
+- `./gradlew test --console=plain` verde (`BUILD SUCCESSFUL`).
