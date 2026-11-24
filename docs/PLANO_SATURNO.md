@@ -474,6 +474,11 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
 - `SaturnRingDevtest.java`, `AutoTest.java` (`saturnring`) e `build.gradle` (`regressionSuites`): trecho `saturnring` registrado.
 - `./gradlew test --console=plain` verde (`BUILD SUCCESSFUL`).
 
+## S2b: resultado
+
+- `SaturnRingDevtest.java` e `AutoTest.java` (`saturnRingScenario`): verificação em jogo com prints e contagem de pixels alterados para Saturno visto do espaço perto da Terra (`terra`, `1.027` pixels), perto de Júpiter (`jupiter`, `534` pixels) e de Titã (`titan`, `248.315` pixels).
+- `./gradlew runClientTestSaturnring -PshPreset=cube --console=plain` verde (`BUILD SUCCESSFUL`, 3/0).
+
 ## S1d: resultado
 
 - `AutoTest.java`: `SATURN_PSI_MIN` ajustado de `264.0` para `258.0` (a janela real de Saturno ocorre em `psi ≈ 262°`, que era bloqueada pelo piso anterior copiado de Júpiter) e relógio inicial de `saturnTripScenario` ajustado para `205_000` (próximo da janela).
