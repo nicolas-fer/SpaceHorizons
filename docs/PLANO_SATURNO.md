@@ -473,3 +473,8 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
 - `PlanetDisc.java`: desenha os anéis como elipse achatada pela inclinação quando `SolarSystem.SATURN` está no modo disco e `angular * 2,27 >= 0,004`.
 - `SaturnRingDevtest.java`, `AutoTest.java` (`saturnring`) e `build.gradle` (`regressionSuites`): trecho `saturnring` registrado.
 - `./gradlew test --console=plain` verde (`BUILD SUCCESSFUL`).
+
+## S1d: resultado
+
+- `AutoTest.java`: `SATURN_PSI_MIN` ajustado de `264.0` para `258.0` (a janela real de Saturno ocorre em `psi ≈ 262°`, que era bloqueada pelo piso anterior copiado de Júpiter) e relógio inicial de `saturnTripScenario` ajustado para `205_000` (próximo da janela).
+- `./gradlew runClientTestSaturntrip -PshPreset=cube --console=plain` verde: **9/0** (`9 verificações passaram, 0 falharam`) em 13 min 15 s, entrando em órbita de Saturno (`combustível=46515.0`).
