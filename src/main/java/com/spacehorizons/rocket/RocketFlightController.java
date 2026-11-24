@@ -50,7 +50,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * segura o passo se faltarem, roda a {@link FlightMachine}, e aplica o resultado (posição, atitude, dados sincronizados,
  * pouso, batida, troca de dimensão com o piloto) e a telemetria. A física e as decisões estão na {@link FlightMachine}.
  */
-final class RocketFlightController {
+public final class RocketFlightController {
     private static final int TELEMETRY_INTERVAL = 4;
 
     private RocketFlightController() {
