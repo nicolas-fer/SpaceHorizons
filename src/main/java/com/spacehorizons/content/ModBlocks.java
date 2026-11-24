@@ -90,6 +90,10 @@ public final class ModBlocks {
     public static final DeferredBlock<Block> ROCKET_HULL = registerWithItem(ContentIds.ROCKET_HULL,
             props -> props.mapColor(MapColor.METAL).strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
 
+    /** Desacoplador: junta de separação entre dois estágios (arte provisória: reaproveita texturas do casco e do tanque). */
+    public static final DeferredBlock<Block> ROCKET_DECOUPLER = registerWithItem(ContentIds.ROCKET_DECOUPLER,
+            props -> props.mapColor(MapColor.METAL).strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+
     // --- Naves (fase 1b): blocos especiais da nave de blocos (ver com.spacehorizons.ship) ---
 
     /** Ponte de comando: o núcleo que define a nave (cubo cheio, frente com a tela). */
