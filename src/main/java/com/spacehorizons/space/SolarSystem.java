@@ -560,58 +560,57 @@ public final class SolarSystem {
 
     private static Body moon(PlanetDefinition planet, Body parent, Heliocentric.SatelliteOrbit orbit) {
         return new Body(planet, parent, null, Frame.HELIOCENTRIC,
-                clock -> satelliteHelioPose(orbit, clock),
-                clock -> satelliteInertialPose(orbit, Planets.spec(planet).dayLengthTicks(), clock),
-                clock -> satelliteEarthPose(orbit, Planets.spec(planet).dayLengthTicks(), clock),
+                clock -> satelliteHelioPose(parent, orbit, clock),
+                clock -> satelliteInertialPose(parent, orbit, Planets.spec(planet).dayLengthTicks(), clock),
+                clock -> satelliteEarthPose(parent, orbit, Planets.spec(planet).dayLengthTicks(), clock),
                 new Pose(orbit.radius(), 0, 0, IDENTITY));
     }
 
-    /** Posição da lua em H (a de Júpiter mais a relativa a ele), sem giro. */
-    private static void satelliteHelio(Heliocentric.SatelliteOrbit orbit, double clock, double[] out) {
-        double[] j = new double[3];
-        Heliocentric.position(Heliocentric.JUPITER_ORBIT, clock, j);
+    /** Posição da lua em H (a do pai mais a relativa a ele), sem giro. */
+    private static void satelliteHelio(Body parent, Heliocentric.SatelliteOrbit orbit, double clock, double[] out) {
+        Pose p = parent.heliocentric.apply(clock);
         double[] m = new double[3];
         orbit.position(clock, m);
-        out[0] = j[0] + m[0];
-        out[1] = j[1] + m[1];
-        out[2] = j[2] + m[2];
+        out[0] = p.x() + m[0];
+        out[1] = p.y() + m[1];
+        out[2] = p.z() + m[2];
     }
 
-    private static Pose satelliteHelioPose(Heliocentric.SatelliteOrbit orbit, double clock) {
+    private static Pose satelliteHelioPose(Body parent, Heliocentric.SatelliteOrbit orbit, double clock) {
         double[] p = new double[3];
-        satelliteHelio(orbit, clock, p);
+        satelliteHelio(parent, orbit, clock, p);
         return new Pose(p[0], p[1], p[2], IDENTITY);
     }
 
     /**
      * Giro de uma lua em H: {@code π − θ − β}, com {@code θ} o ângulo da posição da lua em H (a direção do sol vista dela é −posição, como num
      * planeta) e {@code β} o sol local do ponto (0, 0) com o dia síncrono {@code day}. O sol local anda uma volta por período orbital (a lua gira
-     * uma vez por órbita), então Júpiter fica quase parado no céu (a libração de até ~13° vem da curva de céu do vanilla, {@link SunModel#skyEase}).
+     * uma vez por órbita), então o planeta-pai fica quase parado no céu (a libração de até ~13° vem da curva de céu do vanilla, {@link SunModel#skyEase}).
      */
-    private static double satelliteSpin(Heliocentric.SatelliteOrbit orbit, double day, double clock) {
+    private static double satelliteSpin(Body parent, Heliocentric.SatelliteOrbit orbit, double day, double clock) {
         double[] p = new double[3];
-        satelliteHelio(orbit, clock, p);
+        satelliteHelio(parent, orbit, clock, p);
         return Math.PI - Math.atan2(p[2], p[0]) - localSunAngle(clock, day);
     }
 
-    /** Pose da lua em J: a posição relativa a Júpiter e os eixos do corpo. */
-    private static Pose satelliteInertialPose(Heliocentric.SatelliteOrbit orbit, double day, double clock) {
+    /** Pose da lua em J: a posição relativa ao pai e os eixos do corpo. */
+    private static Pose satelliteInertialPose(Body parent, Heliocentric.SatelliteOrbit orbit, double day, double clock) {
         double[] m = new double[3];
         orbit.position(clock, m);
-        return new Pose(m[0], m[1], m[2], InertialFrame.rotationY(satelliteSpin(orbit, day, clock)));
+        return new Pose(m[0], m[1], m[2], InertialFrame.rotationY(satelliteSpin(parent, orbit, day, clock)));
     }
 
     /** Pose da lua em E: a posição real relativa à Terra (Terra parada) e os eixos girados por {@code Ry(φ + θ_T)} sobre os de H. */
-    private static Pose satelliteEarthPose(Heliocentric.SatelliteOrbit orbit, double day, double clock) {
+    private static Pose satelliteEarthPose(Body parent, Heliocentric.SatelliteOrbit orbit, double day, double clock) {
         double[] h = new double[3];
-        satelliteHelio(orbit, clock, h);
+        satelliteHelio(parent, orbit, clock, h);
         double[] earth = new double[3];
         Heliocentric.earthPosition(clock, earth);
         double[] i = new double[3];
         Heliocentric.toEarthSystem(clock, h[0] - earth[0], h[1] - earth[1], h[2] - earth[2], i);
         double[] e = new double[3];
         InertialFrame.toEarthFixed(clock, i[0], i[1], i[2], e);
-        double total = InertialFrame.angle(clock) + Heliocentric.earthAngle(clock) + satelliteSpin(orbit, day, clock);
+        double total = InertialFrame.angle(clock) + Heliocentric.earthAngle(clock) + satelliteSpin(parent, orbit, day, clock);
         return new Pose(e[0], e[1], e[2], InertialFrame.rotationY(total));
     }
 
