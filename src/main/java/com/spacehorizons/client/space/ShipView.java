@@ -77,6 +77,7 @@ final class ShipView {
             }
         }
         if (inertial == null && heldInertial != null && camera != null
+                && camera.getVehicle() instanceof RocketEntity
                 && (camera.getZ() >= SpaceParking.BASE - SpaceParking.SPACING || System.nanoTime() - heldAt < HOLD_NANOS)) {
             inertial = heldInertial;
         }
