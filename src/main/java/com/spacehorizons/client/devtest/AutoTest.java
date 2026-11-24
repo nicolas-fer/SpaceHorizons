@@ -216,6 +216,10 @@ public final class AutoTest {
             shipFlightScenario();
             return;
         }
+        if ("stages".equals(ONLY)) {
+            stagesScenario();
+            return;
+        }
         if ("shipmany".equals(ONLY)) {
             shipManyScenario();
             return;
@@ -4999,6 +5003,34 @@ public final class AutoTest {
      * a cada marco, mede o tempo de tick do servidor por 220 ticks (a janela de {@code getTickTimesNanos} é de 100). Não decide limite nenhum:
      * só registra as linhas {@code SHIPMANY} (com 0 naves como linha de base) para a decisão. Leitura do servidor em {@link ShipManyDevtest}.
      */
+    private void stagesScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(40, StagesDevtest::begin);
+        tickerStep(0, new Ticker() {
+            int n;
+
+            @Override
+            public boolean tick(Minecraft mc) {
+                n++;
+                if (n > 6000) {
+                    StagesDevtest.check("stages: terminou a tempo", false, "ticks=" + n);
+                    return true;
+                }
+                return StagesDevtest.done();
+            }
+        });
+        cmd(5, "gamerule send_command_feedback true");
+        cmd(5, "gamerule show_advancement_messages true");
+        step(20, mc -> {
+            StagesDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
     private void shipManyScenario() {
         cmd(5, "gamerule send_command_feedback false");
         cmd(5, "gamerule show_advancement_messages false");

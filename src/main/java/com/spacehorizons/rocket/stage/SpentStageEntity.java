@@ -153,7 +153,7 @@ public class SpentStageEntity extends Entity implements IEntityWithComplexSpawn 
     }
 
     private void tickAtmosphere(ServerLevel level) {
-        boolean loaded = level.isLoaded(this.blockPosition());
+        boolean loaded = level.hasChunk(this.blockPosition().getX() >> 4, this.blockPosition().getZ() >> 4);
         if (StageSeparation.shouldDiscardInAtmosphere(loaded, this.ageTicks)) {
             this.discard();
             return;
