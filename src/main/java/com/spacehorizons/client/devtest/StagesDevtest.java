@@ -1,5 +1,6 @@
 package com.spacehorizons.client.devtest;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -8,14 +9,20 @@ import com.spacehorizons.content.ModBlocks;
 import com.spacehorizons.content.ModEntities;
 import com.spacehorizons.rocket.DesignReport;
 import com.spacehorizons.rocket.RocketAssembler;
+import com.spacehorizons.rocket.RocketBlockKind;
+import com.spacehorizons.rocket.RocketCensus;
 import com.spacehorizons.rocket.RocketControlPayload;
 import com.spacehorizons.rocket.RocketDesign;
 import com.spacehorizons.rocket.RocketEntity;
 import com.spacehorizons.rocket.RocketFuelTankBlockEntity;
+import com.spacehorizons.rocket.RocketKinds;
 import com.spacehorizons.rocket.RocketPortrait;
 import com.spacehorizons.rocket.RocketSpecs;
 import com.spacehorizons.rocket.stage.SpentStageEntity;
+import com.spacehorizons.rocket.stage.StagePlan;
+import com.spacehorizons.rocket.stage.StageStats;
 import com.spacehorizons.space.SpaceDimension;
+import com.spacehorizons.space.flight.RocketStats;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -46,6 +53,10 @@ final class StagesDevtest {
     private static double dvStage1Expected;
     private static double vBeforeLaunch;
     private static double vAtSep;
+    private static StagePlan rocketPlan;
+    private static double spaceInitialFuelMb;
+    private static double spacePrevFuelMb;
+    private static int spaceSepTick;
     private static BlockPos padPos;
     private static BlockPos cockpitPos;
 
@@ -140,8 +151,6 @@ final class StagesDevtest {
             DesignReport.Stage s1 = report.stages().get(1);
             dvStage0Expected = s0.deltaV();
             dvStage1Expected = s1.deltaV();
-            check("DesignReport dv estagio 0 > 0", dvStage0Expected > 0.0, String.format(Locale.ROOT, "%.3f", dvStage0Expected));
-            check("DesignReport dv estagio 1 > 0", dvStage1Expected > 0.0, String.format(Locale.ROOT, "%.3f", dvStage1Expected));
         }
 
         try {
@@ -152,6 +161,15 @@ final class StagesDevtest {
             return;
         }
         check("foguete montado com 2 estagios", rocket.portrait().stageCount() == 2, "stages=" + rocket.portrait().stageCount());
+        rocketPlan = stagePlanFromPortrait(rocket.portrait());
+        check("DesignReport dv estagio 0 == StagePlan",
+                rocketPlan.count() == 2 && Math.abs(dvStage0Expected - rocketPlan.deltaV(0)) <= 0.5,
+                String.format(Locale.ROOT, "report=%.3f plan=%.3f", dvStage0Expected,
+                        rocketPlan.count() > 0 ? rocketPlan.deltaV(0) : 0.0));
+        check("DesignReport dv estagio 1 == StagePlan",
+                rocketPlan.count() == 2 && Math.abs(dvStage1Expected - rocketPlan.deltaV(1)) <= 0.5,
+                String.format(Locale.ROOT, "report=%.3f plan=%.3f", dvStage1Expected,
+                        rocketPlan.count() > 1 ? rocketPlan.deltaV(1) : 0.0));
         double oneEngineThrust = rocket.stats().thrust();
         check("antes da separacao apenas 1 motor empurra", oneEngineThrust > 0 && Math.abs(oneEngineThrust - report.thrust()) < 1e-3,
                 "thrust=" + oneEngineThrust + " reportThrust=" + report.thrust());
@@ -223,7 +241,7 @@ final class StagesDevtest {
             }
             if (spentStage != null && !spentStage.isAlive()) {
                 List<ItemEntity> items = spentStage.level().getEntitiesOfClass(ItemEntity.class,
-                        new AABB(spentStage.blockPosition()).inflate(64.0));
+                        new AABB(spentStage.blockPosition()).inflate(8.0));
                 check("estagio inferior caiu e virou itens no impacto", !items.isEmpty(),
                         "items=" + items.size() + " pos=" + spentStage.blockPosition() + " age=" + spentStage.tickCount);
                 startSpaceFlight(server, player);
@@ -260,25 +278,63 @@ final class StagesDevtest {
                 space.addFreshEntity(rocket);
                 player.startRiding(rocket);
                 spentStage = null;
+                spaceInitialFuelMb = -1.0;
+                spacePrevFuelMb = -1.0;
+                spaceSepTick = -1;
                 phase = 3;
                 phaseTicks = 0;
             }
         } else if (phase == 3) {
-            if (phaseTicks == 5 && rocket != null && rocket.isAlive()) {
-                rocket.applyControl(new RocketControlPayload(0, 0, 0, 0.0f, (byte) RocketControlPayload.FLAG_STAGE));
+            if (spaceSepTick < 0 && rocket != null && rocket.isAlive()) {
+                double fuelNow = rocket.fuelMb();
+                if (spaceInitialFuelMb < 0.0) {
+                    spaceInitialFuelMb = fuelNow;
+                    spacePrevFuelMb = fuelNow;
+                }
+                boolean tankEmpty = fuelNow <= spaceInitialFuelMb - RocketSpecs.TANK_CAPACITY_MB + 1e-3;
+                boolean stoppedBurning = phaseTicks > 5 && fuelNow >= spacePrevFuelMb - 1e-6;
+                if (tankEmpty || stoppedBurning) {
+                    double fuelBurnedMb = spaceInitialFuelMb - fuelNow;
+                    double m0 = rocketPlan.initialMassT(0);
+                    double burnedFraction = fuelBurnedMb / RocketSpecs.TANK_CAPACITY_MB;
+                    double m1 = m0 - burnedFraction * (rocketPlan.initialMassT(0) - rocketPlan.finalMassT(0));
+                    double dvSpent = rocket.stats().exhaustVelocity() * Math.log(m0 / m1);
+                    check("dv gasto no estagio 0 em voo == painel (+-5%)",
+                            Math.abs(dvSpent - dvStage0Expected) <= 0.05 * dvStage0Expected,
+                            String.format(Locale.ROOT, "spent=%.3f panel=%.3f", dvSpent, dvStage0Expected));
+                    rocket.applyControl(new RocketControlPayload(0, 0, 0, 0.0f, (byte) RocketControlPayload.FLAG_STAGE));
+                    spaceSepTick = phaseTicks;
+                } else if (phaseTicks > 1200) {
+                    check("estagio 0 queimou ate o fim no espaco", false,
+                            String.format(Locale.ROOT, "fuel=%.1f/%.1f", fuelNow, spaceInitialFuelMb));
+                    done = true;
+                    return;
+                } else {
+                    rocket.applyControl(new RocketControlPayload(0, 0, 0, 1.0f, (byte) 0));
+                }
+                spacePrevFuelMb = fuelNow;
             }
-            if (phaseTicks == 6 && rocket != null && rocket.isAlive()) {
+            if (spaceSepTick > 0 && phaseTicks == spaceSepTick + 1 && rocket != null && rocket.isAlive()) {
                 List<SpentStageEntity> list = rocket.level().getEntitiesOfClass(SpentStageEntity.class,
                         rocket.getBoundingBox().inflate(64.0));
-                check("detrito nasceu perto do foguete no espaco", list.size() == 1, "count=" + list.size());
                 spentStage = list.isEmpty() ? null : list.get(0);
+                Vec3 rPosSep = rocket.virtualSpacePosition(1.0F);
+                Vec3 sPosSep = spentStage != null ? spentStage.virtualPos() : null;
+                double sepDist = (rPosSep != null && sPosSep != null) ? rPosSep.distanceTo(sPosSep)
+                        : (spentStage != null ? rocket.position().distanceTo(spentStage.position()) : -1.0);
+                double minSepDist = 0.5 * 2.0;
+                double maxSepDist = 2.0 * rocket.getBbHeight();
+                check("detrito nasceu perto do foguete no espaco",
+                        list.size() == 1 && sepDist >= minSepDist && sepDist <= maxSepDist,
+                        String.format(Locale.ROOT, "count=%d dist=%.2f range=[%.2f, %.2f]",
+                                list.size(), sepDist, minSepDist, maxSepDist));
             }
-            if (rocket == null || !rocket.isAlive() || (phaseTicks >= 6 && spentStage == null)) {
+            if (rocket == null || !rocket.isAlive() || (spaceSepTick > 0 && phaseTicks >= spaceSepTick + 1 && spentStage == null)) {
                 check("foguete e detrito ativos no espaco", false, "null");
                 done = true;
                 return;
             }
-            if (phaseTicks >= 46) {
+            if (spaceSepTick > 0 && phaseTicks >= spaceSepTick + 41) {
                 Vec3 rPos = rocket.virtualSpacePosition(1.0F);
                 Vec3 sPos = spentStage.virtualPos();
                 double dist = (rPos != null && sPos != null) ? rPos.distanceTo(sPos) : rocket.position().distanceTo(spentStage.position());
@@ -287,6 +343,35 @@ final class StagesDevtest {
                 done = true;
             }
         }
+    }
+
+    private static StagePlan stagePlanFromPortrait(RocketPortrait portrait) {
+        int count = portrait.stageCount();
+        RocketCensus[] perStage = new RocketCensus[count];
+        for (int s = 0; s < count; s++) {
+            perStage[s] = RocketCensus.EMPTY;
+        }
+        var grid = portrait.grid();
+        for (int x = 0; x < grid.sizeX; x++) {
+            for (int y = 0; y < grid.sizeY; y++) {
+                for (int z = 0; z < grid.sizeZ; z++) {
+                    var state = portrait.get(x, y, z);
+                    if (!state.isAir()) {
+                        int s = portrait.stageOf(x, y, z);
+                        if (s >= 0 && s < count) {
+                            RocketBlockKind kind = RocketKinds.ofPortraitState(state);
+                            perStage[s] = perStage[s].plus(kind, 1);
+                        }
+                    }
+                }
+            }
+        }
+        List<StageStats> stages = new ArrayList<>(count);
+        for (RocketCensus census : perStage) {
+            RocketStats stats = RocketSpecs.statsFor(census);
+            stages.add(StagePlan.single(stats).stages().get(0));
+        }
+        return new StagePlan(stages);
     }
 
     private static void startSpaceFlight(MinecraftServer server, ServerPlayer player) {
