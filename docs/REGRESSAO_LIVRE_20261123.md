@@ -21,3 +21,13 @@ Execução sequencial (um cliente por vez) no preset `cube` (`-PshPreset=cube`),
 ## Pendências
 
 - Nenhuma pendência bloqueante nos autotestes executados; `STATUS.md` não foi editado conforme regra da tarefa.
+
+## Parte 2 — parte 2a
+
+| Trecho | Resultado | Tempo | Observação |
+|---|---|---|---|
+| `stages` | ✅ **15/0** | 1 min 49 s | `BUILD SUCCESSFUL` |
+| `shipflight` | ✅ **30/0** | 1 min 45 s | `BUILD SUCCESSFUL` |
+| `tier2` | ✅ **37/0** | 1 min 43 s | `BUILD SUCCESSFUL` |
+| `shipsee` | ✅ **24/0** | 1 min 25 s | `BUILD SUCCESSFUL` |
+| `shipsky` | ❌ **29/1** | 5 min 37 s | Repetido 1x (1ª: 5 min 38 s, 29/1; 2ª: 5 min 37 s, 29/1). Falhou `SKY 1P órbita: andando, o halo não sai da borda da Terra` (desvio máximo andando 51 px, limite 24.5000). Causa provável: desalinhamento/bobbing do halo em relação à borda da Terra durante movimento em 1ª pessoa em órbita. |
