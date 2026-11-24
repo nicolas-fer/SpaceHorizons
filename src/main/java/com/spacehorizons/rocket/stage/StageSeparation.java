@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
 
 public final class StageSeparation {
     public static final double DEFAULT_SEPARATION_SPEED = 0.25;
-    public static final double DEFAULT_SPAWN_OFFSET = 0.5;
+    public static final double DEFAULT_SPAWN_OFFSET = 1.5;
     public static final double MAX_SPACE_DISTANCE = 2048.0;
     public static final long MAX_SPACE_AGE_TICKS = 12000L;
     public static final long MAX_ATMOSPHERE_AGE_TICKS = 6000L;
