@@ -87,3 +87,52 @@ Quando `RocketFlightController` executa a separação em voo, o sub-retrato desc
 | **E1** | **Bloco `rocket_decoupler`, grafo de estágios na montagem e painel de projeto** | Registrar `rocket_decoupler`, atualizar `RocketAssembly` para particionar o grafo em estágios e validar casos inválidos, e atualizar `RocketDesign` / `DesignReport` para exibir Δv e TWR por estágio. **Verificação**: JUnit de particionamento de grafo + painel de projeto mostrando estágios corretamente. |
 | **E2** | **Separação em voo no foguete ativo** | Adicionar tecla/flag `FLAG_STAGE` (`RocketKeys`, `RocketControlPayload`), implementar o corte do `RocketPortrait` e recálculo de `RocketStats` e `FlightState` (combustível restante apenas do estágio ativo) em `RocketFlightController`, bloqueando em `LANDED`. **Verificação**: autoteste de voo suborbital/orbital com 2 estágios trocando de estágio em voo sem perda de controle ou crash. |
 | **E3** | **Entidade do estágio solto nas três situações** | Criar a entidade do estágio descartado com impulso de separação, física na atmosfera (queda e `RocketCrash` no impacto) e deriva no espaço (`spacehorizons:space`), com limpeza por distância/TTL. **Verificação**: autoteste verificando separação na atmosfera (estágio cai e vira itens) e em órbita (estágio se afasta no espaço). |
+| **E4** | **Autoteste completo em jogo (`stages`)** | Novo trecho `stages` (`StagesDevtest` + registro em `AutoTest`), rodando em `run-test/` com `./gradlew runClientTestStages -PshPreset=cube`. **Montagem**: foguete de 2 estágios na `launch_pad` com `rocket_decoupler` entre o estágio inferior (tanque + motor) e o superior (`rocket_cockpit` + tanque + motor + paraquedas). **Voos**: (1) decolagem na Terra, separação em voo atmosférico (~500 de altitude), verificação de que o estágio superior segue subindo e o inferior cai e vira itens no impacto (`RocketCrash`); (2) voo até `spacehorizons:space`, separação em órbita e verificação de deriva do estágio solto. **Verificação com números**: Δv por estágio no `DesignReport` igual ao esperado (±0,5 b/t), massa seca reduzida após o corte, distância entre foguete ativo e estágio solto > 5 blocos após 40 ticks no espaço, 0 crashes/NPEs no servidor. |
+
+---
+
+## 5. Riscos
+
+1. **Sincronização cliente/servidor do retrato cortado**: ao cortar o `RocketPortrait` em voo, o cliente precisa receber o novo retrato (`RocketPortraitPartPayload` / dados sincronizados da `RocketEntity`) sem piscar o modelo nem dessincronizar a caixa de colisão e a posição do piloto sentado.
+2. **Piloto automático e `MissionPilot` com vários estágios**: `FlightMachine` e `Autopilot` hoje assumem um único conjunto de motores e propelentes; sem suporte explícito a troca de estágio, o piloto automático pode parar de queimar ao esgotar o estágio 0 ou calcular mal a aceleração restante.
+3. **Salvar e reabrir o mundo com foguete de vários estágios em voo**: `RocketFlight` e a `RocketEntity` precisam persistir em NBT o retrato já cortado, o índice do estágio atual e os estágios restantes, para que ao recarregar o save o foguete não volte com blocos fantasmas ou massa errada.
+4. **Acúmulo de entidades soltas**: estágios descartados que fiquem em órbita ou caiam em chunks descarregados podem se acumular em saves longos se a limpeza por distância máxima ou TTL falhar.
+5. **Troca de dimensão com estágio solto por perto**: ao cruzar `ZoneSwitch` (planeta ↔ `spacehorizons:space`), o estágio solto não deve travar a transição do foguete ativo nem ser duplicado/perdido na borda da dimensão.
+6. **Naves (estaleiro ignora estágios?)**: `ShipConvert` / estaleiro não usa estágios de foguete; é preciso garantir que `rocket_decoupler` seja ignorado ou recusado na montagem de naves para não quebrar a conversão entidade ↔ blocos.
+7. **Painel de missão e Δv (`MissionBudget`)**: `RocketDesign` e `MissionBudget` precisam somar corretamente o Δv por estágio (e não o Δv de um único estágio com toda a massa seca), senão o painel indicará falta ou excesso de Δv para a Lua e Marte.
+
+---
+
+## 6. Decisões para o usuário
+
+- **S1 — Tecla de separação de estágio**
+  - *Opções*: tecla dedicada configurável em `RocketKeys` (ex.: `B`) vs. usar `Espaço`.
+  - *Recomendação*: **tecla dedicada (ex.: `B`, configurável nos controles)**. *Por quê*: `Espaço` já é usado para pulo/ações padrão do Minecraft e pode causar separação acidental durante o voo ou ao sair do assento.
+
+- **S2 — Separação no chão (`LANDED`)**
+  - *Opções*: recusar a separação quando pousado vs. permitir desmontar apenas o estágio inferior.
+  - *Recomendação*: **recusar em `LANDED` com aviso no HUD**. *Por quê*: no chão o jogador pode usar `G` (`RocketDismount`) e editar os blocos diretamente na plataforma, evitando bugs de colisão e desmontagem parcial no solo.
+
+- **S3 — Destino do estágio solto na atmosfera**
+  - *Opções*: virar itens/destroços no impacto (`RocketCrash`) vs. virar blocos no terreno vs. sumir no ar.
+  - *Recomendação*: **virar itens/destroços no ponto de impacto** (com descarte silencioso se sair do alcance carregado). *Por quê*: reaproveita a regra existente de `RocketCrash`, dá feedback visual realista sem poluir o terreno com blocos soltos.
+
+- **S4 — Destino do estágio solto no espaço (`spacehorizons:space`)**
+  - *Opções*: permanecer como detrito orbital com limpeza por distância/TTL vs. sumir imediatamente após a separação.
+  - *Recomendação*: **permanecer como detrito orbital enquanto próximo, com remoção silenciosa por distância/TTL**. *Por quê*: mantém a imersão de ver o estágio se afastando em órbita sem comprometer a performance do save a longo prazo.
+
+- **S5 — O que acontece com o bloco desacoplador (`rocket_decoupler`) na separação**
+  - *Opções*: fica preso no estágio descartado (de baixo) vs. some/é consumido na separação.
+  - *Recomendação*: **fica com o estágio de baixo (descartado)**. *Por quê*: mantém o visual limpo na base do motor do estágio superior e evita ter que remover um bloco extra do retrato ativo.
+
+- **S6 — Estágios laterais (boosters) na primeira versão**
+  - *Opções*: suportar apenas empilhamento linear (de baixo para cima) na v1 vs. já suportar boosters radiais.
+  - *Recomendação*: **apenas empilhamento linear na v1**. *Por quê*: simplifica drasticamente a validação de grafo na `RocketAssembly`, o cálculo de `StagePlan` e a física de separação; boosters laterais podem entrar em uma etapa futura.
+
+- **S7 — Acionamento automático ao esgotar o combustível do estágio**
+  - *Opções*: separação estritamente manual pela tecla vs. separação automática ao zerar o tanque do estágio.
+  - *Recomendação*: **manual na v1**. *Por quê*: evita que o jogo descarte um estágio automaticamente no meio de uma manobra delicada ou quando o jogador ainda quer aproveitar a inércia antes de soltar o estágio.
+
+---
+
+Estado: plano escrito em 23/11/2026, aguardando decisões S1 a S7 do usuário
