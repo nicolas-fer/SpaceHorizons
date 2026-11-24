@@ -519,7 +519,7 @@ final class MissionPilot {
         BodyPhysics bp = BodyPhysics.of(st.body());
         Orbit o = Orbit.of(st, clock);
         double apoapsisAlt = o.bound() ? o.apoapsis() - bp.radius() : Double.POSITIVE_INFINITY;
-        double target = earth ? LEO_APOAPSIS : this.marsLaunch ? MARS_LAUNCH_APOAPSIS : LLO_ALTITUDE + 60.0;
+        double target = earth ? LEO_APOAPSIS : this.marsLaunch ? (st.body() == SolarSystem.TITAN ? 4_800.0 : MARS_LAUNCH_APOAPSIS) : LLO_ALTITUDE + 60.0;
         if (apoapsisAlt >= target && st.altitude() > 80.0) {
             next(after, s, st);
             return Out.IDLE;
