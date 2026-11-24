@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 23/11/2026 (saída antecipada da nave para o estaleiro ✅: `shipascent` 25/0, `shipdescent` 55/0, `shipsky` 29/0, `shipflight` 30/0; `shipseam` 43/0 não usa a subida).
+Última atualização: 24/11/2026 (iniciativa `livre-20261123-2225`: Saturno S0–S5, estágios E0–E4 `stages` 15/0, eclipses K1, `shipsee` C1 24/0, chuva no céu da nave, `shipsky` 30/0 e regressão final verde no preset `cube`).
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -11,6 +11,10 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
+| ✅ | **Saturno e luas (D17, S0 a S5)** (24/11/2026): limites de posição e float a 38 milhões (S0), Saturno na física, céu e rota no painel (S1), anéis de perto e de longe (S2), Titã com atmosfera e pouso (S3), Encélado (S4), painel, conteúdo e regressão (S5). Autotestes no cubo: `saturntrip` **9/0**, `saturnmoon` **9/0**, `titanland` **6/0**, `enceladus` **6/0**, `saturnring` verde (`118.7 fps`). | `docs/PLANO_SATURNO.md`, `docs/SATURNO_IDS.md` |
+| ✅ | **Separação de estágios (E0 a E4)** (24/11/2026): `rocket_decoupler`, grafo de estágios, Δv e TWR por estágio (E0–E1), separação em voo só com o estágio ativo empurrando/queimando (E2), destino do estágio solto (E3) e autoteste `stages` **15/0** (E4). Ressalvas: no espaço o detrito toma posição de `rocket.virtualSpacePosition` e velocidade de `FlightState.v` (referenciais podem diferir), nascimento a 1,5 bloco fixo e arte provisória do `rocket_decoupler`. | `docs/PLANO_ESTAGIOS.md` |
+| ✅ | **Eclipses de Júpiter nas luas (D15, K1)** (24/11/2026): cálculo de eclipse (K1) e painel solar usando o eclipse (K1b). Pendente: K2/K3 (céu escuro e autoteste dedicado). | `docs/PLANO_ECLIPSES.md` |
+| ✅ | **Correções da iniciativa (`shipsee`, chuva, `shipsky`)** (24/11/2026): `shipsee` C1 resolvido em `ShipView` (posição segurada 3 s, erro do centro de 30 px; `shipsee` **24/0**); chuva no céu da nave em órbita corrigida; blocos do mod na tag `blocks_motion_in_heightmap` e painel de Ceres; `shipsky` tinha falhado **29/1** na regressão (`ShipSkyDevtest.haloGap` atravessava o oceano escuro) e voltou para **30/0** após a correção. | `docs/SHIPSKY_HALO_20261124.md`, `docs/REGRESSAO_LIVRE_20261123.md` |
 | 🧪 | **Coletor de hélio-3 em órbita de Júpiter, D12** (21/11/2026, mesclado): bloco `helium3_collector` (`MachineKind.HELIUM3_COLLECTOR`; regra em `HeliumCollection`, posição do voo em `HeliumSite`), monta na nave: coleta **2 mB/t** a **30 FE/t** num tanque de 4.000 mB, só com Júpiter como corpo dominante e altitude de 0 a 15.000 (Terra, Io e Júpiter alto não coletam); esvazia no galão de hélio-3 ou empurra 10 mB/t para o motor de fusão encostado; receita de 4 placas de titânio, 3 de aço, 1 circuito e 1 funil. JUnit `HeliumCollectionTest` (9) verde; autoteste `helium3collector` **24/0** em 1 min 25 s (órbita baixa de Júpiter juntou 398 mB em 200 ticks, esperado 350 a 404, gastando ~5.970 FE; fora da faixa não junta nada). 🧪 e não ✅: o autoteste usa naves de voo montadas pelo teste, o coletor numa nave pilotada à mão até Júpiter ainda não foi visto em jogo, e a regressão completa não rodou com o trecho novo. Arte provisória (texturas do extrator de hélio-3 e `machine_casing`, nenhum PNG novo; 3 texturas somam ao pedido de arte, ver `docs/F5_IDS.md`). | `moonbase/machine/HeliumCollection.java`, `docs/PLANO_PLANETAS_DISTANTES.md`, `docs/F5_IDS.md` |
 | ✅ | **Gerador de LOD próprio e saída mais cedo para o espaço** (05/11/2026; pedido do usuário: ainda demora ao sair do planeta, principalmente em Marte). Plano e estudo do DH em `docs/PLANO_LOD_PROPRIO.md`. **F0 ✅, a base:** `level.hasChunk` responde true assim que o ticket chega, com o chunk ainda na fila do gerador, então o portão do foguete não segurava e o servidor parava em `Entity.setPosRaw`; agora `ChunkReady` (`getChunkNow`) vale para foguete, nave, piloto automático e altura de pouso, a pegada do foguete segue a atitude, e a espera fica presa ao chão (`FrameBridge.heldOverGround`: esperando em Marte, o planeta girava embaixo e o foguete saltava 1.250 blocos ao ser solto, onde também não havia chunk). Mesma carga (o `chroma-mcp` a ~7 núcleos), com e sem o portão novo, voo D no cubo: média dos ticks na subida de 57 a 72 ms para 8 a 12 ms, e os `Can't keep up` de 2 s somem. Em troca, o foguete para no ar: 123 ticks no voo em mundo novo (maior 17) e 144 com os mapas prontos (maior 59); em Marte, 882 ticks (maior 82), os mesmos ~44 s de antes, agora sem segurar o servidor. Sobra um tick de 900 ms depois da troca para o espaço (provável descarga dos chunks deixados para trás; não confirmado). `./gradlew test` verde (1.372); `shipflight` 30/0, `shipdescent` 58/0, `mars` 10/0, `venustrip` 9/0; na versão com o portão novo e sem a espera presa ao chão, `cubeworld` 61/0 e `cubefly` 13/0; `marsorbit` 8/1 (ver Pendências). **F1 ✅ (06/11/2026):** `PlanetLodGenerator` declara detalhe máximo 12 e desliga a validação; luz do sólido como no gerador do DH. Em Marte, a 1.500 de altitude e aos 60 s, 16,5 M a 16,7 M colunas contra 19,1 M antes; saem d0 a d4, com cobertura visivelmente maior; pior quadro de 40 a 55 ms; FPS sem rodada limpa. Sobram degraus escuros e a diferença de cor contra a malha. **F2 ✅ (21/11/2026, commits 700b522 e f42c8c2):** a subida sai de cima do terreno a `ZoneSwitch.leaveHeight` (1,25 vez a altura de entrada: Terra 1.500, Lua 375, Marte ~800) em qualquer velocidade; `FlightMachine` e `Autopilot` usam a mesma altura; o portão `ChunkReady` segue valendo até a troca. Histerese em JUnit (`ZoneSwitchTest`, valores da Lua, Terra e Marte). Autotestes no cubo, um cliente por vez: `marsorbit` 9/0 (esperas na subida de Marte 3 + 6 = 9 ticks; 830 antes da F2, 36 no L5), `shipflight` 30/0, `venustrip` 9/0, `moonsland` 12/0, `shipdescent` 55/0 na repetição (a primeira rodada deu 28/7 por um `Can't keep up` de 78 s com a máquina ocupada por outra tarefa); `./gradlew test` verde. Nenhum defeito novo (sem oscilar perto da altura de troca). O pisca do `marsorbit` era o corpo cruzando a borda do quadro, não um defeito. **Saída antecipada da nave (23/11/2026, ✅):** `ShipAscent.shouldLeave` + `RocketFlightController` aplicam a saída antecipada (`ZoneSwitch.mayLeaveEarly` + `ZoneSwitch.shouldLeaveEarly`, Terra 1.500 sobre o terreno, mantendo `Zones.shouldLeave` como teto absoluto). JUnit `ShipAscentTest` (5, com os 2 originais restaurados) e `./gradlew test` verdes; no cubo, com `ShipAscentDevtest.reignite` religando o motor no estaleiro até apoapse `8.500` (chegando a `10.137,48`) e restaurando `PERI_TARGET = 4.300` e a regra de 1% na queima: `shipascent` **25/0** (periapse `8.531,81`, apoapse `10.209,94`, excentricidade `0,00738`), `shipdescent` **55/0** (pousou inteira e desmontou no chão, 0 esperas por chunks na subida), `shipsky` **29/0** (sem tempo esgotado), `shipflight` **30/0** e `shipseam` **43/0** (não usa a subida; os que dependem da subida são `shipascent`, `shipdescent` e `shipsky`). Coerência abaixo de 4.000: `ShipFlight.floor` não roda no caminho normal do servidor (`advance` não aplica chão); ciclo `below`+`crossed` não oscila, mas reduz a janela do piloto sem religar o motor para ~567 ticks (~28 s a 22,18 b/t) contra ~70 s a 5.000 (decisão em aberto); `FlightIntegrator.step` mantém arrasto e calor no estaleiro. **Decisão do usuário (06/11/2026):** remover o DH e fazer um LOD só do mod; F3 cancelada, F4 vira a regressão do LOD novo. Plano L0 a L5 aprovado: L0 a L3 ✅: Marte com 223 a 247 FPS contra 99 a 175 com o DH, Terra com 246 a 278 contra 107 a 136, e troca de dimensão contínua no voo; **L4 ✅ (08/11/2026): o DH saiu do mod**, sem dependência nem mixin; bateria sem o DH verde (números em `docs/PLANO_LOD_PROPRIO.md`); **L5 ✅:** FPS ×1,8 a ×2,3 contra o DH, memória direta de 61 para até 29 MB, mapa de 129–171 s para 37–48 s; única piora, a Terra de perto mais lisa (o usuário julga pelos prints). **Quadro preto na troca ✅ (08/11/2026):** a espera da chegada cancelava o desenho do mundo depois de o vanilla já ter limpado a tela; agora o último mundo desenhado fica guardado enquanto se pilota (`ArrivalFrame`) e volta à tela durante a espera (`voo_troca_0` com brilho 94,5 contra 3,2); o voo rápido também não restaura e reduz de novo a distância de visão na travessia. | `worldgen/ChunkReady.java`, `rocket/RocketFlightController.java`, `docs/PLANO_LOD_PROPRIO.md` |
 | 🟡 | **Pendências de desempenho** (05/11/2026; pedido do usuário): medir o FPS, repetir o voo e o mapa com a máquina livre, depois atacar a parada de ~2 s ao entrar na Terra em mundo novo. Cenário novo `fps` e `FrameProbe` (tempo real entre quadros, sem vsync, RTX 2060 em 2560x1369). **Números preliminares, sem rodada limpa:** o `chroma-mcp` do claude-mem usou de 6 a 10 núcleos em todas as rodadas, e o sistema parou a bateria por pouca memória no meio do voo; voo com a máquina livre, voo sem tiles e `cubemap` não rodaram. Com o DH: 119 fps no chão, 106, 130 e 150 a 1.000, 2.500 e 4.900 de altitude, 176 em voo a 100 blocos/tick, 263 e 269 do espaço. Sem o DH: de 256 a 280, encostado no teto de ~280 do monitor, então o custo do DH é "pelo menos" isso. Malha: de 0,8 a 1,2 ms por quadro em altitude; no chão as duas rodadas se contradizem (ruído). Tiles: sem diferença acima do ruído. Nenhum quadro acima de 100 ms nas vistas medidas (pior 51 ms). A parada de ~2 s virou a F0 do plano abaixo. | `client/devtest/FrameProbe.java`, `AutoTest#fpsScenario` |
@@ -60,9 +64,9 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 ## Próximos passos (em ordem)
 
-1. Rodar o `helium3collector` na regressão completa.
+1. Eclipses de Júpiter: K2/K3 (céu escuro e autoteste).
 2. Opcional da F5 que sobra: o trecho da história do sistema externo (precisa de texto do usuário).
-3. Saturno e além (D17), eclipses de Júpiter (D15), oceano de Europa (D8).
+3. Além de Saturno e oceano de Europa (D8).
 
 ## Mapa geral
 
@@ -85,7 +89,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | ✅ | Sistema solar centrado no sol (viagem a Marte) | Autotestes `marstrip` e `marsorbit` (22/10/2026) |
 | ✅ | Base lunar (salas seladas, energia, recursos lunares, combustível na Lua) | Autoteste `moonbase` 24/0 (22/10/2026); arte provisória |
 | ✅ | História (estruturas abandonadas, diários, sinal lunar) | Autoteste `story` 45/0 (22/10/2026); arte provisória |
-| ⬜ | Separação de estágios | Sobrevivência, etapa 6 |
+| ✅ | Separação de estágios | Sobrevivência, etapa 6 (E0 a E4, `stages` 15/0; arte provisória do `rocket_decoupler`) |
 | 🟡 | Vista de longe nítida: pirâmide de dados do terreno (o gerador próprio do DH voltou por decisão do usuário: `docs/PLANO_LOD_PROPRIO.md`) | `docs/PLANO_PIRAMIDE_TERRENO.md` |
 | 🟡 | Planetas em cubo-esfera (polos, sem costura em X) | `docs/PLANO_CUBO_ESFERA.md` (plano escrito em 31/10/2026; F0 a F5 feitas, F6 por fazer) |
 
@@ -96,6 +100,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | ✅ | Conteúdo: materiais de Marte, combustíveis, motores nucleares, iônicos e de fusão (autoteste `tier2` 37/37, arte final aplicada) |
 | ✅ | Planetas distantes do sistema solar, Vênus e Mercúrio (Tiers, etapa 4): F1 ✅ (Vênus e Mercúrio: `venustrip`, `mercurytrip`, `overlap`, `skydiscs`); F2 ✅ (dimensões, atmosfera, zonas, pousos `venusland` e `mercuryland`, traje térmico `suitheat`) |
 | ✅ | Planetas distantes, F3 (Júpiter, luas, cruzeiro `jupitermoon`) e F4 (Ceres, `ceres`) no branch `planetas-f3b`; F5 (conteúdo e radiação) ✅, com o coletor de hélio-3 (D12) 🧪 |
+| ✅ | Saturno, anéis, Titã e Encélado (S0 a S5): `saturntrip` 9/0, `saturnmoon` 9/0, `titanland` 6/0, `enceladus` 6/0, `saturnring` verde |
 
 ### Tier 3: naves andáveis, `docs/PLANO_NAVES.md`
 
@@ -168,8 +173,10 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 - **Trocas sem costura (2g)**: a troca de dimensão (subida ao estaleiro e descida) tem a tela de carregamento do vanilla (3 a 6 ticks) e a
   câmera quadro a quadro não foi medida nela; com o servidor 40+ ticks atrasado a linha do tempo da nave treme 0,1 a 0,35 bloco, com ou sem
   troca (por isso o `shipseam` roda sozinho); a 2,5 b/t o casco do vanilla treme até 0,45 bloco; servidor dedicado e jogador real não testados.
-- **`shipsee` C1 (jogador livre olha a nave)**: falha sempre, já antes da 2e: depois do `goto space` o desenho usa as distâncias velhas do
-  trecho anterior (estado do `VesselRenderer` ou do cliente).
+- **Estágios (E0 a E4, 24/11/2026)**: no espaço o detrito toma posição de `rocket.virtualSpacePosition` e velocidade de `FlightState.v` (referenciais podem diferir); nascimento a 1,5 bloco fixo; arte provisória do `rocket_decoupler`.
+- **Eclipses (K2/K3, 24/11/2026)**: K1 (cálculo e painel solar) concluído; faltam K2/K3 (céu escuro e autoteste dedicado).
+- **`moonsland` (24/11/2026)**: no print `autotest_ml_callisto_07_landed_first_person.png`, apenas estrelas no céu (Júpiter não aparece no quadro após o pouso).
+- **`shipsee` C1 (24/11/2026) — resolvido**: posição segurada por 3 s em `ShipView` e erro do centro de 30 px; `shipsee` **24/0** na regressão.
 - **Não testado**: servidor dedicado, dois jogadores reais, reabrir o mundo com nave em voo.
 
 - **Planetas distantes (F2, travessia por comando)**: ao ir do chão ao espaço o jogador chega com a velocidade do chão do corpo no referencial E (Marte, Vênus 478 b/t, Mercúrio 639 b/t) e deriva; a conversão é exata (teste offline) e a ida mede 0,05 bloco no referencial do corpo, mas a volta (espaço para o chão) deixa 8 a 12 blocos de resíduo em Vênus e Mercúrio (~0,02 tick de relógio); a checagem da volta tem limite de 16 blocos. Não foi investigada na rodada 2 (o `venusmercury` segue 35/0, dentro do limite); fica para quando a travessia por comando importar (o jogo normal faz a volta pelo voo, não por comando).
@@ -213,6 +220,12 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 ```bash
 ./gradlew regression --console=plain
 ```
+
+Última rodada verde (24/11/2026, iniciativa `livre-20261123-2225`, preset `cube`, um cliente por vez; `./gradlew test` verde):
+- Saturno e iniciativa: `saturnring` (`118.7 fps`), `titanland` **6/0**, `enceladus` **6/0**, `helium3collector` **24/0**, `overlap`, `saturnmoon` **9/0**, `saturntrip` **9/0**.
+- Parte 2a: `stages` **15/0**, `shipflight` **30/0**, `tier2` **37/0**, `shipsee` **24/0** (`shipsky` tinha falhado 29/1 e passou **30/0** após a correção em `ShipSkyDevtest.haloGap`).
+- Parte 2b: `planetcontent` **78/0**, `paineldest` **77/0**, `ceres` **8/0**, `skydiscs` (`SHIPCHECK PASSOU`), `marsorbit` (`CHECK PASSOU`).
+- Parte 2c: `venustrip` **9/0**, `jupitertrip` **11/0**, `jupitermoon` **33/0**, `moonsland` **12/0**, `rochas` **10/0**.
 
 Rodada da saída antecipada da nave (23/11/2026, cubo, um cliente por vez): `shipascent` 25/0 (sem tempo esgotado), `shipdescent` 55/0, `shipsky` 29/0 (sem tempo esgotado), `shipflight` 30/0 e `shipseam` 43/0 (sem tempo esgotado; não usa a subida).
 
@@ -261,3 +274,10 @@ conhecida, falha também no commit anterior ao merge). Um trecho sozinho, na sua
 | `docs/TIER2_IDS.md` | Ids do conteúdo do Tier 2 (contrato entre código e arte) |
 | `docs/PLANO_PLANETAS_DISTANTES.md` | Planetas distantes (etapa 4 dos tiers): Vênus, Mercúrio, Júpiter e luas, Ceres; escala, Δv, fases e decisões |
 | `docs/PLANO_CUBO_ESFERA.md` | Planetas em cubo-esfera: faces, projeção, arestas e cantos, geração (mistura de ruído), física e travessias, mundos existentes, riscos, fases F0 a F6 e decisões D1 a D12 |
+| `docs/PLANO_LOD_PROPRIO.md` | Gerador de LOD próprio e saída mais cedo para o espaço (fases F0 a F2 e L0 a L5) |
+| `docs/PLANO_ESTAGIOS.md` | Separação de estágios: `rocket_decoupler`, grafo, Δv/TWR, física do detrito e fases E0 a E4 |
+| `docs/PLANO_ECLIPSES.md` | Eclipses de Júpiter nas luas (D15): cálculo, painel solar (K1) e fases K2/K3 |
+| `docs/PLANO_SATURNO.md` | Saturno e luas (D17): limites, anéis, Titã, Encélado e fases S0 a S5 |
+| `docs/SATURNO_IDS.md` | Ids do conteúdo de Saturno (contrato entre código e arte) |
+| `docs/REGRESSAO_LIVRE_20261123.md` | Regressão final da iniciativa `livre-20261123-2225` (Saturno e partes 2a/2b/2c) |
+| `docs/SHIPSKY_HALO_20261124.md` | Investigação da falha 29/1 do `shipsky` na regressão e correção para 30/0 |
