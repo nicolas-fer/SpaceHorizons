@@ -519,7 +519,7 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
 ## S2d: resultado
 
 - `AutoTest.java` (`planetTripScenario` para `Planner.EARTH_TO_SATURN`): ao concluir o `saturntrip` em órbita de Saturno, volta para `tick rate 20`, muda para primeira pessoa, mira `SolarSystem.SATURN` (`SkyDiscDevtest.aim`) e captura o print `st_10_rings_first_person`.
-- `./gradlew test --console=plain` verde (`BUILD SUCCESSFUL`). Autoteste `saturntrip` (~13 min) não executado nesta tarefa.
+- `./gradlew test --console=plain` verde (`BUILD SUCCESSFUL`). Autoteste `saturntrip` validado na regressão final (`9/0` em 13 min 15 s, incluindo `st_10_rings_first_person`).
 
 ## S5: resultado
 
