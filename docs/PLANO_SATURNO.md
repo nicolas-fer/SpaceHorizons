@@ -451,3 +451,9 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
   da órbita de 5.000 de altitude. As contas de Júpiter da calibração (5.1) reproduzem o 49,6 do plano (Hohmann) e ficam a 6% do tempo medido e a 4% da captura medida.
 - Estimativas **não medidas** (e que a fase correspondente fecha): fase do relógio 0 de Saturno e arco de queima (S1), densidade do ar de Titã e Δv de pouso e subida das luas (S3 e S4), tempo do voo com a esfera finita (±25%), custo do render dos anéis (S2).
 - Antes da S1: rodar `overlap`, `jupitertrip` e `marsorbit` com a árvore nova para provar que nada de Júpiter e Marte mudou.
+
+## S1b: resultado
+
+- `BodyRenderer.MAX_BODIES` subiu de `12` para `16` (comporta os 12 corpos atuais e as 2 luas futuras, Titã e Encélado).
+- `PlanetDisc` e `BodyMeshCache` já cobrem `SolarSystem.SATURN` por `SolarSystem.SKY_PLANETS`; `RocketPanelModel.destinationBodyKey` já lê `Planner.routeAt(index).target().planet().id().getPath()`, e as chaves `hud.spacehorizons.rocket.body.saturn` foram adicionadas em `en_us.json` e `pt_br.json`.
+- `./gradlew test` verde.

@@ -65,7 +65,7 @@ final class BodyRenderer {
     /** Disco menor que isto (em pixels de raio) não vale um draw. */
     static final double MIN_PIXEL_RADIUS = 0.35;
     /** No máximo isto de corpos por frame (um anel de buffers para cada): todos os de {@link SolarSystem#SKY_BODIES}, que são desenhados do mais longe ao mais perto. */
-    static final int MAX_BODIES = 12;
+    static final int MAX_BODIES = 16;
     /**
      * Raio angular (rad) a partir do qual um corpo de {@link SolarSystem#SKY_PLANETS} deixa de ser o disco liso de {@link PlanetDisc} e vira a
      * esfera como os outros corpos, com a superfície real (~0,7° de raio, uns 10 pixels numa tela de 1080 linhas). Abaixo disso a esfera não é desenhada.
