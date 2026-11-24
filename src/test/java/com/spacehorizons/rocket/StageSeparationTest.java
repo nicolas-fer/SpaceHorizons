@@ -57,4 +57,32 @@ class StageSeparationTest {
         assertTrue(after.ok());
         assertEquals(1, after.layout().count());
     }
+
+    @Test
+    void singleReservoirWithCutMatchesStagePlanDeltaVForTwoAndThreeStages() {
+        StageStats s0 = new StageStats(4.0, 8.0, 250.0, 40.0);
+        StageStats s1 = new StageStats(2.5, 5.0, 150.0, 45.0);
+        StageStats s2 = new StageStats(1.2, 2.0, 80.0, 50.0);
+
+        assertReservoirMatchesPlan(new StagePlan(List.of(s0, s1)));
+        assertReservoirMatchesPlan(new StagePlan(List.of(s0, s1, s2)));
+    }
+
+    private static void assertReservoirMatchesPlan(StagePlan plan) {
+        double simulatedDv = 0.0;
+        List<StageStats> stages = plan.stages();
+        for (int i = 0; i < stages.size(); i++) {
+            double dryRemaining = 0.0;
+            double fuelRemaining = 0.0;
+            for (int k = i; k < stages.size(); k++) {
+                dryRemaining += stages.get(k).dryMassT();
+                fuelRemaining += stages.get(k).fuelMassT();
+            }
+            double initialMass = dryRemaining + fuelRemaining;
+            double finalMass = initialMass - stages.get(i).fuelMassT();
+            simulatedDv += com.spacehorizons.space.flight.Tsiolkovsky.deltaV(
+                    stages.get(i).exhaustVelocity(), initialMass, finalMass);
+        }
+        assertEquals(plan.totalDeltaV(), simulatedDv, 0.5);
+    }
 }

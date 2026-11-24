@@ -237,7 +237,23 @@ public final class RocketPortrait {
 
     /** Massa, empuxo, capacidade de combustível e contagens, a partir dos blocos. */
     public RocketStats stats() {
-        return RocketSpecs.statsFor(this.census());
+        RocketStats whole = RocketSpecs.statsFor(this.census());
+        if (this.stageCount() <= 1) {
+            return whole;
+        }
+        List<RocketAssembly.Cell> activeCells = new ArrayList<>();
+        for (int y = 0; y < this.sizeY; y++) {
+            for (int z = 0; z < this.sizeZ; z++) {
+                for (int x = 0; x < this.sizeX; x++) {
+                    if (this.grid.get(x, y, z) != 0 && this.stageOf(x, y, z) == 0) {
+                        activeCells.add(new RocketAssembly.Cell(x, y, z, RocketKinds.ofPortraitState(this.get(x, y, z))));
+                    }
+                }
+            }
+        }
+        RocketStats active = RocketSpecs.statsFor(RocketAssembly.censusOf(activeCells));
+        return RocketStats.of(whole.dryMassT(), active.groups(), whole.capacity(), whole.dragK0(), whole.parachuteK0(),
+                active.engines(), whole.tanks(), whole.parachutes(), whole.legs());
     }
 
     /** Posições locais dos tanques químicos, de baixo para cima (y, z, x): a ordem em que o combustível é devolvido ao pousar. */
