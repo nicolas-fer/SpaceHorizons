@@ -11,7 +11,8 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
-| ✅ | **Saturno e luas (D17, S0 a S5)** (24/11/2026): limites de posição e float a 38 milhões (S0), Saturno na física, céu e rota no painel (S1), anéis de perto e de longe (S2), Titã com atmosfera e pouso (S3), Encélado (S4), painel, conteúdo e regressão (S5). Autotestes no cubo: `saturntrip` **9/0**, `saturnmoon` **9/0**, `titanland` **6/0**, `enceladus` **6/0**, `saturnring` verde (`118.7 fps`). | `docs/PLANO_SATURNO.md`, `docs/SATURNO_IDS.md` |
+| ✅ | **Saturno e luas (D17, S0 a S5)** (24/11/2026): limites de posição e float a 38 milhões (S0), Saturno na física, céu e rota no painel (S1), anéis de longe (S2), Titã com atmosfera e pouso (S3), Encélado (S4), painel, conteúdo e regressão (S5). Autotestes no cubo: `saturntrip` **9/0**, `saturnmoon` **9/0**, `titanland` **6/0**, `enceladus` **6/0**, `saturnring` verde (`118.7 fps`, só compara de longe: da Terra, perto de Júpiter e de Titã; anéis de perto não verificados em jogo). | `docs/PLANO_SATURNO.md`, `docs/SATURNO_IDS.md` |
+| 🧪 | **Anéis de Saturno vistos de perto (órbita baixa)** (24/11/2026): o print `st_10_rings_first_person` mostra Saturno em órbita a ~5.800 de altitude, mas sem anéis no quadro; `saturnring` só compara de longe (Terra, perto de Júpiter e de Titã), então os anéis de perto ainda não foram verificados em jogo. | `docs/PLANO_SATURNO.md` |
 | ✅ | **Separação de estágios (E0 a E4)** (24/11/2026): `rocket_decoupler`, grafo de estágios, Δv e TWR por estágio (E0–E1), separação em voo só com o estágio ativo empurrando/queimando (E2), destino do estágio solto (E3) e autoteste `stages` **15/0** (E4). Ressalvas: no espaço o detrito toma posição de `rocket.virtualSpacePosition` e velocidade de `FlightState.v` (referenciais podem diferir), nascimento a 1,5 bloco fixo e arte provisória do `rocket_decoupler`. | `docs/PLANO_ESTAGIOS.md` |
 | ✅ | **Eclipses de Júpiter nas luas (D15, K1)** (24/11/2026): cálculo de eclipse (K1) e painel solar usando o eclipse (K1b). Pendente: K2/K3 (céu escuro e autoteste dedicado). | `docs/PLANO_ECLIPSES.md` |
 | ✅ | **Correções da iniciativa (`shipsee`, chuva, `shipsky`)** (24/11/2026): `shipsee` C1 resolvido em `ShipView` (posição segurada 3 s, erro do centro de 30 px; `shipsee` **24/0**); chuva no céu da nave em órbita corrigida; blocos do mod na tag `blocks_motion_in_heightmap` e painel de Ceres; `shipsky` tinha falhado **29/1** na regressão (`ShipSkyDevtest.haloGap` atravessava o oceano escuro) e voltou para **30/0** após a correção. | `docs/SHIPSKY_HALO_20261124.md`, `docs/REGRESSAO_LIVRE_20261123.md` |
@@ -175,7 +176,11 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
   troca (por isso o `shipseam` roda sozinho); a 2,5 b/t o casco do vanilla treme até 0,45 bloco; servidor dedicado e jogador real não testados.
 - **Estágios (E0 a E4, 24/11/2026)**: no espaço o detrito toma posição de `rocket.virtualSpacePosition` e velocidade de `FlightState.v` (referenciais podem diferir); nascimento a 1,5 bloco fixo; arte provisória do `rocket_decoupler`.
 - **Eclipses (K2/K3, 24/11/2026)**: K1 (cálculo e painel solar) concluído; faltam K2/K3 (céu escuro e autoteste dedicado).
-- **`moonsland` (24/11/2026)**: no print `autotest_ml_callisto_07_landed_first_person.png`, apenas estrelas no céu (Júpiter não aparece no quadro após o pouso).
+- **Saturno (`goto space`, 24/11/2026)**: `"goto space"` perto de Saturno derruba o servidor (`"chunk out of bounds"`): Saturno fica a 38.148.000, além do limite do mundo (±29.999.984); a nave usa posição virtual em `double`, mas o comando de depuração não.
+- **Janela Terra→Saturno (24/11/2026)**: a primeira janela Terra→Saturno só abre perto do relógio 205.000 (o `saturntrip` começa ali; `SATURN_PSI_MIN` 258, `MAX` 271).
+- **`TravelMath.facingPoint` e `moonsland` (24/11/2026)**: `TravelMath.facingPoint` passou a usar o corpo-pai da lua (`body.parent()`) em vez do corpo mais perto; pode ter mudado o ponto de pouso nas luas de Júpiter. No `moonsland` o print `autotest_ml_callisto_07_landed_first_person.png` só mostra estrelas (Júpiter fora do quadro): falta ver em jogo se Júpiter aparece no céu das luas.
+- **Anéis de Saturno (`PlanetDisc.drawSaturnRingDisc`, 24/11/2026)**: cria um `GpuBuffer` a cada quadro (suspeita de desperdício; FPS medido 118,3 com anéis contra 118,9 sem).
+- **Arte provisória pendente (24/11/2026)**: `rocket_decoupler`, Saturno, anéis, Titã e Encélado (ver `docs/SATURNO_IDS.md`); soma ao pedido de arte.
 - **`shipsee` C1 (24/11/2026) — resolvido**: posição segurada por 3 s em `ShipView` e erro do centro de 30 px; `shipsee` **24/0** na regressão.
 - **Não testado**: servidor dedicado, dois jogadores reais, reabrir o mundo com nave em voo.
 
@@ -195,6 +200,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | Decisão | Onde |
 |---|---|---|
+| Eclipses K2/K3 (tarefa T15) | Parados: precisam que o usuário libere mexer em `client/space/SpaceSun.java` | `docs/PLANO_ECLIPSES.md` |
 | Saída antecipada da nave | Com a saída a 1.500 o acelerador é cortado na troca e o piloto tem ~28 s (~567 ticks) para religar antes de cair de volta, contra ~70 s saindo a 5.000: manter, religar automático ou outro gatilho? | `ship/ShipAscent.java`, `docs/PLANO_LOD_PROPRIO.md` |
 | F5 temperaturas | Provisório: Io −150, Europa −160, Ganimedes −160, Calisto −190, Ceres −100 °C (iguais de dia e de noite; o plano dá só um número por corpo) | `data/spacehorizons/planet/*.json` |
 | D12 (hélio-3) | Provisório (escolhido pelo agente; usuário confirma ou ajusta): coleta de 2 mB/t a 30 FE/t, tanque de 4.000 mB, altitude de 0 a 15.000 em Júpiter e receita de 4 placas de titânio, 3 de aço, 1 circuito e 1 funil | `moonbase/machine/HeliumCollection.java`, `docs/PLANO_PLANETAS_DISTANTES.md` |
