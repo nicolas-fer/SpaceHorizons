@@ -9017,26 +9017,83 @@ public final class AutoTest {
     }
 
     private void titanLandScenario() {
-        cmd(20, "gamerule send_command_feedback false");
-        cmd(5, "weather clear 1000000");
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
         cmd(5, "time set 6000");
+        cmd(5, "gamerule advance_time true");
+        final String p = "tl_titan";
+        step(0, mc -> {
+            for (String marker : new String[] {"built_m", "end", "failed", "parachute", "phase_ASCENT", "phase_COAST_TO_APOAPSIS", "phase_CIRCULARIZE",
+                    "phase_MARS_ORBIT", "phase_MARS_BRAKE", "phase_MARS_DESCENT", "phase_DONE"}) {
+                FlightDevtest.forget(marker);
+            }
+        });
         cmd(20, "spacehorizons goto titan");
-        step(100, mc -> {
-            boolean ok = mc.level != null && mc.level.dimension().identifier().getPath().equals("titan");
-            SpaceHorizons.LOGGER.info(TAG + "CHECK titan_dimension: " + (ok ? "PASSOU" : "FALHOU"));
+        cmd(200, "time set 6000");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma em titan"));
+        shot(40, p + "_01_pad");
+        step(0, mc -> moonSkyLog(mc, p + "_pad"));
+        step(0, mc -> MissionDevtest.goMoonLaunch(mc, com.spacehorizons.space.flight.Planner.landingOnly(SolarSystem.TITAN), MOON_ORBIT_WAIT));
+        marsShot("phase_ASCENT", p + "_02_liftoff", 400);
+        marsShot("phase_MARS_ORBIT", p + "_03_orbit", 4_000);
+        step(0, mc -> moonSkyLog(mc, p + "_orbit"));
+        marsShot("phase_MARS_BRAKE", p + "_04_brake", 2_000);
+        marsShot("phase_MARS_DESCENT", p + "_05_descent", 2_000);
+        marsShot("phase_DONE", p + "_06_landed", 20_000);
+        tickerStep(0, waitFor("end", 20_000));
+        step(20, mc -> FlightDevtest.clientCheck(mc, "M pousado em titan"));
+        cmd(2, "tick rate 20");
+        step(40, mc -> moonSkyLog(mc, p + "_landed"));
+        step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        shot(20, p + "_07_landed_first_person");
+        step(40, mc -> {
+            MissionDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
     }
 
     private void saturnMoonScenario() {
-        cmd(20, "gamerule send_command_feedback false");
-        cmd(5, "weather clear 1000000");
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
         cmd(5, "time set 6000");
-        step(20, mc -> {
-            com.spacehorizons.space.flight.Planner leg = com.spacehorizons.space.flight.Planner.moonLeg(SolarSystem.TITAN);
-            boolean ok = leg.isMoonLeg() && leg.destination() == SolarSystem.TITAN;
-            SpaceHorizons.LOGGER.info(TAG + "CHECK titan_leg_parent: " + (ok ? "PASSOU" : "FALHOU"));
+        cmd(5, "gamerule advance_time true");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma"));
+        final String p = "sm_titan";
+        step(0, mc -> {
+            for (String marker : new String[] {"end", "failed", "phase_MARS_TMI", "phase_MARS_COAST", "phase_MARS_CAPTURE_COAST", "phase_MARS_CAPTURE",
+                    "phase_MARS_ORBIT", "phase_DONE"}) {
+                FlightDevtest.forget(marker);
+            }
+        });
+        step(0, mc -> MissionDevtest.goMoonCruise(mc, com.spacehorizons.space.flight.Planner.moonLeg(SolarSystem.TITAN), MOON_CRUISE_ORBIT_WAIT));
+        step(80, mc -> {
+            FlightDevtest.clientCheck(mc, p + " em órbita de Saturno");
+            skyBodiesLog(mc, p + "_saturn_orbit");
+        });
+        shot(5, p + "_01_saturn_orbit");
+        cmd(1, "tick rate " + MARS_RATE);
+        marsShot("phase_MARS_TMI", p + "_02_injection_burn", 60_000);
+        marsShot("phase_MARS_COAST", p + "_03_coast_start", 1_000);
+        marsShot("phase_MARS_CAPTURE_COAST", p + "_04_moon_soi", 350_000);
+        marsShot("phase_MARS_CAPTURE", p + "_05_capture_burn", 60_000);
+        marsShot("phase_MARS_ORBIT", p + "_06_moon_orbit", 2_000);
+        marsShot("phase_DONE", p + "_07_moon_orbit_end", 6_000);
+        tickerStep(0, waitFor("end", 6_000));
+        step(20, mc -> FlightDevtest.clientCheck(mc, p + " capturado"));
+        cmd(2, "tick rate 20");
+        step(40, mc -> {
+            MissionDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
