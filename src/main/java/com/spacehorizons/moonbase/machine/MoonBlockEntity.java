@@ -349,12 +349,11 @@ public class MoonBlockEntity extends BaseContainerBlockEntity implements Worldly
     // ---- painel solar ----
 
     private boolean tickSolar(ServerLevel level, BlockPos pos) {
-        if (!sunKnown || level.getGameTime() % 20 == 0) {
+        if (!sunKnown || !yieldKnown || level.getGameTime() % 20 == 0) {
             sunUp = sunHeight(level, pos);
             sunKnown = true;
-        }
-        if (!yieldKnown || level.getGameTime() % 100 == 0) {
-            solarYield = Planets.forLevel(level).map(p -> SolarYield.forBody(SolarSystem.skyBodyOf(p))).orElse(1.0);
+            double clock = SpaceClock.ticks(level);
+            solarYield = Planets.forLevel(level).map(p -> SolarYield.forBody(SolarSystem.skyBodyOf(p), clock)).orElse(1.0);
             yieldKnown = true;
         }
         // com o rendimento da Terra (1) o resultado é o mesmo de sempre (EnergyMath.solarOutput); longe do sol sobra fração, que se soma no tick seguinte
