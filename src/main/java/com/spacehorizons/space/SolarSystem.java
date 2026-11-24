@@ -421,6 +421,9 @@ public final class SolarSystem {
     public static final Heliocentric.SatelliteOrbit TITAN_ORBIT = saturnSatellite(4_001_000.0, 220.0);
     public static final Body TITAN = moon(Planets.TITAN, SATURN, TITAN_ORBIT);
 
+    public static final Heliocentric.SatelliteOrbit ENCELADUS_ORBIT = saturnSatellite(779_000.0, 40.0);
+    public static final Body ENCELADUS = moon(Planets.ENCELADUS, SATURN, ENCELADUS_ORBIT);
+
     /** Propriedade de sistema que liga o corpo de TESTE do cubo-esfera ({@link #CUBETEST}) ao sistema (só os autotestes {@code cube*}). */
     public static final String CUBETEST_PROPERTY = "spacehorizons.cubetest";
 
@@ -440,8 +443,8 @@ public final class SolarSystem {
 
     /** Os corpos de superfície do sistema (os que têm dimensão, zona e céu): Terra, Lua, Marte, Vênus e Mercúrio. O sol fica de fora. */
     public static final List<Body> BODIES = CUBETEST_ENABLED
-            ? List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CERES, TITAN, CUBETEST)
-            : List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CERES, TITAN);
+            ? List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CERES, TITAN, ENCELADUS, CUBETEST)
+            : List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CERES, TITAN, ENCELADUS);
 
     /** Os gigantes gasosos: corpos da física e do céu SEM dimensão (Júpiter e Saturno). Fora de {@link #BODIES}. */
     public static final List<Body> GIANTS = List.of(JUPITER, SATURN);
@@ -453,12 +456,12 @@ public final class SolarSystem {
      * Planetas que, de longe, são um DISCO com fase no céu (F1 dos planetas distantes): Vênus e Mercúrio. Também estão em {@link #BODIES}
      * (têm dimensão e zona desde a F2): o disco vale enquanto o planeta é pequeno na tela e a esfera ({@code BodyRenderer}) assume de perto.
      */
-    public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, CERES, SATURN, TITAN);
+    public static final List<Body> SKY_PLANETS = List.of(VENUS, MERCURY, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, CERES, SATURN, TITAN, ENCELADUS);
 
     /** Os corpos da árvore de esferas exceto o sol (o sol é a raiz). Ver {@link #childrenOf}. */
     private static final List<Body> TREE = CUBETEST_ENABLED
-            ? List.of(EARTH, MOON, MARS, MERCURY, VENUS, CERES, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, SATURN, TITAN, CUBETEST)
-            : List.of(EARTH, MOON, MARS, MERCURY, VENUS, CERES, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, SATURN, TITAN);
+            ? List.of(EARTH, MOON, MARS, MERCURY, VENUS, CERES, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, SATURN, TITAN, ENCELADUS, CUBETEST)
+            : List.of(EARTH, MOON, MARS, MERCURY, VENUS, CERES, JUPITER, IO, EUROPA, GANYMEDE, CALLISTO, SATURN, TITAN, ENCELADUS);
 
     /** Filhos de cada corpo da árvore, lidos do {@link Body#parent()} uma vez. */
     private static final Map<Body, List<Body>> CHILDREN = childrenMap();

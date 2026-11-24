@@ -52,7 +52,7 @@ class PlanetSpecTest {
 
     @Test
     void theCatalogLoadsEveryBody() {
-        assertEquals(11, Planets.ALL.size());
+        assertEquals(12, Planets.ALL.size());
         for (PlanetDefinition planet : Planets.ALL) {
             assertEquals(planet, Planets.spec(planet).definition());
             assertEquals(planet, Planets.byId(planet.id()).orElseThrow());

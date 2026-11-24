@@ -230,6 +230,24 @@
         }
       }
     },
+    "spacehorizons:enceladus": {
+      "type": "spacehorizons:enceladus",
+      "generator": {
+        "type": "spacehorizons:planet",
+        "planet": "spacehorizons:enceladus",
+        "biome_source": {
+          "type": "spacehorizons:planet",
+          "planet": "spacehorizons:enceladus",
+          "biomes": {
+            "regolith": "spacehorizons:jovian_moon",
+            "mare": "spacehorizons:jovian_moon",
+            "highland": "spacehorizons:jovian_moon",
+            "crater_floor": "spacehorizons:jovian_moon",
+            "polar_ice": "spacehorizons:jovian_moon"
+          }
+        }
+      }
+    },
     "spacehorizons:shipyard": {
       "type": "spacehorizons:shipyard",
       "generator": {

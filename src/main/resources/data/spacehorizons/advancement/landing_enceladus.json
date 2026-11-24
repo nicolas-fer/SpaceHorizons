@@ -1,0 +1,28 @@
+{
+  "parent": "spacehorizons:landing_titan",
+  "criteria": {
+    "landed": {
+      "trigger": "spacehorizons:body_landing",
+      "conditions": {
+        "body": "enceladus"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "spacehorizons:chalk_sand"
+    },
+    "title": {
+      "translate": "advancements.spacehorizons.landing_enceladus.title"
+    },
+    "description": {
+      "translate": "advancements.spacehorizons.landing_enceladus.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "landed"
+    ]
+  ]
+}
