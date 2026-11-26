@@ -274,6 +274,7 @@ final class MissionDevtest {
             }
             ticks = 0;
             lastClock = Double.NaN;
+            lastFlight = "sem voo medido";
             lastPhase = from != null ? from : MissionPilot.Phase.PAD;
             current = null;
             timeoutReported = false;
@@ -325,6 +326,9 @@ final class MissionDevtest {
         return m != null && player.level() instanceof ServerLevel level && level.getEntity(m.rocketUuid()) instanceof RocketEntity r ? r : null;
     }
 
+    /** Corpo e velocidade do último tick de voo: a linha da missão perdida os diz mesmo depois de o foguete sumir. */
+    private static String lastFlight = "sem voo medido";
+
     private static void onTick(MinecraftServer server) {
         MissionPilot p = pilot;
         if (!armed || p == null || server.getPlayerList().getPlayers().isEmpty()) {
@@ -338,7 +342,7 @@ final class MissionDevtest {
         if (rocket == null) {
             if (p.phase() != MissionPilot.Phase.DONE && p.phase() != MissionPilot.Phase.FAILED && ticks > 5) {
                 SpaceHorizons.LOGGER.error("{}o jogador não está mais montado no foguete (fase {}, veículo={}): missão perdida", TAG, p.phase(), player.getVehicle());
-                check(false, label + "missão perdida", "o foguete sumiu na fase " + p.phase() + " (batida?), última velocidade ao chão na descida vv="
+                check(false, label + "missão perdida", "o foguete sumiu na fase " + p.phase() + " (batida?), " + lastFlight + ", última velocidade ao chão na descida vv="
                         + fmt(p.landing().vertical()) + " vh=" + fmt(p.landing().horizontal()));
                 dropConferences();
                 FlightDevtest.mark("failed");
@@ -352,6 +356,11 @@ final class MissionDevtest {
             return;
         }
         ticks++;
+        FlightState flight = snap.state();
+        if (flight != null) {
+            lastFlight = String.format(Locale.ROOT, "corpo=%s, v=%.2f b/t, altitude=%.0f", flight.body().planet().id().getPath(), flight.v().length(),
+                    flight.altitude());
+        }
         if (snap.mode() == com.spacehorizons.rocket.FlightMode.PARACHUTE) {
             FlightDevtest.mark("parachute");
         }

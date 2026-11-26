@@ -41,10 +41,64 @@ Ou seja, a causa está na estimativa do `Planner`, que não foi alterado. **Efei
 
 Por que +36% só em Mercúrio: o maior real medido (107.591) sobre o menor plano possível no trecho de ψ (79.499) dá +35,3%. A folga a mais no teto é compensada pela conferência de ±1%, que pega piloto ou física fora da trajetória calculada.
 
-## O que falta (fora do escopo desta tarefa)
+## F2.M1.T14: Vênus no cruzeiro e toque duro no encontro curto
+
+Os logs das duas rodadas perdidas (injeção em 311.302 e a de 163.341) não estavam mais disponíveis; as causas abaixo vêm da tabela acima e da leitura do código.
+
+### (a) Esfera de Vênus sem aviso
+
+**Causa:** `Planner.arrival` só procura a entrada na esfera do **destino**. A injeção e as correções de meio de curso resolvem o encontro com Mercúrio sem olhar Vênus, que está no caminho, e por isso nada avisa.
+
+**No piloto de teste** (`MissionPilot`, só quando o destino é Mercúrio), perguntando a entrada em Vênus ao `Planner.EARTH_TO_VENUS.arrival`:
+
+- antes de injetar, olha a trajetória que a primeira correção daria; se passa por Vênus antes de Mercúrio, loga `JANELA RECUSADA` e olha de novo 400 ticks depois;
+- em cada correção, se a trajetória passa por Vênus, tenta um empurrão (prógrado, retrógrado ou radial) e re-resolve, ficando com o menor Δv (`DESVIO DE VÊNUS`); sem desvio, loga `ATENÇÃO`;
+- se mesmo assim a nave entra na esfera de Vênus no cruzeiro, a missão falha ali, com corpo, velocidade e altitude no log.
+
+**Não verificado em jogo:** com o código final, nenhuma rodada disparou `JANELA RECUSADA` nem `DESVIO DE VÊNUS`, e a janela de 311.302 não se repetiu. Uma rodada com uma versão anterior (injeção em 7.067) logou um desvio de 0,009 b/t; com o código final a mesma janela (7.069) não logou desvio.
+
+**O que falta no `Planner`** (correção de verdade, não feita): o solver da injeção e o da correção recusarem trajetórias que entram na esfera de um corpo antes do destino. O jogador não tem proteção nenhuma hoje: o painel deveria avisar algo como "a trajetória passa pela esfera de Vênus antes de Mercúrio; corrija ou espere outra janela", na previsão de chegada e antes da injeção.
+
+### (b) Toque a 1,21 b/t
+
+**Causa provável (não reproduzida):** é a lei de pouso do piloto. No encontro curto a captura custa ~65 b/t em vez de 34 a 39, a nave desce mais leve (≈16 a 21 mil mB contra 25 a 33 mil), acelera mais, o perfil de frenagem fica mais íngreme perto do chão e a malha atrasa.
+
+**Chunks:** pelo código, o passo segurado (`FrameBridge.heldOverGround`) mantém posição e velocidade locais, então não soma velocidade por si. A relação com os 8 ticks de espera daquela rodada não foi testada; as cinco rodadas conferidas não tiveram espera em Mercúrio. Nada do jogo foi alterado.
+
+**Mudança** (só Mercúrio; os outros destinos seguem com os mesmos números): o perfil chega à velocidade de toque a 14 blocos do chão, não a 4, e abaixo de 60 blocos a inclinação para anular a horizontal cai de 0,35 para 0,15 (o pouso recusa casco a mais de 15°).
+
+### Missão perdida no log
+
+A linha de falha do piloto e a de `missão perdida` trazem fase, corpo, velocidade e altitude.
+
+### Como forçar um caso
+
+- `-Dspacehorizons.mission.minInjectionClock=N`: não injeta antes do relógio N. Não escolhe a janela: o piloto pega a primeira válida depois de N.
+- `-Dspacehorizons.mission.avoidVenus=false`: desliga a proteção.
+
+O `build.gradle` não repassa essas propriedades; use `JAVA_TOOL_OPTIONS=-D...` no ambiente do Gradle.
+
+### Rodadas
+
+Preset `cube`. "Cruzeiro" = ticks da fase até a esfera de Mercúrio. Todas com o código final.
+
+| rodada | janela | injeção (tick) | encontro | cruzeiro (ticks) | captura (b/t) | toque (b/t) | placar |
+|---|---|---:|---|---:|---:|---:|---|
+| `mercuryland` 1 | natural | 85.223 | longo | 105.854 | 38,36 | 0,548 | 14/0 |
+| `mercuryland` 2 | natural | 84.994 | longo | 105.867 | 37,94 | 0,548 | 14/0 |
+| `mercuryland` 3 | natural | 7.069 | longo | 106.338 | 34,21 | 0,547 | 14/0 |
+| `mercuryland` | tardia (provavelmente forçada) | 467.793 | curto | 81.204 | 66,56 | 0,549 | 14/0 |
+| `mercuryland` | tardia (provavelmente forçada) | 465.927 | longo | 105.768 | 38,92 | 0,547 | 14/0 |
+| `mercuryland` | forçada (`minInjectionClock=355000`) | 543.181 | curto | 82.230 | 63,73 | 0,551 | 14/0 |
+| `mercurytrip` | natural | 162.404 | curto | 82.584 | 62,50 | - | 9/0 |
+| `venustrip` | natural | 7.301 | - | - | - | - | 9/0 |
+| `shipdescent` | - | - | - | - | - | - | 58/0 |
+
+As três primeiras foram seguidas. Os placares das rodadas, menos o da forçada com 355000, foram contados no `latest.log` pela mesma regra do Gradle (linhas `CHECK PASSOU`/`FALHOU`), sem a linha do Gradle. Nas duas "tardias" o valor da propriedade não ficou registrado.
+
+## O que falta
 
 1. **`Planner`:** o tempo de voo do painel corresponder ao encontro que o solver escolhe (ou o solver preferir o encontro da estimativa).
-2. **Vênus no caminho:** na rodada da injeção em 311.302, o foguete entrou na esfera de Vênus no cruzeiro (visto no tick 377.000) e bateu a 9,48 b/t. A previsão de chegada não avisou.
-3. **Pouso em Mercúrio:** na rodada do encontro curto, toque a 1,21 b/t (limite 1,0), com perda do foguete; antes disso, 8 ticks de espera por chunks na descida. A relação entre os dois não foi investigada.
+2. **`Planner`:** recusar trajetória que entra na esfera de outro corpo antes do destino, e o painel avisar o jogador.
+3. A proteção contra Vênus do piloto e a causa do toque a 1,21 b/t não foram reproduzidas; o `mercuryland` passar não prova que as duas perdas não voltam.
 4. A conferência de ±1% só vale para Mercúrio; não foi medida em outros destinos.
-5. Enquanto 2 e 3 existirem, o `mercuryland` continua podendo falhar, por motivo diferente do tempo.

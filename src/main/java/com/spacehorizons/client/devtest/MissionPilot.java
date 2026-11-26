@@ -323,6 +323,9 @@ final class MissionPilot {
                 : d == SolarSystem.GANYMEDE ? "Ganimedes" : d == SolarSystem.CALLISTO ? "Calisto" : d.planet().id().getPath();
     }
 
+    private static final double MIN_INJECTION_CLOCK = Double.parseDouble(System.getProperty("spacehorizons.mission.minInjectionClock", "0"));
+    private static final boolean AVOID_VENUS = !"false".equals(System.getProperty("spacehorizons.mission.avoidVenus"));
+
     /** Fração do arco de queima, nas duas pontas, em que o piloto não queima (perto das pontas a janela é estreita e o solver perde a solução). */
     static final double ARC_MARGIN = 0.10;
     /** Erro de fase máximo (graus) da queima: o meio da janela de ±2° do plano. */
@@ -501,8 +504,11 @@ final class MissionPilot {
     }
 
     private void fail(Snapshot s, String why) {
-        this.failure = "fase " + this.phase + ": " + why;
-        this.log.accept("FALHA da missão na fase " + this.phase + ": " + why);
+        FlightState st = s.state();
+        String where = st == null ? "pousado"
+                : String.format(Locale.ROOT, "corpo=%s, v=%.2f b/t, altitude=%.0f", st.body().planet().id().getPath(), st.v().length(), st.altitude());
+        this.failure = "fase " + this.phase + " (" + where + "): " + why;
+        this.log.accept("FALHA da missão na fase " + this.phase + " (" + where + "): " + why);
         this.phase = Phase.FAILED;
     }
 
@@ -850,12 +856,18 @@ final class MissionPilot {
         double aMax = this.stats.acceleration(s.fuelMb(), 1.0);
         double ad = brakeFraction * aMax;
         double touchdown = brakeFraction < LUNAR_BRAKE_FRACTION ? EARTH_TOUCHDOWN_SPEED : TOUCHDOWN_SPEED;
-        double target = Math.max(touchdown, Math.sqrt(2.0 * ad * Math.max(0.0, clearance - 4.0)) * 0.8);
+        // Mercúrio: o perfil chega à velocidade de toque a MERCURY_FLARE blocos do chão (nos outros, a 4). No encontro curto a nave desce mais
+        // leve (a captura gasta mais) e já tocou a 1,21 b/t (limite 1,0); a hipótese é a malha atrasar no fim do perfil
+        boolean mercury = this.planner.destination() == SolarSystem.MERCURY;
+        double flare = mercury ? MERCURY_FLARE : 4.0;
+        double target = Math.max(touchdown, Math.sqrt(2.0 * ad * Math.max(0.0, clearance - flare)) * 0.8);
         double vv = loc.vy();
         double aUp = g + 0.3 * (-target - vv);
         double ex = -0.25 * loc.vx();
         double ez = -0.25 * loc.vz();
-        double limit = (clearance > 150.0 ? 0.8 : 0.35) * Math.max(aUp, 0.0);
+        // Mercúrio: perto do chão o nariz fica quase em pé (o pouso recusa casco a mais de 15 graus)
+        double lean = mercury && clearance < 60.0 ? 0.15 : 0.35;
+        double limit = (clearance > 150.0 ? 0.8 : lean) * Math.max(aUp, 0.0);
         double mag = Math.hypot(ex, ez);
         if (mag > limit && mag > 0.0) {
             ex *= limit / mag;
@@ -1031,6 +1043,7 @@ final class MissionPilot {
     }
 
     private static final double TOUCHDOWN_SPEED = 0.55;
+    private static final double MERCURY_FLARE = 14.0;
     /** Toque mirado no pouso no motor da Terra: com a gravidade maior a velocidade real fica acima da mirada (0,55 dava 0,95, perto do limite 1). */
     private static final double EARTH_TOUCHDOWN_SPEED = 0.3;
 
@@ -1228,13 +1241,17 @@ final class MissionPilot {
         }
         // queima no MEIO da janela (erro de fase de até 1°, não os ±2° do plano) e longe das pontas do arco (ψ): perto delas a janela é estreita e o
         // solver da injeção tem menos raízes (na rodada 3 ele caía numa raiz falsa ali)
-        if (this.marsPlan.burnNow() && Math.abs(this.marsPlan.phaseErrorDeg()) <= BURN_PHASE_TOLERANCE_DEG
+        // -Dspacehorizons.mission.minInjectionClock=N: não injeta antes do relógio N (reproduz de propósito uma janela de injeção)
+        if (clock >= MIN_INJECTION_CLOCK && this.ticks >= this.refusedUntil && this.marsPlan.burnNow() && Math.abs(this.marsPlan.phaseErrorDeg()) <= BURN_PHASE_TOLERANCE_DEG
                 && this.planner.insideArc(this.marsPlan.burnAngleDeg(), ARC_MARGIN) && psiAllowed(this.marsPlan.burnAngleDeg())) {
             BodyPhysics bp = BodyPhysics.of(st.body());
             double burn = this.stats.burnTime(s.fuelMb(), this.marsPlan.injectionDeltaV());
             Kepler.State mid = Kepler.propagate(bp.mu(), st.r(), st.v(), 0.5 * burn);
             double dv = this.planner.injectionDeltaV(st.withRV(mid.r(), mid.v()), clock + 0.5 * burn, this.destAltitude, true);
-            if (!Double.isNaN(dv)) {
+            if (!Double.isNaN(dv) && injectionCrossesVenus(st.withRV(mid.r(), mid.v()), clock + 0.5 * burn, dv)) {
+                this.refusedUntil = this.ticks + REFUSAL_PAUSE;
+                this.log.accept(String.format(Locale.ROOT, "JANELA RECUSADA (relógio %.0f): a trajetória a %s passaria pela esfera de Vênus", clock, destName()));
+            } else if (!Double.isNaN(dv)) {
                 this.plannedDv = dv;
                 this.burnFuel = s.fuelMb();
                 this.repInjectionTick = this.ticks;
@@ -1268,6 +1285,10 @@ final class MissionPilot {
             next(Phase.MARS_CAPTURE_COAST, s, st);
             return Out.IDLE;
         }
+        if (this.planner.destination() == SolarSystem.MERCURY && st.body() == SolarSystem.VENUS) {
+            fail(s, "a nave entrou na esfera de Vênus no cruzeiro, antes de chegar a Mercúrio");
+            return Out.IDLE;
+        }
         Out burn = runManeuver(s, st, clock);
         if (burn != null) {
             return burn;
@@ -1279,7 +1300,7 @@ final class MissionPilot {
         if (this.nextCorrection < schedule.length && this.phaseTicks >= schedule[this.nextCorrection]) {
             this.nextCorrection++;
             Planner.Arrival now = this.planner.arrival(st, clock, this.planner.horizon());
-            Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, maxCorrectionDv(), this.planner.horizon());
+            Planner.Correction corr = safeCorrection(st, clock);
             this.log.accept(String.format(Locale.ROOT, "CORREÇÃO %d de meio de curso (%s): chegada prevista %s | solução %s", this.nextCorrection, destName(),
                     now == null ? "fora da esfera de " + destName() : String.format(Locale.ROOT, "em %.0f ticks, periastro=%.0f, v relativa=%.2f, %s", now.ticksToEntry(),
                             now.periapsisAltitude(), now.relativeSpeed(), now.prograde() ? "prógrada" : "retrógrada"),
@@ -1305,8 +1326,92 @@ final class MissionPilot {
     private int secondArrivalCorrection = 4_000;
 
     private @Nullable V3 resolveMarsCorrection(FlightState st, double clock) {
-        Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, maxCorrectionDv(), this.planner.horizon());
+        Planner.Correction corr = safeCorrection(st, clock);
         return corr == null ? null : corr.deltaV();
+    }
+
+    /** Empurrões (b/t) tentados antes de re-resolver a correção, quando a trajetória dela passa por Vênus. */
+    private static final double[] DETOUR_NUDGES = {0.25, 0.5, 1.0, 2.0, 4.0};
+
+    /** Maior velocidade de chegada (b/t) de um desvio: os encontros vistos em jogo chegam a ~59–88 b/t; bem acima disso a captura gasta o combustível do pouso. */
+    private static final double MAX_DETOUR_ARRIVAL_SPEED = 100.0;
+    /** Ticks até olhar a janela de novo depois de uma recusa por Vênus. */
+    private static final int REFUSAL_PAUSE = 400;
+    private int refusedUntil;
+
+    /**
+     * A injeção de {@code dv} a partir de {@code mid} (o meio da queima) acaba passando por Vênus? Olha a trajetória que a primeira correção de
+     * meio de curso daria, não a da injeção sozinha (é a correção que escolhe o encontro).
+     */
+    private boolean injectionCrossesVenus(FlightState mid, double clock, double dv) {
+        if (this.planner.destination() != SolarSystem.MERCURY || !AVOID_VENUS) {
+            return false;
+        }
+        FlightState post = mid.withRV(mid.r(), mid.v().plus(mid.v().unit().times(dv)));
+        Planner.Correction corr = this.planner.correction(post, clock, this.destAltitude, true, maxCorrectionDv(), this.planner.horizon());
+        return crossesVenus(corr == null ? post : post.withRV(post.r(), post.v().plus(corr.deltaV())), clock);
+    }
+
+    /**
+     * A trajetória do estado {@code st} entra na esfera de Vênus antes de chegar ao destino? Só para Mercúrio (Vênus é o corpo no caminho): o
+     * {@link Planner#arrival} do destino olha apenas a esfera do próprio destino, então a pergunta é feita ao par Terra → Vênus.
+     * {@code -Dspacehorizons.mission.avoidVenus=false} desliga (para reproduzir a perda de propósito).
+     */
+    private boolean crossesVenus(FlightState st, double clock) {
+        if (this.planner.destination() != SolarSystem.MERCURY || !AVOID_VENUS) {
+            return false;
+        }
+        Planner.Arrival venus = Planner.EARTH_TO_VENUS.arrival(st, clock, this.planner.horizon());
+        if (venus == null) {
+            return false;
+        }
+        Planner.Arrival dest = this.planner.arrival(st, clock, this.planner.horizon());
+        if (dest != null) {
+            return venus.ticksToEntry() < dest.ticksToEntry();
+        }
+        // sem chegada ao destino (a correção ainda vem): só conta o Vênus dentro do voo previsto, não o de uma volta adiante
+        double flight = this.phase == Phase.MARS_COAST ? this.repPlannedTransfer - this.phaseTicks
+                : this.marsPlan != null ? this.marsPlan.transferTicks() : 0.0;
+        return venus.ticksToEntry() < flight;
+    }
+
+    /**
+     * A correção do {@link Planner}, recusando a que passa por Vênus: nesse caso soma um empurrão (prógrado, retrógrado ou radial) e re-resolve a
+     * correção dali, ficando com o menor Δv total que chega ao destino sem entrar na esfera de Vênus. Sem desvio possível devolve a original (o
+     * log avisa). O Δv da {@link Planner.Correction} devolvida é o total.
+     */
+    private Planner.@Nullable Correction safeCorrection(FlightState st, double clock) {
+        Planner.Correction corr = this.planner.correction(st, clock, this.destAltitude, true, maxCorrectionDv(), this.planner.horizon());
+        FlightState flown = corr == null || corr.deltaV().length() <= 0.01 ? st : st.withRV(st.r(), st.v().plus(corr.deltaV()));
+        if (!crossesVenus(flown, clock)) {
+            return corr;
+        }
+        V3 along = st.v().unit();
+        V3 radial = along.cross(new V3(0.0, 1.0, 0.0)).unit();
+        for (double nudge : DETOUR_NUDGES) {
+            Planner.Correction best = null;
+            for (V3 direction : new V3[] {along, along.negate(), radial, radial.negate()}) {
+                V3 push = direction.times(nudge);
+                Planner.Correction next = this.planner.correction(st.withRV(st.r(), st.v().plus(push)), clock, this.destAltitude, true,
+                        maxCorrectionDv(), this.planner.horizon());
+                if (next == null) {
+                    continue;
+                }
+                V3 total = push.plus(next.deltaV());
+                // chegada rápida demais não serve de desvio: a captura gastaria o combustível do pouso
+                if (next.arrival().relativeSpeed() <= MAX_DETOUR_ARRIVAL_SPEED && total.length() <= maxCorrectionDv() && (best == null || total.length() < best.deltaV().length())
+                        && !crossesVenus(st.withRV(st.r(), st.v().plus(total)), clock)) {
+                    best = new Planner.Correction(total, next.arrival(), next.iterations());
+                }
+            }
+            if (best != null) {
+                this.log.accept(String.format(Locale.ROOT, "DESVIO DE VÊNUS: a trajetória entrava na esfera de Vênus antes de %s; Δv=%.3f b/t", destName(),
+                        best.deltaV().length()));
+                return best;
+            }
+        }
+        this.log.accept("ATENÇÃO: a trajetória entra na esfera de Vênus antes de " + destName() + " e nenhum desvio foi achado");
+        return corr;
     }
 
     private Out marsCaptureCoast(Snapshot s, FlightState st, double clock) {
