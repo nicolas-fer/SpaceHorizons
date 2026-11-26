@@ -528,3 +528,17 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
 - `AutoTest.java` (`planetContentScenario`): adicionadas verificações de temperatura, radiação `0.0` e conquista de primeiro pouso para `titan` e `enceladus`.
 - `docs/SATURNO_IDS.md`: criado com o registro dos IDs novos de Saturno, Titã e Encélado.
 - Verificação: `./gradlew test --console=plain` verde, `./gradlew runClientTestPaineldest -PshPreset=cube --console=plain` verde e `./gradlew runClientTestPlanetcontent -PshPreset=cube --console=plain` verde (`78/0`).
+
+## S2e — buffer do disco dos anéis
+
+- `PlanetDisc.java`: a malha do disco dos anéis é montada **uma vez**, em espaço unitário (raios `RingMesh.INNER_RATIO` e `RingMesh.OUTER_RATIO`, achatamento `sin(26,7°)`), guardada no buffer estático `ringBuffer` e fechada em `PlanetDisc.reset()`. O tamanho na tela vem da matriz (`DynamicTransforms` próprio: a mesma translação e escala do disco, multiplicada por `angular`). Cor (`0xAAEADBC0`), forma e limiar (`angular * OUTER_RATIO >= 0,004`) não mudaram.
+- Pixels alterados no `saturnring` (cubo; limite: não cair mais de 10%):
+
+| Vista | Antes | Depois (rodada 1) | Depois (rodada 2) |
+|---|---|---|---|
+| `terra` | 1.043 | 1.058 | 1.140 |
+| `jupiter` | 611 | 607 | 569 (-6,9%) |
+| `titan` | 166.357 | 164.693 | 165.192 |
+
+- FPS de `saturnring titan` (com anéis / sem anéis): antes **118,9 / 118,3**; depois, rodada 1, **57,9 / 10,0** (p95 de ~100 ms também sem anéis; havia outras tarefas na máquina, repetida); depois, rodada 2, **117,1 / 117,9**. A vista de Titã desenha Saturno como esfera (S2c), então esse FPS não mede o ganho no disco; o ganho de não criar buffer por quadro não foi medido à parte.
+- Placares: `./gradlew test` verde; `saturnring` **3/0** antes e nas duas rodadas depois; `skydiscs` **11/4** em duas rodadas com a mudança e **11/4** com o `PlanetDisc.java` original (mesmas 4 verificações: "há um entardecer com Vênus visível e outro com Mercúrio", `a1_venus_terra_entardecer`, `a2_mercurio_terra_entardecer`, `b2_mercurio_espaco`): falhas que já existiam antes desta mudança, não corrigidas aqui. A tarefa do Gradle termina em `BUILD SUCCESSFUL` mesmo com essas falhas.
