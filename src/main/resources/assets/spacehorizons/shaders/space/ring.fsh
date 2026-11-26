@@ -50,6 +50,11 @@ void main() {
     // Planet shadow on the rings: point behind Saturn along sun direction and within planet radius
     vec3 sun = normalize(SunDirection.xyz);
     vec3 center = (ModelMat * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    // x negativo é só dos autoteste: pinta o anel de magenta
+    if (BodyParams.x < 0.0) {
+        fragColor = vec4(1.0, 0.0, 1.0, 1.0);
+        return;
+    }
     vec3 rel = worldRingPos - center;
     float alongSun = dot(rel, sun);
     float shadow = 1.0;

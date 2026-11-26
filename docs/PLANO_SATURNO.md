@@ -542,3 +542,28 @@ que a motivou), **DS6** (densidade de Titã) e **DS4** (radiação). Se o usuár
 
 - FPS de `saturnring titan` (com anéis / sem anéis): antes **118,9 / 118,3**; depois, rodada 1, **57,9 / 10,0** (p95 de ~100 ms também sem anéis; havia outras tarefas na máquina, repetida); depois, rodada 2, **117,1 / 117,9**. A vista de Titã desenha Saturno como esfera (S2c), então esse FPS não mede o ganho no disco; o ganho de não criar buffer por quadro não foi medido à parte.
 - Placares: `./gradlew test` verde; `saturnring` **3/0** antes e nas duas rodadas depois; `skydiscs` **11/4** em duas rodadas com a mudança e **11/4** com o `PlanetDisc.java` original (mesmas 4 verificações: "há um entardecer com Vênus visível e outro com Mercúrio", `a1_venus_terra_entardecer`, `a2_mercurio_terra_entardecer`, `b2_mercurio_espaco`): falhas que já existiam antes desta mudança, não corrigidas aqui. A tarefa do Gradle termina em `BUILD SUCCESSFUL` mesmo com essas falhas.
+
+### Anéis de perto: outro lado do plano, limbo e sombra (F2.M1.T6, 26/11/2026)
+
+**Defeito achado e corrigido — polo do anel girava com o dia de Saturno.** `RingRenderer` inclinava o `bodyModel`, que já leva o giro próprio do planeta; o polo precessava em volta do eixo do mundo a cada dia. Agora o giro é desfeito antes dos 26,7°, e a normal fica fixa em H (DS2), exposta em `RingRenderer.normalInSpace`. Verificação "polo do anel fixo em H": normal desenhada (0,0002; 0,8934; 0,4493), cosseno com a esperada 1,00000.
+
+**Como se mede.** A nave segue voando entre capturas mesmo com os ticks congelados, e comparar quadros com e sem anéis em órbita baixa acusa o chão que andou (duas rodadas reprovaram o limbo assim: 3.889 de 13.095 e 5.758 de 15.809 pixels "mudados" atrás do planeta). Em órbita baixa, a verificação usa **um só quadro** com o anel pintado de magenta (`RingRenderer.setMarker`, só autoteste) e a geometria desse mesmo quadro.
+
+**(a) Os dois lados do plano.** O cenário espera o seno da latitude no plano dos anéis trocar de sinal (-0,177 → 0,120, folga mínima de 0,12). Piso: o anel marcado cobre **pelo menos 1% do quadro** (35 mil de 3.504.640 pixels). Nada mais na cena é magenta, então o piso só precisa separar "o anel está no quadro" de resto de borda, e fica muito abaixo do medido: **15,22%** no primeiro lado e **39,22%** no outro.
+
+**(b) Limbo.** Cada pixel é separado pela geometria: o raio da câmera cruza a esfera do planeta (distância `ts`) e o plano do anel (distância `tr`, raio entre o interno e o externo). Dentro do disco (3 pixels para dentro do limbo): `tr > ts` é anel **atrás**, `tr < ts` na parte opaca (anéis B e A) é anel na **frente**. Fora do disco, a parte opaca confere o alinhamento da máscara.
+
+| Vista | Atrás | Na frente | Céu (anel opaco fora do disco) |
+|---|---|---|---|
+| `st_14_rings_limb` (órbita baixa, quadro marcado) | desenhado em **0** de 55.076 | não há (a nave está por dentro do anel C) | 24.882 de 24.882 |
+| `st_15_rings_front` (de Encélado, com e sem anéis) | mudam **0** de 26.149 | mudam **7.670** de 7.824 (98%) | 511.854 de 541.489 |
+
+O teste de profundidade contra a esfera e a calota basta; o desenho do limbo não mudou. (Um descarte no shader do que fica atrás do planeta foi experimentado e retirado: sem ele o anel já não era desenhado, 0 de 58.457 pixels.)
+
+**(c) Sombra do planeta.** Já estava no shader (`ring.fsh`, com a direção do Sol e o raio do planeta); nenhuma conta nova. Em órbita baixa do lado do dia ela cai atrás do planeta, fora da vista. De Encélado, com Saturno em fase parcial, aparece: **19.071** pixels (0,54% do quadro) mudam ao ligá-la, todos mais escuros (`st_16_rings_shadow` e `_off`; `setShadowEnabled`, só autoteste).
+
+**Prints olhados.** `st_11`: o anel entra pela borda direita, além do limbo. `st_13`: do outro lado, os anéis C, B, a divisão de Cassini e o A em arco ao lado do planeta. `st_14`: o anel desce do alto e termina no limbo, sem passar por cima do disco. `st_15`: de Encélado, o anel passa atrás em cima e na frente embaixo. `st_16`: cunha escura da sombra no anel, à esquerda do planeta. **`st_12_rings_close_lit` desta rodada não mostra anel** (só o chão): a escolha da visada "mais iluminada" e as porcentagens da varredura (46,92%, 74,77%) contam o chão que andou e não servem de medida; valem as verificações de um quadro só acima.
+
+**`saturnring`, vista de Júpiter.** `gotoNearBodyCommand` passa por `SpaceDimension.fromSpace` e o cenário escolhe um relógio em que o ponto cabe no mundo (8000 na rodada; se não houver, a verificação falha dizendo o ponto e o limite). Corpo mais próximo: **jupiter**, altitude 948.475.
+
+Placares (cubo): `saturntrip` **19/0**, `saturnring` **7/0**, `./gradlew test` verde. Não verificado: preset diferente de `cube`, calota atrasada durante manobra rápida e a orientação do disco de longe (`PlanetDisc`).

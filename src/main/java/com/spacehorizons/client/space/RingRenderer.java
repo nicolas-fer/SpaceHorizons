@@ -14,7 +14,11 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.spacehorizons.client.FrameBob;
+import com.spacehorizons.space.Heliocentric;
+import com.spacehorizons.space.InertialFrame;
+import com.spacehorizons.space.SolarSystem;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
 
 import org.joml.Matrix4f;
@@ -37,6 +41,54 @@ public final class RingRenderer {
         return enabled;
     }
 
+    private static volatile boolean shadowEnabled = true;
+
+    /** Só para os autoteste: desliga a sombra do planeta no anel (a comparação de quadros com e sem ela). */
+    public static void setShadowEnabled(boolean value) {
+        shadowEnabled = value;
+    }
+
+    private static volatile boolean marker;
+
+    /** Só para os autoteste: pinta o anel de magenta opaco, para contar num único quadro os pixels em que ele é desenhado. */
+    public static void setMarker(boolean value) {
+        marker = value;
+    }
+
+    // o que foi usado no último quadro, para os autoteste separarem pixel a pixel o anel na frente e atrás do planeta
+    private static final Matrix4f LAST_VIEW_PROJECTION = new Matrix4f();
+    private static final Matrix4f LAST_RING_MODEL = new Matrix4f();
+    private static float lastScaledPlanetRadius;
+
+    /** Projeção · balanço · rotação da câmera do último anel desenhado (eixos locais → recorte). */
+    public static Matrix4f lastViewProjection() {
+        return new Matrix4f(LAST_VIEW_PROJECTION);
+    }
+
+    /** Malha do anel (plano XZ, em blocos do planeta) → eixos locais relativos à câmera, já na escala do desenho. */
+    public static Matrix4f lastRingModel() {
+        return new Matrix4f(LAST_RING_MODEL);
+    }
+
+    /** Raio do planeta na mesma escala de {@link #lastRingModel}. */
+    public static float lastScaledPlanetRadius() {
+        return lastScaledPlanetRadius;
+    }
+
+    /** O ângulo (em torno de Y) dos eixos fixos de H vistos nos eixos do espaço no instante {@code clock}. */
+    private static double fixedFrameAngle(double clock) {
+        return InertialFrame.angle(clock) + Heliocentric.earthAngle(clock);
+    }
+
+    /** Normal do plano dos anéis nos eixos do espaço: inclinada {@link #TILT_DEGREES} e fixa em H (não gira com o dia de Saturno). */
+    public static void normalInSpace(double clock, double[] out) {
+        double frame = fixedFrameAngle(clock);
+        double tilt = Math.toRadians(TILT_DEGREES);
+        out[0] = Math.sin(frame) * Math.sin(tilt);
+        out[1] = Math.cos(tilt);
+        out[2] = Math.cos(frame) * Math.sin(tilt);
+    }
+
     private @Nullable RingMesh mesh;
     private double meshPlanetRadius = -1.0;
     private @Nullable MappableRingBuffer ubo;
@@ -47,7 +99,21 @@ public final class RingRenderer {
             Matrix4fc bodyModel, double planetRadius, double scale, float sunX, float sunY, float sunZ,
             float nightAmbient, float fade) {
         CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipelineNullable(BodyPipelines.RING);
-        if (!enabled || pipeline == null) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (pipeline == null || minecraft.level == null) {
+            return;
+        }
+        // bodyModel gira com o dia de Saturno; o polo do anel é fixo em H: desfaz o giro próprio antes de inclinar
+        double clock = SpaceSun.clock(minecraft.level);
+        double[] body = SolarSystem.SATURN.poseAt(clock).rotation();
+        double spin = Math.atan2(body[2], body[0]) - fixedFrameAngle(clock);
+        ringModel.set(bodyModel).rotateY((float) -spin).rotateX(TILT_RADIANS);
+        ringMvp.set(projection).mul(FrameBob.matrix()).mul(viewRotationMatrix).mul(ringModel);
+        float scaledPlanetR = (float) (planetRadius * scale);
+        LAST_VIEW_PROJECTION.set(projection).mul(FrameBob.matrix()).mul(viewRotationMatrix);
+        LAST_RING_MODEL.set(ringModel);
+        lastScaledPlanetRadius = scaledPlanetR;
+        if (!enabled) {
             return;
         }
         if (mesh == null || meshPlanetRadius != planetRadius) {
@@ -62,19 +128,15 @@ public final class RingRenderer {
                     GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_MAP_WRITE, UBO_SIZE);
         }
 
-        ringModel.set(bodyModel).rotateX(TILT_RADIANS);
-        ringMvp.set(projection).mul(FrameBob.matrix()).mul(viewRotationMatrix).mul(ringModel);
-
         float innerR = (float) (planetRadius * RingMesh.INNER_RATIO);
         float outerR = (float) (planetRadius * RingMesh.OUTER_RATIO);
-        float scaledPlanetR = (float) (planetRadius * scale);
 
         try (GpuBufferSlice.MappedView view = ubo.currentBuffer().map(false, true)) {
             Std140Builder.intoBuffer(view.data())
                     .putMat4f(ringMvp)
                     .putMat4f(ringModel)
-                    .putVec4(sunX, sunY, sunZ, nightAmbient)
-                    .putVec4(fade, innerR, outerR, scaledPlanetR);
+                    .putVec4(sunX, sunY, sunZ, shadowEnabled ? nightAmbient : 1.0F)
+                    .putVec4(marker ? -1.0F : fade, innerR, outerR, scaledPlanetR);
         }
 
         try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(

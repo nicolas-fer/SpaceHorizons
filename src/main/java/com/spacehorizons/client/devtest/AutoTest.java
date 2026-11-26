@@ -7878,35 +7878,133 @@ public final class AutoTest {
         cmd(2, "tick rate 20");
         cmd(60, "tick freeze");
         step(20, SaturnRingDevtest::logWhere);
-        for (SaturnRingDevtest.Direction d : SaturnRingDevtest.sweepDirections()) {
-            step(0, mc -> {
-                com.spacehorizons.client.space.RingRenderer.setEnabled(false);
-                SaturnRingDevtest.aim(mc, d);
-            });
-            step(4, ShipSeeDevtest::capture);
-            tickerStep(0, mc -> ShipSeeDevtest.captured());
-            step(0, mc -> {
-                ringOff = ShipSeeDevtest.take();
-                com.spacehorizons.client.space.RingRenderer.setEnabled(true);
-            });
-            step(4, ShipSeeDevtest::capture);
-            tickerStep(0, mc -> ShipSeeDevtest.captured());
-            step(0, mc -> {
-                ringOn = ShipSeeDevtest.take();
-                com.spacehorizons.client.space.RingRenderer.setEnabled(false);
-            });
-            step(4, ShipSeeDevtest::capture);
-            tickerStep(0, mc -> ShipSeeDevtest.captured());
-            step(0, mc -> SaturnRingDevtest.record(mc, d, ringOff, ringOn, ShipSeeDevtest.take()));
-        }
-        step(0, mc -> SaturnRingDevtest.checkBest());
+        saturnRingsSweep();
+        step(0, mc -> SaturnRingDevtest.checkBest("perto"));
+        saturnRingsMarked(mc -> SaturnRingDevtest.aim(mc, SaturnRingDevtest.best()),
+                mc -> SaturnRingDevtest.checkMarkerVisible("primeiro lado", ringOn));
         saturnRingsPrint(p + "_11_rings_close", SaturnRingDevtest::best);
         saturnRingsPrint(p + "_12_rings_close_lit", SaturnRingDevtest::brightest);
+        // o limbo onde o anel passa atrás do planeta, ainda do mesmo ponto da órbita
+        step(0, SaturnRingDevtest::rememberSide);
+        java.util.function.Consumer<Minecraft> limb = mc -> SaturnRingDevtest.aimLimb(mc, SaturnRingDevtest.brightest().camera());
+        saturnRingsMarked(limb, mc -> {
+            SaturnRingDevtest.checkPole(mc, p + "_14_rings_limb");
+            SaturnRingDevtest.checkMarkerBehind(p + "_14_rings_limb", ringOn);
+        });
+        step(0, mc -> {
+            com.spacehorizons.client.space.RingRenderer.setEnabled(false);
+            limb.accept(mc);
+        });
+        shot(20, p + "_14_rings_limb_off");
+        step(0, mc -> {
+            com.spacehorizons.client.space.RingRenderer.setEnabled(true);
+            limb.accept(mc);
+        });
+        shot(20, p + "_14_rings_limb");
+        // o outro lado do plano dos anéis
+        cmd(5, "tick unfreeze");
+        cmd(2, "tick rate 300");
+        tickerStep(0, SaturnRingDevtest::onOtherSide);
+        cmd(2, "tick rate 20");
+        cmd(60, "tick freeze");
+        step(20, SaturnRingDevtest::logWhere);
+        step(0, mc -> {
+            SaturnRingDevtest.checkCrossed(mc);
+            SaturnRingDevtest.resetSweep();
+        });
+        saturnRingsSweep();
+        saturnRingsMarked(mc -> SaturnRingDevtest.aim(mc, SaturnRingDevtest.best()),
+                mc -> SaturnRingDevtest.checkMarkerVisible("outro lado do plano", ringOn));
+        saturnRingsPrint(p + "_13_rings_other_side", SaturnRingDevtest::best);
+        cmd(5, "tick unfreeze");
+        // de Encélado, fora do disco dos anéis: o anel na frente e atrás do planeta no mesmo quadro, e a sombra do planeta
+        cmd(5, "gamerule advance_time false");
+        step(5, mc -> mc.player.connection.sendCommand("time set " + SaturnRingDevtest.enceladusClock(mc)));
+        cmd(100, "spacehorizons goto enceladus");
+        step(100, mc -> {
+            logSpace(mc, "saturntrip enceladus");
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+        });
+        cmd(60, "tick freeze");
+        saturnRingsLimb(p + "_15_rings_front", mc -> SkyDiscDevtest.aim(mc, SolarSystem.SATURN));
+        ringCompare(mc -> SkyDiscDevtest.aim(mc, SolarSystem.SATURN), com.spacehorizons.client.space.RingRenderer::setShadowEnabled);
+        step(0, mc -> SaturnRingDevtest.checkShadow(ringOff, ringOn, ringAgain));
+        step(0, mc -> com.spacehorizons.client.space.RingRenderer.setShadowEnabled(false));
+        shot(20, p + "_16_rings_shadow_off");
+        step(0, mc -> com.spacehorizons.client.space.RingRenderer.setShadowEnabled(true));
+        shot(20, p + "_16_rings_shadow");
         step(0, mc -> {
             com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
             ShipDevtest.summary();
         });
         cmd(5, "tick unfreeze");
+    }
+
+    /** Varre as visadas medindo, em cada uma, o que muda com os anéis. */
+    private void saturnRingsSweep() {
+        for (SaturnRingDevtest.Direction d : SaturnRingDevtest.sweepDirections()) {
+            ringCompare(mc -> SaturnRingDevtest.aim(mc, d), com.spacehorizons.client.space.RingRenderer::setEnabled);
+            step(0, mc -> SaturnRingDevtest.record(mc, d, ringOff, ringOn, ringAgain));
+        }
+    }
+
+    private ShipSeeDevtest.Frame ringAgain;
+
+    /** Um quadro com o anel marcado (magenta) na visada {@code aim}; {@code then} o recebe em {@link #ringOn}. */
+    private void saturnRingsMarked(java.util.function.Consumer<Minecraft> aim, java.util.function.Consumer<Minecraft> then) {
+        step(0, mc -> {
+            com.spacehorizons.client.space.RingRenderer.setMarker(true);
+            aim.accept(mc);
+        });
+        step(10, aim::accept);
+        step(4, SaturnRingDevtest::captureWithGeometry);
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(0, mc -> {
+            ringOn = ShipSeeDevtest.take();
+            com.spacehorizons.client.space.RingRenderer.setMarker(false);
+            then.accept(mc);
+        });
+    }
+
+    /** Três quadros da mesma visada: sem, com e de novo sem o que {@code toggle} liga ({@link #ringOff}, {@link #ringOn}, {@link #ringAgain}). */
+    private void ringCompare(java.util.function.Consumer<Minecraft> aim, java.util.function.Consumer<Boolean> toggle) {
+        step(0, mc -> {
+            toggle.accept(false);
+            aim.accept(mc);
+        });
+        step(4, ShipSeeDevtest::capture);
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(0, mc -> {
+            ringOff = ShipSeeDevtest.take();
+            toggle.accept(true);
+        });
+        step(4, ShipSeeDevtest::capture);
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(0, mc -> {
+            ringOn = ShipSeeDevtest.take();
+            toggle.accept(false);
+        });
+        step(4, ShipSeeDevtest::capture);
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(0, mc -> {
+            ringAgain = ShipSeeDevtest.take();
+            toggle.accept(true);
+        });
+    }
+
+    /** Uma visada com verificação por região (atrás e na frente do planeta), o polo do anel e os prints com e sem anéis. */
+    private void saturnRingsLimb(String name, java.util.function.Consumer<Minecraft> aim) {
+        step(20, aim::accept);
+        ringCompare(aim, com.spacehorizons.client.space.RingRenderer::setEnabled);
+        step(0, mc -> {
+            SaturnRingDevtest.checkPole(mc, name);
+            SaturnRingDevtest.checkRegions(name, ringOff, ringOn, ringAgain);
+            com.spacehorizons.client.space.RingRenderer.setEnabled(false);
+        });
+        shot(20, name + "_off");
+        step(0, mc -> com.spacehorizons.client.space.RingRenderer.setEnabled(true));
+        shot(20, name);
     }
 
     /** Os prints {@code name_off} (sem anéis) e {@code name} (com eles, como ficam ao fim) da mesma visada. */
@@ -8389,9 +8487,18 @@ public final class AutoTest {
         cmd(10, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + 30_000.0 + SpaceDimension.Y_BIAS));
         step(100, mc -> logSpace(mc, "saturnring terra"));
         saturnRingView("terra");
-        // 2. Espaço perto de Júpiter
-        step(5, mc -> mc.player.connection.sendCommand(SaturnRingDevtest.gotoNearBodyCommand(mc, SolarSystem.JUPITER, 4.0)));
-        step(100, mc -> logSpace(mc, "saturnring jupiter"));
+        // 2. Espaço perto de Júpiter, num instante em que o ponto cabe no mundo
+        step(5, mc -> {
+            long clock = SaturnRingDevtest.fittingClock(mc, SolarSystem.JUPITER, 4.0);
+            if (clock >= 0) {
+                mc.player.connection.sendCommand("time set " + clock);
+            }
+        });
+        step(40, mc -> mc.player.connection.sendCommand(SaturnRingDevtest.gotoNearBodyCommand(mc, SolarSystem.JUPITER, 4.0)));
+        step(100, mc -> {
+            logSpace(mc, "saturnring jupiter");
+            SaturnRingDevtest.checkNearest(mc, SolarSystem.JUPITER);
+        });
         saturnRingView("jupiter");
         // 3. De Titã (Saturno grande no céu com anéis, modo esfera + custo por quadro)
         cmd(100, "spacehorizons goto titan latlon 0 0");
