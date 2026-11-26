@@ -274,7 +274,7 @@ final class PlanetCommands {
                 source.sendFailure(Component.literal("Você já está no espaço; informe x y z para ir a um ponto dele"));
                 return 0;
             }
-            if (!SpaceDimension.insideWorldLimit(target.x, target.z)) {
+            if (!SpaceDimension.insideWorldLimit(target.x, target.y, target.z)) {
                 return beyondWorldLimit(source, target);
             }
             player.teleportTo(space, target.x, target.y, target.z, Set.<Relative>of(), player.getYRot(), player.getXRot(), true);
@@ -299,7 +299,7 @@ final class PlanetCommands {
         } else {
             at = target;
         }
-        if (!SpaceDimension.insideWorldLimit(at.x, at.z)) {
+        if (!SpaceDimension.insideWorldLimit(at.x, at.y, at.z)) {
             return beyondWorldLimit(source, at);
         }
         boolean ok;
@@ -320,7 +320,7 @@ final class PlanetCommands {
     /** Recusa o {@code goto space} para um ponto que o mundo não aceita ({@link SpaceDimension#insideWorldLimit}). */
     private static int beyondWorldLimit(CommandSourceStack source, Vec3 at) {
         source.sendFailure(Component.literal(String.format(Locale.ROOT,
-                "O ponto (%.1f, %.1f, %.1f) fica além do limite do mundo (±29.999.984): só a nave chega a Saturno e às luas dele",
+                "O ponto (%.1f, %.1f, %.1f) fica além do limite do mundo (x e z até ±29.999.984, y até ±20.000.000): só a nave chega lá",
                 at.x, at.y, at.z)));
         return 0;
     }

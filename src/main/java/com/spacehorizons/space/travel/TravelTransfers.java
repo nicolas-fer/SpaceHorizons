@@ -64,7 +64,7 @@ public final class TravelTransfers {
      * ({@link SpaceDimension#insideWorldLimit}).
      */
     public static boolean transfer(ServerPlayer player, BodyTransfer transfer, ServerLevel toLevel) {
-        if (SpaceDimension.is(toLevel) && !SpaceDimension.insideWorldLimit(transfer.x(), transfer.z())) {
+        if (SpaceDimension.is(toLevel) && !SpaceDimension.insideWorldLimit(transfer.x(), transfer.y(), transfer.z())) {
             return false;
         }
         // o aviso vai na mesma conexão e chega antes do pacote de respawn

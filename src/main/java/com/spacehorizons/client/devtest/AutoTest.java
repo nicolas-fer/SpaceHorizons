@@ -8422,6 +8422,9 @@ public final class AutoTest {
         step(60, mc -> SaturnRingDevtest.checkStillOnTitan(mc, "goto space"));
         cmd(5, "spacehorizons goto space 38148000 0 0");
         step(60, mc -> SaturnRingDevtest.checkStillOnTitan(mc, "goto space 38148000 0 0"));
+        // x e z dentro do limite e só o y além do que o vanilla aceita (±20.000.000)
+        cmd(5, "spacehorizons goto space 0 25000000 0");
+        step(60, mc -> SaturnRingDevtest.checkStillOnTitan(mc, "goto space 0 25000000 0"));
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
