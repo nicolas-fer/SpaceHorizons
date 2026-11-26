@@ -7135,20 +7135,15 @@ public final class AutoTest {
                     FlightDevtest.forget(marker);
                 }
             });
-            // plataforma na face voltada para Júpiter, para o planeta aparecer no céu. TravelMath.facingPoint não serve aqui (compara
-            // poses de referência de referenciais diferentes e dá sempre (0,5; 0,5)): o ponto sai da pose real no relógio do "time set" abaixo.
+            // plataforma sob Júpiter (TravelMath.facingPoint no relógio do "time set" abaixo), para o planeta aparecer no céu.
             // A conta roda dentro do passo porque na montagem do cenário o WorldShape do mundo ainda não vale (sairia no mapeamento do cilindro)
             final int[] pad = new int[2];
             step(20, mc -> {
-                SolarSystem.Pose jupiter = SolarSystem.JUPITER.poseAt(6000);
-                double[] point = new double[3];
-                com.spacehorizons.space.SpaceFrame.fromSpace(body, 6000.0, jupiter.x(), jupiter.y(), jupiter.z(), point);
-                pad[0] = (int) Math.round(point[0]);
-                pad[1] = (int) Math.round(point[2]);
                 double[] facing = new double[2];
-                TravelMath.facingPoint(body, facing);
-                SpaceHorizons.LOGGER.info("[AutoTest] MOONSLAND {}: ponto sob Júpiter x={} z={} (facingPoint daria {} {})", name, pad[0], pad[1],
-                        f(facing[0]), f(facing[1]));
+                TravelMath.facingPoint(body, 6000.0, facing);
+                pad[0] = (int) Math.floor(facing[0]);
+                pad[1] = (int) Math.floor(facing[1]);
+                SpaceHorizons.LOGGER.info("[AutoTest] MOONSLAND {}: ponto sob Júpiter x={} z={}", name, pad[0], pad[1]);
                 mc.player.connection.sendCommand("spacehorizons goto " + name + " " + pad[0] + " " + pad[1]);
             });
             cmd(200, "time set 6000");
@@ -8504,9 +8499,26 @@ public final class AutoTest {
             long offset = Math.round(view * SolarSystem.JUPITER_DAY_TICKS / 3.0);
             discView("c" + (view + 1) + "_jupiter_de_io", SolarSystem.JUPITER, () -> skyJupiterClock + offset);
         }
+        // o goto sem coordenadas cai sob o planeta pai (TravelMath.facingPoint no relógio atual, parado aqui)
+        parentOverheadCheck("io", SolarSystem.IO);
+        parentOverheadCheck("callisto", SolarSystem.CALLISTO);
+        parentOverheadCheck("titan", SolarSystem.TITAN);
+        parentOverheadCheck("enceladus", SolarSystem.ENCELADUS);
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
+        });
+    }
+
+    /** Vai à lua por {@code goto} sem coordenadas e confere que o planeta pai está quase no zênite (parte do {@code skydiscs}). */
+    private void parentOverheadCheck(String moon, SolarSystem.Body body) {
+        // o teleporte leva alguns ticks: medir antes lê a altura no ponto anterior
+        cmd(5, "spacehorizons goto " + moon);
+        step(200, mc -> {
+            double altitude = SkyDiscDevtest.altitude(mc, body.parent());
+            ShipDevtest.check("SKYDISC goto " + moon + " cai sob o planeta pai", VenusMercuryDevtest.on(mc, body) && altitude > 80.0,
+                    String.format(java.util.Locale.ROOT, "dim %s, %s a %.2f graus de altura (mínimo 80), x=%.1f z=%.1f", mc.level.dimension().identifier(),
+                            body.parent().planet().id().getPath(), altitude, mc.player.getX(), mc.player.getZ()));
         });
     }
 
