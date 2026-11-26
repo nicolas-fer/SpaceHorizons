@@ -490,7 +490,15 @@ final class MissionPilot {
         this.maneuverResolved = false;
     }
 
+    private String failure = "";
+
+    /** Por que e em que fase o piloto desistiu ({@link Phase#FAILED}); vazio se não desistiu. */
+    String failure() {
+        return this.failure;
+    }
+
     private void fail(Snapshot s, String why) {
+        this.failure = "fase " + this.phase + ": " + why;
         this.log.accept("FALHA da missão na fase " + this.phase + ": " + why);
         this.phase = Phase.FAILED;
     }
