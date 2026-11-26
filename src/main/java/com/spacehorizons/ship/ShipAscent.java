@@ -1,11 +1,16 @@
 package com.spacehorizons.ship;
 
+import java.util.function.DoubleSupplier;
+
 import org.joml.Quaterniond;
 
 import com.spacehorizons.content.ModEntities;
+import com.spacehorizons.planet.PlanetDefinition;
+import com.spacehorizons.rocket.ZoneSwitch;
 import com.spacehorizons.space.flight.AttitudeMath.SasMode;
 import com.spacehorizons.space.flight.FlightState;
 import com.spacehorizons.space.flight.V3;
+import com.spacehorizons.space.flight.Zones;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,6 +30,18 @@ public final class ShipAscent {
      */
     public static boolean shouldConvert(boolean ship, boolean flying, boolean leaves, boolean requested) {
         return ship && flying && leaves && !requested;
+    }
+
+    public static boolean shouldLeave(PlanetDefinition planet, double y, double terrainHeight) {
+        return shouldLeave(planet, y, () -> terrainHeight);
+    }
+
+    public static boolean shouldLeave(PlanetDefinition planet, double y, DoubleSupplier terrainHeight) {
+        if (Zones.shouldLeave(planet, y)) {
+            return true;
+        }
+        double altitude = y - planet.seaLevel();
+        return ZoneSwitch.mayLeaveEarly(planet, altitude) && ZoneSwitch.shouldLeaveEarly(planet, altitude, y - terrainHeight.getAsDouble());
     }
 
     /**

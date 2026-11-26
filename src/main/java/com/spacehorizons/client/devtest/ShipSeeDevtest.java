@@ -44,10 +44,12 @@ final class ShipSeeDevtest {
     private static volatile int width;
     private static volatile int height;
     private static volatile boolean ready;
+    private static volatile Quaternionf capturedCamera = new Quaternionf();
 
     /** Pede o quadro atual do alvo principal; {@link #captured} avisa quando chegou. */
     static void capture(Minecraft mc) {
         ready = false;
+        capturedCamera = cameraRotation(mc);
         Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(), 1, image -> {
             try (NativeImage copy = image) {
                 pixels = copy.getPixelsABGR().clone();
@@ -333,7 +335,7 @@ final class ShipSeeDevtest {
         float[] proj = VesselRenderer.lastProjection();
         float m00 = proj[0];
         float m11 = proj[1];
-        Quaternionf camera = cameraRotation(mc);
+        Quaternionf camera = new Quaternionf(capturedCamera);
         Box expected = expectedBox(s, camera, m00, m11, with.w(), with.h());
         Box region = expected == null ? null : new Box(expected.minX() - 8.0, expected.minY() - 8.0, expected.maxX() + 8.0, expected.maxY() + 8.0, 0, 0, 0);
         Box measured = diff(base, with, 40, region);

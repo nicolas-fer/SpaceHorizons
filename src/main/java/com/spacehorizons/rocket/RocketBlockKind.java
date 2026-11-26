@@ -35,7 +35,9 @@ public enum RocketBlockKind {
     /** Tanque de xenônio (mesma regra de coluna do tanque químico). */
     XENON_TANK(true),
     /** Gerador radioisotópico: a energia do motor iônico. */
-    RTG(true);
+    RTG(true),
+    /** Desacoplador (docs/PLANO_ESTAGIOS.md): não bloqueia a busca; a montagem o usa para cortar o foguete em estágios. Pesa como estrutura. */
+    DECOUPLER(true);
 
     private final boolean part;
 

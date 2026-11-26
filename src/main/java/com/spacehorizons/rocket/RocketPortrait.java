@@ -58,6 +58,8 @@ public final class RocketPortrait {
     private final Long2ObjectMap<CompoundTag> blockEntities;
     private final BlockPos cockpit;
     private volatile RocketCensus census;
+    private volatile it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap stageByPos;
+    private volatile int stageCount;
     private volatile List<LoadedBlockEntity> loaded;
     private volatile com.spacehorizons.ship.deck.DeckColliders deckColliders;
     private volatile com.spacehorizons.ship.deck.PortraitShapes shapes;
@@ -189,9 +191,69 @@ public final class RocketPortrait {
         return result;
     }
 
+    /**
+     * Quantos estágios o retrato tem (docs/PLANO_ESTAGIOS.md, E1): 1 sem desacoplador. É a MESMA partição da montagem
+     * ({@link com.spacehorizons.rocket.stage.StageGraph}) refeita sobre os blocos do retrato, então a fase E2 corta o retrato por
+     * {@link #stageOf(int, int, int)} sem precisar de mais nada no NBT: os desacopladores já estão nos blocos. Um retrato que a partição recusa
+     * (editado por comando, por exemplo) vale como estágio único.
+     */
+    public int stageCount() {
+        this.stageIndex();
+        return this.stageCount;
+    }
+
+    /** O estágio do bloco em (x, y, z) do retrato (0 = o primeiro a queimar, o de baixo; o cockpit está no último); -1 se não há bloco ali. */
+    public int stageOf(int x, int y, int z) {
+        return this.stageIndex().get(RocketAssembly.pack(x, y, z));
+    }
+
+    private it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap stageIndex() {
+        it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap result = this.stageByPos;
+        if (result == null) {
+            List<RocketAssembly.Cell> cells = new java.util.ArrayList<>();
+            for (int y = 0; y < this.sizeY; y++) {
+                for (int z = 0; z < this.sizeZ; z++) {
+                    for (int x = 0; x < this.sizeX; x++) {
+                        if (this.grid.get(x, y, z) != 0) {
+                            cells.add(new RocketAssembly.Cell(x, y, z, RocketKinds.ofPortraitState(this.get(x, y, z))));
+                        }
+                    }
+                }
+            }
+            com.spacehorizons.rocket.stage.StageGraph.Outcome outcome = com.spacehorizons.rocket.stage.StageGraph.partition(cells);
+            com.spacehorizons.rocket.stage.StageGraph.Layout layout = outcome.ok() ? outcome.layout()
+                    : com.spacehorizons.rocket.stage.StageGraph.Layout.single(cells.size());
+            result = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap(cells.size() * 2);
+            result.defaultReturnValue(-1);
+            for (int i = 0; i < cells.size(); i++) {
+                RocketAssembly.Cell c = cells.get(i);
+                result.put(RocketAssembly.pack(c.x(), c.y(), c.z()), layout.stageOf(i));
+            }
+            this.stageCount = layout.count();
+            this.stageByPos = result;
+        }
+        return result;
+    }
+
     /** Massa, empuxo, capacidade de combustível e contagens, a partir dos blocos. */
     public RocketStats stats() {
-        return RocketSpecs.statsFor(this.census());
+        RocketStats whole = RocketSpecs.statsFor(this.census());
+        if (this.stageCount() <= 1) {
+            return whole;
+        }
+        List<RocketAssembly.Cell> activeCells = new ArrayList<>();
+        for (int y = 0; y < this.sizeY; y++) {
+            for (int z = 0; z < this.sizeZ; z++) {
+                for (int x = 0; x < this.sizeX; x++) {
+                    if (this.grid.get(x, y, z) != 0 && this.stageOf(x, y, z) == 0) {
+                        activeCells.add(new RocketAssembly.Cell(x, y, z, RocketKinds.ofPortraitState(this.get(x, y, z))));
+                    }
+                }
+            }
+        }
+        RocketStats active = RocketSpecs.statsFor(RocketAssembly.censusOf(activeCells));
+        return RocketStats.of(whole.dryMassT(), active.groups(), whole.capacity(), whole.dragK0(), whole.parachuteK0(),
+                active.engines(), whole.tanks(), whole.parachutes(), whole.legs());
     }
 
     /** Posições locais dos tanques químicos, de baixo para cima (y, z, x): a ordem em que o combustível é devolvido ao pousar. */

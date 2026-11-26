@@ -64,6 +64,8 @@ public final class ContentIds {
     public static final String ROCKET_PARACHUTE = "rocket_parachute";
     public static final String ROCKET_LANDING_LEG = "rocket_landing_leg";
     public static final String ROCKET_HULL = "rocket_hull";
+    /** Desacoplador: separa os estágios do foguete (docs/PLANO_ESTAGIOS.md); entra no foguete e a montagem o usa para cortar os estágios. */
+    public static final String ROCKET_DECOUPLER = "rocket_decoupler";
 
     /** Planta de montagem: guarda um projeto de foguete e o mostra em holograma sobre a plataforma (docs/PLANO_TIERS.md, seção 4). */
     public static final String ROCKET_BLUEPRINT = "rocket_blueprint";
@@ -161,6 +163,8 @@ public final class ContentIds {
     public static final String OXYGEN_GENERATOR = "oxygen_generator";
     /** Extrator de hélio-3: regolito lunar vira hélio-3 no galão. */
     public static final String HELIUM3_EXTRACTOR = "helium3_extractor";
+    /** Coletor de hélio-3 (D12 da F5): na nave, em órbita baixa de Júpiter, raspa o gás da atmosfera e junta hélio-3 num tanque interno. */
+    public static final String HELIUM3_COLLECTOR = "helium3_collector";
     /** Eletrolisador: gelo vira hidrogênio (galão) e oxigênio (tanque). */
     public static final String ELECTROLYZER = "electrolyzer";
     /** Refinaria lunar: gelo vira combustível químico do Tier 1 (galão). */
@@ -202,12 +206,12 @@ public final class ContentIds {
     public static final List<String> PLANET_STONES = PLANET_COLORS.stream().flatMap(c -> Stream.of(rock(c), sand(c))).toList();
 
     public static final List<String> BLOCKS = Stream.concat(Stream.of(STEEL_BLOCK, REFINERY, OXYGEN_COMPRESSOR,
-            LAUNCH_PAD, ROCKET_COCKPIT, ROCKET_ENGINE, ROCKET_FUEL_TANK, ROCKET_PARACHUTE, ROCKET_LANDING_LEG, ROCKET_HULL,
+            LAUNCH_PAD, ROCKET_COCKPIT, ROCKET_ENGINE, ROCKET_FUEL_TANK, ROCKET_PARACHUTE, ROCKET_LANDING_LEG, ROCKET_HULL, ROCKET_DECOUPLER,
             SHIP_BRIDGE, SHIP_IMPULSE_ENGINE, SHIP_WINDOW, SHIP_SEAT, SHIP_AIRLOCK, ANTIGRAVITY_GENERATOR,
             MARS_REGOLITH, MARS_TITANIUM_ORE, TITANIUM_BLOCK, HYDROGEN_TANK, XENON_TANK, RTG_GENERATOR, NUCLEAR_ENGINE, ION_ENGINE,
             FUSION_ENGINE, LUNAR_ICE_ORE, SOLAR_PANEL, BATTERY, POWER_CABLE, OXYGEN_GENERATOR, HELIUM3_EXTRACTOR, ELECTROLYZER,
             LUNAR_REFINERY, DATA_TERMINAL, SULFUR_ORE, NIOBIUM_ORE, MERCURY_THORIUM_ORE, ICE_DEPOSIT, DARK_GRAY_ROCK_ICE_DEPOSIT, CARBON_ROCK_ICE_DEPOSIT, AMMONIA_ICE_ORE, SALT_DEPOSIT,
-            GEOTHERMAL_GENERATOR),
+            GEOTHERMAL_GENERATOR, HELIUM3_COLLECTOR),
             PLANET_STONES.stream()).toList();
 
     private ContentIds() {

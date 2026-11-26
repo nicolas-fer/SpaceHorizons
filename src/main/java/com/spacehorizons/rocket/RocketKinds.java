@@ -39,6 +39,8 @@ public final class RocketKinds {
             return RocketBlockKind.XENON_TANK;
         } else if (state.is(ModBlocks.RTG_GENERATOR.get())) {
             return RocketBlockKind.RTG;
+        } else if (state.is(ModBlocks.ROCKET_DECOUPLER.get())) {
+            return RocketBlockKind.DECOUPLER;
         }
         return null;
     }

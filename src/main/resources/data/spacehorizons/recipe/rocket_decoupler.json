@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "P": "spacehorizons:steel_plate",
+    "C": "spacehorizons:basic_circuit"
+  },
+  "pattern": [
+    "PCP",
+    "PPP"
+  ],
+  "result": {
+    "id": "spacehorizons:rocket_decoupler",
+    "count": 2
+  }
+}

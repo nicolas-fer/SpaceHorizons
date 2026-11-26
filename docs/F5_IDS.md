@@ -71,5 +71,15 @@ textura: a cor é a média da superfície do próprio corpo (`BodyMeshCache.mean
 
 ## O que a F5 não fez (nenhuma arte pedida)
 
-- **Coletor de hélio-3 em órbita de Júpiter** (D12, opcional): não implementado; se vier, será um bloco novo (`helium3_collector`) com um id novo
-  neste arquivo.
+- **Coletor de hélio-3 em órbita de Júpiter** (D12): **feito em 21/11/2026**, bloco `helium3_collector` (id novo, 1 bloco; ver a seção abaixo).
+
+## Id novo da D12 (21/11/2026): coletor de hélio-3
+
+| Id | Tipo | Descrição visual curta | Referência (hoje, provisória) |
+|---|---|---|---|
+| `helium3_collector` | bloco (máquina, sem menu) | caixa de metal com uma grade larga de captação no topo e um funil afunilando para o tanque; estado `lit` (aceso) com o lado brilhando | `block/helium3_extractor_side`, `_side_on` e `_top` (do mod) e `block/machine_casing` no fundo |
+
+A arte do coletor é **provisória**: o modelo (`models/block/helium3_collector.json` e `helium3_collector_on.json`) aponta para as texturas do extrator de hélio-3 e para o
+`machine_casing`; **nenhum PNG novo foi criado**. A arte final (skill `minecraft-entity`, com escolha do usuário) grava `textures/block/helium3_collector_side.png`,
+`helium3_collector_side_on.png` e `helium3_collector_top.png` e troca o `side`/`top` dos dois modelos JSON. Isto soma **3 texturas de bloco** ao pedido da F5 (fora da
+contagem de 22 acima). Números e regra em `docs/PLANO_PLANETAS_DISTANTES.md` ("F5: resultado").

@@ -7,7 +7,9 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
@@ -52,6 +54,21 @@ public class MoonBlock extends BaseEntityBlock {
                 ? createTickerHelper(type, ModBlockEntities.MOON.get(),
                         (innerLevel, pos, innerState, entity) -> MoonBlockEntity.serverTick(serverLevel, pos, innerState, entity))
                 : null;
+    }
+
+    /** O coletor de hélio-3 (sem menu): clicar com um galão de hélio-3 passa o tanque interno para o galão. */
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
+            BlockHitResult hit) {
+        if (kind != MachineKind.HELIUM3_COLLECTOR || !(level.getBlockEntity(pos) instanceof MoonBlockEntity be)
+                || com.spacehorizons.survival.fuel.FuelCanisterItem.propellantOf(stack) != com.spacehorizons.space.flight.Propellant.HELIUM3) {
+            return InteractionResult.TRY_WITH_EMPTY_HAND;
+        }
+        if (!level.isClientSide()) {
+            be.drainInto(stack);
+            player.sendOverlayMessage(be.describe());
+        }
+        return InteractionResult.SUCCESS;
     }
 
     @Override

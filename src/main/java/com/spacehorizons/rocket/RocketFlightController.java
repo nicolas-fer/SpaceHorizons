@@ -50,7 +50,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * segura o passo se faltarem, roda a {@link FlightMachine}, e aplica o resultado (posição, atitude, dados sincronizados,
  * pouso, batida, troca de dimensão com o piloto) e a telemetria. A física e as decisões estão na {@link FlightMachine}.
  */
-final class RocketFlightController {
+public final class RocketFlightController {
     private static final int TELEMETRY_INTERVAL = 4;
 
     private RocketFlightController() {
@@ -94,6 +94,53 @@ final class RocketFlightController {
             // a tecla de destino do painel é do servidor (o destino fica no foguete); a borda não volta com restoreEdges
             rocket.cycleDestination();
             edges &= ~RocketControlPayload.FLAG_NEXT_DESTINATION;
+        }
+        if ((edges & RocketControlPayload.FLAG_STAGE) != 0) {
+            if (snap.mode() == FlightMode.LANDED) {
+                if (pilot != null) {
+                    pilot.sendOverlayMessage(net.minecraft.network.chat.Component.translatable("message.spacehorizons.rocket.stage_landed"));
+                }
+            } else {
+                RocketPortrait bottom = com.spacehorizons.rocket.stage.StageSeparation.extractBottomStagePortrait(rocket.portrait());
+                if (rocket.separateStage() && snap.state() != null) {
+                    snap = snap.withState(snap.state().withFuelLoad(rocket.fuel()));
+                    if (!bottom.isEmpty()) {
+                        com.spacehorizons.rocket.stage.SpentStageEntity spent = com.spacehorizons.content.ModEntities.SPENT_STAGE.get()
+                                .create(level, net.minecraft.world.entity.EntitySpawnReason.TRIGGERED);
+                        if (spent != null) {
+                            Vec3 impulse = com.spacehorizons.rocket.stage.StageSeparation.separationImpulse(
+                                    rocket.attitude(), com.spacehorizons.rocket.stage.StageSeparation.DEFAULT_SEPARATION_SPEED);
+                            Vec3 worldVel = com.spacehorizons.rocket.stage.StageSeparation.worldVelocityFromState(
+                                    snap.state(), zone, clock, rate);
+                            spent.setPortrait(bottom);
+                            spent.setAttitude(rocket.attitude());
+                            spent.setOwnerRocket(rocket.getUUID());
+                            if (zone == null) {
+                                Vec3 rocketVirtual = rocket.virtualSpacePosition(1.0F);
+                                Vec3 basePos = rocketVirtual != null
+                                        ? rocketVirtual
+                                        : new Vec3(snap.state().r().x(), snap.state().r().y(), snap.state().r().z());
+                                Vec3 virtualPos = com.spacehorizons.rocket.stage.StageSeparation.separationSpawnPosition(
+                                        basePos,
+                                        rocket.attitude(),
+                                        com.spacehorizons.rocket.stage.StageSeparation.DEFAULT_SPAWN_OFFSET);
+                                spent.setPos(rocket.getX(), rocket.getY(), rocket.getZ());
+                                spent.setDeltaMovement(Vec3.ZERO);
+                                spent.setVirtualSpaceState(virtualPos, worldVel.add(impulse));
+                            } else {
+                                Vec3 spawnPos = com.spacehorizons.rocket.stage.StageSeparation.separationSpawnPosition(
+                                        rocket.position(),
+                                        rocket.attitude(),
+                                        com.spacehorizons.rocket.stage.StageSeparation.DEFAULT_SPAWN_OFFSET);
+                                spent.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
+                                spent.setDeltaMovement(worldVel.add(impulse));
+                            }
+                            level.addFreshEntity(spent);
+                        }
+                    }
+                }
+            }
+            edges &= ~RocketControlPayload.FLAG_STAGE;
         }
 
         // ---- desmontar (só pousado): os blocos voltam; o foguete some
@@ -320,7 +367,8 @@ final class RocketFlightController {
             }
         }
         // a nave cruzou a altitude de saída: vai para o estaleiro (uma vez; a entidade fica congelada até o fim da conversão)
-        if (zone != null && ShipAscent.shouldConvert(rocket.isShip(), next.flying(), Zones.shouldLeave(zone.planet(), loc.y()), f.yardRequested)) {
+        if (zone != null && ShipAscent.shouldConvert(rocket.isShip(), next.flying(),
+                rocket.isShip() && ShipAscent.shouldLeave(zone.planet(), loc.y(), () -> zones.terrainHeight(zone, loc.x(), loc.z())), f.yardRequested)) {
             f.yardRequested = true;
             requestYard(level, rocket, next, pilot);
         }

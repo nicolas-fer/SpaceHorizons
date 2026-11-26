@@ -51,12 +51,13 @@ public final class RocketKeys {
     /** Destino do planejador interplanetário do painel: Marte, Vênus, Mercúrio, de novo Marte. */
     public static final KeyMapping NEXT_DESTINATION = key("next_destination", InputConstants.KEY_N);
     public static final KeyMapping CAMERA = key("camera", InputConstants.KEY_V);
+    public static final KeyMapping STAGE = key("stage", InputConstants.KEY_B);
     /** Ancorar a nave no ar (só naves; a nave precisa de um gerador de antigravidade carregado, parada e com espaço livre). */
     public static final KeyMapping ANCHOR = key("anchor", InputConstants.KEY_H);
 
     /** Todas, na ordem em que aparecem na tela de controles. */
     public static final List<KeyMapping> ALL =
-            List.of(ROLL_LEFT, ROLL_RIGHT, FULL_THROTTLE, CUT_THROTTLE, NEXT_SAS, NEXT_DESTINATION, PARACHUTE, DISASSEMBLE, CAMERA, ANCHOR);
+            List.of(ROLL_LEFT, ROLL_RIGHT, FULL_THROTTLE, CUT_THROTTLE, NEXT_SAS, NEXT_DESTINATION, PARACHUTE, STAGE, DISASSEMBLE, CAMERA, ANCHOR);
 
     private RocketKeys() {
     }

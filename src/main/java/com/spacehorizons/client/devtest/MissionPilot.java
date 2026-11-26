@@ -490,7 +490,15 @@ final class MissionPilot {
         this.maneuverResolved = false;
     }
 
+    private String failure = "";
+
+    /** Por que e em que fase o piloto desistiu ({@link Phase#FAILED}); vazio se não desistiu. */
+    String failure() {
+        return this.failure;
+    }
+
     private void fail(Snapshot s, String why) {
+        this.failure = "fase " + this.phase + ": " + why;
         this.log.accept("FALHA da missão na fase " + this.phase + ": " + why);
         this.phase = Phase.FAILED;
     }
@@ -519,7 +527,7 @@ final class MissionPilot {
         BodyPhysics bp = BodyPhysics.of(st.body());
         Orbit o = Orbit.of(st, clock);
         double apoapsisAlt = o.bound() ? o.apoapsis() - bp.radius() : Double.POSITIVE_INFINITY;
-        double target = earth ? LEO_APOAPSIS : this.marsLaunch ? MARS_LAUNCH_APOAPSIS : LLO_ALTITUDE + 60.0;
+        double target = earth ? LEO_APOAPSIS : this.marsLaunch ? (st.body() == SolarSystem.TITAN ? 4_800.0 : MARS_LAUNCH_APOAPSIS) : LLO_ALTITUDE + 60.0;
         if (apoapsisAlt >= target && st.altitude() > 80.0) {
             next(after, s, st);
             return Out.IDLE;
@@ -1277,7 +1285,7 @@ final class MissionPilot {
                 startManeuver(s, corr.deltaV(), "MCC" + this.nextCorrection, false, true);
             }
         }
-        if (this.phaseTicks > (this.planner.isMoonLeg() ? 2.0 * this.repPlannedTransfer + 20_000.0 : 320_000.0)) {
+        if (this.phaseTicks > Math.max(320_000.0, 2.0 * this.repPlannedTransfer + 20_000.0)) {
             fail(s, "a viagem a " + destName() + " não chegou à esfera dele");
         }
         double[] c = steer(s, st.v().unit());

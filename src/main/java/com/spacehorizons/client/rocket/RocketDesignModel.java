@@ -59,6 +59,10 @@ public final class RocketDesignModel {
         Tone twrTone = r.twr() <= MissionBudget.MIN_TWR_LIFTOFF ? Tone.BAD : r.twr() < MissionBudget.MIN_TWR_ORBIT ? Tone.WARN : Tone.GOOD;
         rows.add(new Row("design.spacehorizons.row.twr", Double.isFinite(r.twr()) ? String.format(Locale.ROOT, "%.2f", r.twr()) : RocketPanelModel.NONE, twrTone));
         rows.add(new Row("design.spacehorizons.row.delta_v", bps(r.deltaV()), r.deltaV() > 0 ? Tone.NORMAL : Tone.BAD));
+        // um foguete com desacopladores: uma linha por estágio (Δv e TWR dele); a linha de Δv acima já é o total somado dos estágios
+        for (DesignReport.Stage s : r.stages()) {
+            rows.add(new Row("design.spacehorizons.row.stage", stageText(s, r.stages().size()), stageTone(s)));
+        }
         boolean tier2 = !r.lines().isEmpty();
         if (!tier2 || r.engineBlocks() > 0) {
             rows.add(new Row("design.spacehorizons.row.engines", enginesText(r), Tone.NORMAL));
@@ -71,6 +75,20 @@ public final class RocketDesignModel {
             rows.add(new Row("design.spacehorizons.row." + line.kind().name().toLowerCase(Locale.ROOT), lineText(line), tone));
         }
         return rows;
+    }
+
+    /** O texto de um estágio: "1/2: 112 b/s, TWR 1.80, 4.2 t" (índice a partir de 1, Δv em b/s, TWR no início da queima, massa cheia). */
+    static String stageText(DesignReport.Stage s, int count) {
+        String twr = Double.isFinite(s.twr()) ? String.format(Locale.ROOT, "%.2f", s.twr()) : RocketPanelModel.NONE;
+        return (s.index() + 1) + "/" + count + ": " + bps(s.deltaV()) + ", TWR " + twr + ", " + tons(s.wetMassT());
+    }
+
+    /** Um estágio que não queima (sem motor ou sem combustível) aparece em vermelho; TWR abaixo de 1 em amarelo. */
+    static Tone stageTone(DesignReport.Stage s) {
+        if (s.deltaV() <= 0.0) {
+            return Tone.BAD;
+        }
+        return s.twr() < 1.0 ? Tone.WARN : Tone.NORMAL;
     }
 
     /** A linha de um tipo do Tier 2: blocos e formas; motores com empuxo e Isp (e a energia do iônico); tanques com a capacidade. */

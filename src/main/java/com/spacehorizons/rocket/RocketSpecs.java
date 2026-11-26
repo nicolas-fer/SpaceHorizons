@@ -75,7 +75,7 @@ public final class RocketSpecs {
             case FUEL_TANK -> TANK_DRY_MASS_T;
             case PARACHUTE -> PARACHUTE_MASS_T;
             case LEG -> LEG_MASS_T;
-            case HULL, STRUCTURE -> STRUCTURE_MASS_T;
+            case HULL, STRUCTURE, DECOUPLER -> STRUCTURE_MASS_T;
             case NUCLEAR_ENGINE -> EngineType.NUCLEAR.massT(1);
             case ION_ENGINE -> EngineType.ION.massT(1);
             case FUSION_ENGINE -> EngineType.FUSION.massT(1);

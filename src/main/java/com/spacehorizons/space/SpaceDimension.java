@@ -20,6 +20,8 @@ import net.minecraft.world.level.Level;
 public final class SpaceDimension {
     public static final Identifier TYPE = Identifier.fromNamespaceAndPath(SpaceHorizons.MODID, "space");
     public static final double Y_BIAS = 20_000.0;
+    /** Maior |x| e |z| a que se teleporta uma entidade no espaço: o limite do mundo do vanilla (±29.999.984) com folga. */
+    public static final double WORLD_LIMIT = 29_999_000.0;
     /** espaço = M · local. Eixos da dimensão = base local da Terra no spawn: leste=+Z, cima=+X, norte=+Y (SpaceFrame.localBasis(EARTH,0,0)). */
     public static final double[] LOCAL_TO_SPACE = {0, 1, 0, 0, 0, 1, 1, 0, 0};   // det = +1
 
@@ -38,6 +40,14 @@ public final class SpaceDimension {
         out[0] = sz;
         out[1] = sx + Y_BIAS;
         out[2] = sy;
+    }
+
+    /**
+     * O ponto (x, z) da dimensão de espaço cabe no mundo do Minecraft (até {@link #WORLD_LIMIT})? Saturno e as luas dele não
+     * cabem: teleportar uma entidade para lá derruba o servidor, e só a nave chega (posição virtual em {@code double}).
+     */
+    public static boolean insideWorldLimit(double x, double z) {
+        return Math.abs(x) <= WORLD_LIMIT && Math.abs(z) <= WORLD_LIMIT;
     }
 
     /** O nível é a dimensão de espaço (pelo tipo de dimensão, como Planets.forLevel)? Servidor e cliente respondem igual. */

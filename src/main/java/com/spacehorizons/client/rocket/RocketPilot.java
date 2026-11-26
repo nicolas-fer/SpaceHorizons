@@ -216,10 +216,15 @@ public final class RocketPilot {
             mc.player.sendOverlayMessage(Component.translatable("message.spacehorizons.rocket.not_landed"));
             disassemble = false;
         }
+        boolean stage = consumeClick(RocketKeys.STAGE);
+        if (stage && rocket.flightMode() == FlightMode.LANDED) {
+            mc.player.sendOverlayMessage(Component.translatable("message.spacehorizons.rocket.stage_landed"));
+            stage = false;
+        }
         return new RocketControlLink.Keys(held.forward(), held.backward(), held.left(), held.right(), RocketKeys.ROLL_LEFT.isDown(),
                 RocketKeys.ROLL_RIGHT.isDown(), held.shift(), held.sprint(), consumeClick(RocketKeys.FULL_THROTTLE),
                 consumeClick(RocketKeys.CUT_THROTTLE), consumeClick(RocketKeys.NEXT_SAS), consumeClick(RocketKeys.PARACHUTE), disassemble,
-                consumeClick(RocketKeys.NEXT_DESTINATION));
+                consumeClick(RocketKeys.NEXT_DESTINATION), stage);
     }
 
     /** Esvazia a fila de cliques da tecla e diz se houve algum. */

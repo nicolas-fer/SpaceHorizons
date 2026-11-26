@@ -104,11 +104,26 @@ class OrbitasPlanetasTest {
         assertSame(SolarSystem.SUN, SolarSystem.EARTH.parent());
         assertSame(SolarSystem.SUN, SolarSystem.MARS.parent());
         assertSame(SolarSystem.EARTH, SolarSystem.MOON.parent());
-        assertEquals(java.util.List.of(SolarSystem.EARTH, SolarSystem.MARS, SolarSystem.MERCURY, SolarSystem.VENUS, SolarSystem.CERES, SolarSystem.JUPITER),
+        assertEquals(java.util.List.of(SolarSystem.EARTH, SolarSystem.MARS, SolarSystem.MERCURY, SolarSystem.VENUS, SolarSystem.CERES, SolarSystem.JUPITER, SolarSystem.SATURN),
                 SolarSystem.childrenOf(SolarSystem.SUN));
         assertEquals(java.util.List.of(SolarSystem.IO, SolarSystem.EUROPA, SolarSystem.GANYMEDE, SolarSystem.CALLISTO),
                 SolarSystem.childrenOf(SolarSystem.JUPITER));
+        assertEquals(java.util.List.of(SolarSystem.TITAN, SolarSystem.ENCELADUS), SolarSystem.childrenOf(SolarSystem.SATURN));
         assertEquals(java.util.List.of(SolarSystem.MOON), SolarSystem.childrenOf(SolarSystem.EARTH));
         assertEquals(java.util.List.of(), SolarSystem.childrenOf(SolarSystem.MOON));
+    }
+
+    @Test
+    void titanOrbitsSaturnAndNotJupiter() {
+        double clock = 123_456.0;
+        SolarSystem.Pose titan = SolarSystem.TITAN.poseAt(clock);
+        SolarSystem.Pose saturn = SolarSystem.SATURN.poseAt(clock);
+        double distTitanSaturn = Math.hypot(titan.x() - saturn.x(), titan.z() - saturn.z());
+        assertEquals(SolarSystem.TITAN_ORBIT.radius(), distTitanSaturn, 1.0);
+
+        SolarSystem.Pose io = SolarSystem.IO.poseAt(clock);
+        SolarSystem.Pose jupiter = SolarSystem.JUPITER.poseAt(clock);
+        double distIoJupiter = Math.hypot(io.x() - jupiter.x(), io.z() - jupiter.z());
+        assertEquals(SolarSystem.IO_ORBIT.radius(), distIoJupiter, 1.0);
     }
 }

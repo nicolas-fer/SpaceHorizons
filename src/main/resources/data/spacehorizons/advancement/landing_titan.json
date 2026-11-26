@@ -1,0 +1,28 @@
+{
+  "parent": "spacehorizons:landing_callisto",
+  "criteria": {
+    "landed": {
+      "trigger": "spacehorizons:body_landing",
+      "conditions": {
+        "body": "titan"
+      }
+    }
+  },
+  "display": {
+    "icon": {
+      "id": "spacehorizons:ochre_sand"
+    },
+    "title": {
+      "translate": "advancements.spacehorizons.landing_titan.title"
+    },
+    "description": {
+      "translate": "advancements.spacehorizons.landing_titan.description"
+    },
+    "frame": "goal"
+  },
+  "requirements": [
+    [
+      "landed"
+    ]
+  ]
+}

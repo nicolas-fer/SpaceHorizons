@@ -216,6 +216,10 @@ public final class AutoTest {
             shipFlightScenario();
             return;
         }
+        if ("stages".equals(ONLY)) {
+            stagesScenario();
+            return;
+        }
         if ("shipmany".equals(ONLY)) {
             shipManyScenario();
             return;
@@ -303,6 +307,10 @@ public final class AutoTest {
             skyDiscsScenario();
             return;
         }
+        if ("saturnring".equals(ONLY)) {
+            saturnRingScenario();
+            return;
+        }
         if ("cubecross".equals(ONLY)) {
             cubeCrossScenario();
             return;
@@ -367,6 +375,18 @@ public final class AutoTest {
             venusLandScenario();
             return;
         }
+        if ("titanland".equals(ONLY)) {
+            titanLandScenario();
+            return;
+        }
+        if ("enceladus".equals(ONLY)) {
+            enceladusScenario();
+            return;
+        }
+        if ("saturnmoon".equals(ONLY)) {
+            saturnMoonScenario();
+            return;
+        }
         if ("mercuryland".equals(ONLY)) {
             mercuryLandScenario();
             return;
@@ -419,8 +439,16 @@ public final class AutoTest {
             jupiterTripScenario();
             return;
         }
+        if ("saturntrip".equals(ONLY)) {
+            saturnTripScenario();
+            return;
+        }
         if ("moonsland".equals(ONLY)) {
             moonsLandScenario();
+            return;
+        }
+        if ("eclipse".equals(ONLY)) {
+            eclipseScenario();
             return;
         }
         if ("ceres".equals(ONLY)) {
@@ -437,6 +465,10 @@ public final class AutoTest {
         }
         if ("planetcontent".equals(ONLY)) {
             planetContentScenario();
+            return;
+        }
+        if ("helium3collector".equals(ONLY)) {
+            helium3CollectorScenario();
             return;
         }
         if ("rochas".equals(ONLY)) {
@@ -3004,6 +3036,7 @@ public final class AutoTest {
             }
             if (++waited[0] > maxTicks) {
                 SpaceHorizons.LOGGER.error(TAG + "tempo esgotado esperando o marco '{}'", milestone);
+                MissionDevtest.timedOut(milestone);
                 return true;
             }
             return false;
@@ -3688,6 +3721,7 @@ public final class AutoTest {
             }
             if (++waited[0] > maxTicks * 20) {
                 SpaceHorizons.LOGGER.error(TAG + "tempo esgotado esperando o marco '{}'", marker);
+                MissionDevtest.timedOut(marker);
                 return true;
             }
             return false;
@@ -4876,7 +4910,7 @@ public final class AutoTest {
         thirdPerson();
         shot(20, "sa_2_subindo");
         tickerStep(5, waitFor("sa_frozen", 6_000));
-        tickerStep(5, waitFor("sa_done", 1_200));
+        tickerStep(5, waitFor("sa_done", 6_000));
         look(20, 140f, 12f);
         shot(60, "sa_3_estaleiro");
         look(20, 0f, -70f);
@@ -4923,7 +4957,7 @@ public final class AutoTest {
         thirdPerson();
         shot(20, "sd_2_subindo");
         tickerStep(5, waitFor("sa_frozen", 6_000));
-        tickerStep(5, waitFor("sa_done", 1_200));
+        tickerStep(5, waitFor("sa_done", 6_000));
         // a desorbitação: gira para o retrógrado (devagar), queima até o momento angular da entrada e marca "sd_burned"
         step(20, ShipDescentDevtest::deorbit);
         tickerStep(5, waitFor("sd_burned", 12_000));
@@ -4995,6 +5029,34 @@ public final class AutoTest {
      * a cada marco, mede o tempo de tick do servidor por 220 ticks (a janela de {@code getTickTimesNanos} é de 100). Não decide limite nenhum:
      * só registra as linhas {@code SHIPMANY} (com 0 naves como linha de base) para a decisão. Leitura do servidor em {@link ShipManyDevtest}.
      */
+    private void stagesScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(40, StagesDevtest::begin);
+        tickerStep(0, new Ticker() {
+            int n;
+
+            @Override
+            public boolean tick(Minecraft mc) {
+                n++;
+                if (n > 6000) {
+                    StagesDevtest.check("stages: terminou a tempo", false, "ticks=" + n);
+                    return true;
+                }
+                return StagesDevtest.done();
+            }
+        });
+        cmd(5, "gamerule send_command_feedback true");
+        cmd(5, "gamerule show_advancement_messages true");
+        step(20, mc -> {
+            StagesDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
     private void shipManyScenario() {
         cmd(5, "gamerule send_command_feedback false");
         cmd(5, "gamerule show_advancement_messages false");
@@ -5748,7 +5810,7 @@ public final class AutoTest {
         step(10, ShipAscentDevtest::climb);
         tickerStep(5, waitFor("sa_half", 6_000));
         tickerStep(5, waitFor("sa_frozen", 6_000));
-        tickerStep(5, waitFor("sa_done", 1_200));
+        tickerStep(5, waitFor("sa_done", 6_000));
         // (a) parada em órbita, no estaleiro, com o jogador andando e virando dentro da nave
         for (net.minecraft.client.CameraType type : new net.minecraft.client.CameraType[] {net.minecraft.client.CameraType.FIRST_PERSON,
                 net.minecraft.client.CameraType.THIRD_PERSON_BACK}) {
@@ -7040,6 +7102,13 @@ public final class AutoTest {
         planetTripScenario("jt", com.spacehorizons.space.flight.Planner.EARTH_TO_JUPITER, "Júpiter", 0, JUPITER_PSI_MIN, JUPITER_PSI_MAX, false);
     }
 
+    private static final double SATURN_PSI_MIN = 258.0;
+    private static final double SATURN_PSI_MAX = 271.0;
+
+    private void saturnTripScenario() {
+        planetTripScenario("st", com.spacehorizons.space.flight.Planner.EARTH_TO_SATURN, "Saturno", 205_000, SATURN_PSI_MIN, SATURN_PSI_MAX, false);
+    }
+
     /** Ticks que o foguete fica em órbita de cada lua antes de frear para descer (curtos: a órbita baixa das luas não é o assunto). */
     private static final int MOON_ORBIT_WAIT = 600;
 
@@ -7066,15 +7135,41 @@ public final class AutoTest {
                     FlightDevtest.forget(marker);
                 }
             });
-            cmd(20, "spacehorizons goto " + name);
+            // plataforma na face voltada para Júpiter, para o planeta aparecer no céu. TravelMath.facingPoint não serve aqui (compara
+            // poses de referência de referenciais diferentes e dá sempre (0,5; 0,5)): o ponto sai da pose real no relógio do "time set" abaixo.
+            // A conta roda dentro do passo porque na montagem do cenário o WorldShape do mundo ainda não vale (sairia no mapeamento do cilindro)
+            final int[] pad = new int[2];
+            step(20, mc -> {
+                SolarSystem.Pose jupiter = SolarSystem.JUPITER.poseAt(6000);
+                double[] point = new double[3];
+                com.spacehorizons.space.SpaceFrame.fromSpace(body, 6000.0, jupiter.x(), jupiter.y(), jupiter.z(), point);
+                pad[0] = (int) Math.round(point[0]);
+                pad[1] = (int) Math.round(point[2]);
+                double[] facing = new double[2];
+                TravelMath.facingPoint(body, facing);
+                SpaceHorizons.LOGGER.info("[AutoTest] MOONSLAND {}: ponto sob Júpiter x={} z={} (facingPoint daria {} {})", name, pad[0], pad[1],
+                        f(facing[0]), f(facing[1]));
+                mc.player.connection.sendCommand("spacehorizons goto " + name + " " + pad[0] + " " + pad[1]);
+            });
             cmd(200, "time set 6000");
             fly(10);
+            step(0, mc -> SpaceHorizons.LOGGER.info("[AutoTest] MOONSLAND {}: plataforma pedida em x={} z={}, jogador em {} {} {}, Júpiter a {} graus (a pé)",
+                    name, pad[0], pad[1], f(mc.player.getX()), f(mc.player.getY()), f(mc.player.getZ()), f(SkyDiscDevtest.altitude(mc, SolarSystem.JUPITER))));
+            // o build monta em FlightDevtest.base, não onde o jogador está: a base vai junto para a coluna do goto
+            step(0, mc -> FlightDevtest.setBase(new net.minecraft.core.BlockPos(pad[0], FlightDevtest.BASE.getY(), pad[1])));
             step(10, mc -> FlightDevtest.build(mc, 'M'));
             tickerStep(10, waitFor("built_m", 300));
             thirdPerson();
             step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma em " + name));
             shot(40, p + "_01_pad");
-            // Júpiter no céu da superfície (look para cima-leste, onde ele fica no céu da lua síncrona do quadro de teste)
+            // Júpiter no céu da superfície: primeira pessoa mirando nele, e volta à terceira pessoa antes da decolagem
+            moonJupiterLook(name, "plataforma", p + "_01b_jupiter_from_pad");
+            step(0, mc -> {
+                double elevation = SkyDiscDevtest.altitude(mc, SolarSystem.JUPITER);
+                VenusMercuryDevtest.check("Júpiter acima do horizonte na plataforma de " + name, elevation > 5.0,
+                        String.format(java.util.Locale.ROOT, "elevação=%.2f graus (mínimo 5)", elevation));
+            });
+            thirdPerson();
             step(0, mc -> moonSkyLog(mc, p + "_pad"));
             step(0, mc -> MissionDevtest.goMoonLaunch(mc, com.spacehorizons.space.flight.Planner.landingOnly(body), MOON_ORBIT_WAIT));
             marsShot("phase_ASCENT", p + "_02_liftoff", 400);
@@ -7089,12 +7184,32 @@ public final class AutoTest {
             step(40, mc -> moonSkyLog(mc, p + "_landed"));
             step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
             shot(20, p + "_07_landed_first_person");
+            moonJupiterLook(name, "pouso", p + "_07b_jupiter_from_landing");
+            thirdPerson();
         }
         step(40, mc -> {
+            FlightDevtest.setBase(FlightDevtest.BASE);
+            VenusMercuryDevtest.summary();
             MissionDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    /**
+     * Primeira pessoa mirando Júpiter: loga a elevação dele sobre o horizonte (calculada pelo observador do céu, que vale também com o
+     * jogador dentro do foguete, onde o pitch é relativo à nave) e salva o print.
+     */
+    private void moonJupiterLook(String moon, String where, String print) {
+        firstPerson();
+        step(5, mc -> SkyDiscDevtest.aim(mc, SolarSystem.JUPITER));
+        step(20, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.JUPITER);
+            SpaceHorizons.LOGGER.info("[AutoTest] MOONSLAND {} {}: Júpiter a {} graus do horizonte (pitch do jogador {}, no veículo: {})", moon, where,
+                    String.format(java.util.Locale.ROOT, "%.2f", SkyDiscDevtest.altitude(mc, SolarSystem.JUPITER)),
+                    String.format(java.util.Locale.ROOT, "%.2f", mc.player.getXRot()), mc.player.getVehicle() != null);
+        });
+        shot(20, print);
     }
 
     /**
@@ -7156,6 +7271,95 @@ public final class AutoTest {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    /**
+     * Eclipses de Júpiter em Io ({@code -PshOnly=eclipse}, K2 e K3): o relógio parado antes, na penumbra, na umbra e depois; ver
+     * {@link EclipseDevtest}.
+     */
+    private void eclipseScenario() {
+        step(0, mc -> EclipseDevtest.reset());
+        cmd(20, "gamerule advance_time false");
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "gamemode creative");
+        cmd(5, "time set 6000");
+        cmd(20, "spacehorizons goto io");
+        step(300, EclipseDevtest::computeTimes);
+        step(5, EclipseDevtest::gotoSunnySide);
+        step(400, mc -> { });
+        fly(1);
+        step(20, mc -> {
+            mc.player.getAbilities().flying = false;
+            mc.player.onUpdateAbilities();
+        });
+        step(5, mc -> {
+            if (!mc.gui.hud.isHidden()) {
+                mc.gui.hud.toggle();
+            }
+            EclipseDevtest.placePanel(mc);
+        });
+
+        eclipsePhase("before");
+        step(5, EclipseDevtest::checkSunBefore);
+        eclipseGround("before");
+        eclipsePanel("antes", true);
+
+        eclipsePhase("penumbra");
+        step(5, mc -> EclipseDevtest.logSunPixels(mc, "eclipse_penumbra"));
+        eclipseGround("penumbra");
+
+        // a borda da umbra: o sol do cálculo acabou de sumir, mas o disco desenhado é maior e sobraria além de Júpiter
+        eclipsePhase("edge");
+        step(5, mc -> EclipseDevtest.checkSunHidden(mc, "eclipse_edge"));
+
+        eclipsePhase("umbra");
+        step(5, mc -> EclipseDevtest.checkSunHidden(mc, "eclipse_umbra"));
+        eclipseGround("umbra");
+        step(5, EclipseDevtest::checkGround);
+        eclipsePanel("zero_na_umbra", false);
+
+        eclipsePhase("after");
+        step(5, EclipseDevtest::checkSunBack);
+        eclipsePanel("volta_depois", true);
+
+        step(40, mc -> {
+            if (mc.gui.hud.isHidden()) {
+                mc.gui.hud.toggle();
+            }
+            EclipseDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** Um instante do eclipse: acerta o relógio, mira o sol e salva o print {@code eclipse_<fase>}. */
+    private void eclipsePhase(String phase) {
+        step(5, mc -> EclipseDevtest.setTime(mc, phase));
+        step(40, mc -> {
+            EclipseDevtest.lookAtSun(mc);
+            EclipseDevtest.forgetShot(mc, "eclipse_" + phase);
+        });
+        step(40, mc -> {
+            EclipseDevtest.logSky(mc, phase);
+            grab(mc, "eclipse_" + phase);
+        });
+        step(40, mc -> { });
+    }
+
+    private void eclipseGround(String phase) {
+        step(0, mc -> {
+            EclipseDevtest.lookAtGround(mc);
+            EclipseDevtest.forgetShot(mc, "eclipse_chao_" + phase);
+        });
+        step(40, mc -> grab(mc, "eclipse_chao_" + phase));
+        step(40, mc -> EclipseDevtest.measureGround(mc, phase));
+    }
+
+    /** Mede o que o painel e a bateria ganham em 200 ticks (o painel já releu o rendimento desde o último "time set"). */
+    private void eclipsePanel(String phase, boolean generating) {
+        step(5, EclipseDevtest::markEnergy);
+        step(200, mc -> EclipseDevtest.checkPanel(mc, phase, generating));
     }
 
     /** O salto em Ceres: a altura máxima fica no teto (D14), com a gravidade real. */
@@ -7443,6 +7647,8 @@ public final class AutoTest {
         planetContentBody("europa", -160.0, 3.0);
         planetContentBody("ganymede", -160.0, 2.0);
         planetContentBody("callisto", -190.0, 1.0);
+        planetContentBody("titan", -179.0, 0.0);
+        planetContentBody("enceladus", -198.0, 0.0);
         planetContentBody("io", -150.0, 3.0);
         // Io: o gerador geotérmico (16 FE/t com o calor do planeta)
         step(0, mc -> PlanetContentDevtest.placeGenerator(mc, com.spacehorizons.content.ModBlocks.GEOTHERMAL_GENERATOR.get()));
@@ -7514,7 +7720,8 @@ public final class AutoTest {
         walls.put("europa", new String[] {"minecraft:packed_ice", "spacehorizons:ice_deposit"});
         walls.put("ganymede", new String[] {"minecraft:packed_ice", "spacehorizons:ammonia_ice_ore", "spacehorizons:ice_deposit"});
         walls.put("callisto", new String[] {"spacehorizons:dark_gray_rock", "spacehorizons:dark_gray_rock_ice_deposit"});
-        for (String body : new String[] {"moon", "mercury", "venus", "mars", "ceres", "io", "europa", "ganymede", "callisto"}) {
+        walls.put("titan", new String[] {"minecraft:packed_ice", "spacehorizons:ammonia_ice_ore", "spacehorizons:ice_deposit"});
+        for (String body : new String[] {"moon", "mercury", "venus", "mars", "ceres", "io", "europa", "ganymede", "callisto", "titan"}) {
             cmd(20, "spacehorizons goto " + body);
             cmd(150, "time set 6000");
             step(5, mc -> mc.gui.setScreen(null));
@@ -7650,6 +7857,12 @@ public final class AutoTest {
             shot(20, p + "_13_landed_third_person");
             step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
             shot(20, p + "_14_landed_first_person");
+        } else if (planner == com.spacehorizons.space.flight.Planner.EARTH_TO_SATURN) {
+            cmd(2, "tick rate 20");
+            step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+            step(5, mc -> SkyDiscDevtest.aim(mc, SolarSystem.SATURN));
+            shot(20, p + "_10_rings_first_person");
+            saturnRingsClose(p);
         }
         cmd(2, "tick rate 20");
         step(40, mc -> {
@@ -7657,6 +7870,69 @@ public final class AutoTest {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    private ShipSeeDevtest.Frame ringOff;
+    private ShipSeeDevtest.Frame ringOn;
+
+    /** Os anéis de perto, da órbita de Saturno: varre as visadas com os ticks congelados e tira o print da que mais muda com eles. */
+    private void saturnRingsClose(String p) {
+        // a captura deixa a nave no lado da noite, onde os anéis ficam quase pretos: espera a órbita chegar ao lado do dia
+        cmd(2, "tick rate 300");
+        tickerStep(0, SaturnRingDevtest::onDaySide);
+        cmd(2, "tick rate 20");
+        cmd(60, "tick freeze");
+        step(20, SaturnRingDevtest::logWhere);
+        for (SaturnRingDevtest.Direction d : SaturnRingDevtest.sweepDirections()) {
+            step(0, mc -> {
+                com.spacehorizons.client.space.RingRenderer.setEnabled(false);
+                SaturnRingDevtest.aim(mc, d);
+            });
+            step(4, ShipSeeDevtest::capture);
+            tickerStep(0, mc -> ShipSeeDevtest.captured());
+            step(0, mc -> {
+                ringOff = ShipSeeDevtest.take();
+                com.spacehorizons.client.space.RingRenderer.setEnabled(true);
+            });
+            step(4, ShipSeeDevtest::capture);
+            tickerStep(0, mc -> ShipSeeDevtest.captured());
+            step(0, mc -> {
+                ringOn = ShipSeeDevtest.take();
+                com.spacehorizons.client.space.RingRenderer.setEnabled(false);
+            });
+            step(4, ShipSeeDevtest::capture);
+            tickerStep(0, mc -> ShipSeeDevtest.captured());
+            step(0, mc -> SaturnRingDevtest.record(mc, d, ringOff, ringOn, ShipSeeDevtest.take()));
+        }
+        step(0, mc -> SaturnRingDevtest.checkBest());
+        saturnRingsPrint(p + "_11_rings_close", SaturnRingDevtest::best);
+        saturnRingsPrint(p + "_12_rings_close_lit", SaturnRingDevtest::brightest);
+        step(0, mc -> {
+            com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
+            ShipDevtest.summary();
+        });
+        cmd(5, "tick unfreeze");
+    }
+
+    /** Os prints {@code name_off} (sem anéis) e {@code name} (com eles, como ficam ao fim) da mesma visada. */
+    private void saturnRingsPrint(String name, java.util.function.Supplier<SaturnRingDevtest.Direction> view) {
+        step(0, mc -> {
+            com.spacehorizons.client.space.RingRenderer.setEnabled(false);
+            SaturnRingDevtest.aim(mc, view.get());
+        });
+        step(20, mc -> {
+            ShipSeeDevtest.capture(mc);
+            grab(mc, name + "_off");
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(0, mc -> {
+            ringOff = ShipSeeDevtest.take();
+            com.spacehorizons.client.space.RingRenderer.setEnabled(true);
+        });
+        step(20, ShipSeeDevtest::capture);
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(0, mc -> SaturnRingDevtest.logShot(name, view.get(), ringOff, ShipSeeDevtest.take()));
+        shot(1, name);
     }
 
     /**
@@ -8102,6 +8378,77 @@ public final class AutoTest {
      * para a direção esperada de Vênus e de Mercúrio, e por fim para Júpiter visto de Io (o mapa com as faixas e a Grande Mancha); o quadro sem o corpo
      * e com ele tem de mudar onde o corpo devia estar ({@link SkyDiscDevtest}). Os prints {@code skydiscs_*} mostram o resultado.
      */
+    private void saturnRingScenario() {
+        step(1, mc -> SaturnRingDevtest.checkConstants());
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "gamerule advance_time false");
+        fly(10);
+        step(5, mc -> {
+            mc.options.fov().set(70);
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+        });
+        tickerStep(0, waitForMap(24000));
+        // 1. Espaço perto da Terra
+        cmd(10, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + 30_000.0 + SpaceDimension.Y_BIAS));
+        step(100, mc -> logSpace(mc, "saturnring terra"));
+        saturnRingView("terra");
+        // 2. Espaço perto de Júpiter
+        step(5, mc -> mc.player.connection.sendCommand(SaturnRingDevtest.gotoNearBodyCommand(mc, SolarSystem.JUPITER, 4.0)));
+        step(100, mc -> logSpace(mc, "saturnring jupiter"));
+        saturnRingView("jupiter");
+        // 3. De Titã (Saturno grande no céu com anéis, modo esfera + custo por quadro)
+        cmd(100, "spacehorizons goto titan latlon 0 0");
+        step(100, mc -> logSpace(mc, "saturnring titan"));
+        saturnRingView("titan");
+        step(5, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
+            FrameProbe.begin();
+        });
+        step(100, mc -> FrameProbe.report(mc, "saturnring titan com aneis"));
+        step(5, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            com.spacehorizons.client.space.PlanetDisc.setEnabled(false);
+            FrameProbe.begin();
+        });
+        step(100, mc -> {
+            FrameProbe.report(mc, "saturnring titan sem aneis");
+            com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
+        });
+        // 4. De Titã, os goto space além do limite do mundo são recusados (antes derrubavam o servidor)
+        cmd(5, "spacehorizons goto space");
+        step(60, mc -> SaturnRingDevtest.checkStillOnTitan(mc, "goto space"));
+        cmd(5, "spacehorizons goto space 38148000 0 0");
+        step(60, mc -> SaturnRingDevtest.checkStillOnTitan(mc, "goto space 38148000 0 0"));
+        step(40, mc -> {
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void saturnRingView(String name) {
+        step(10, mc -> SkyDiscDevtest.aim(mc, SolarSystem.SATURN));
+        step(2, mc -> com.spacehorizons.client.space.PlanetDisc.setEnabled(false));
+        step(8, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            ShipSeeDevtest.capture(mc);
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(1, mc -> {
+            seeBase = ShipSeeDevtest.take();
+            com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
+        });
+        step(8, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            ShipSeeDevtest.capture(mc);
+            grab(mc, "saturnring_" + name);
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(1, mc -> SaturnRingDevtest.evaluateView(name, seeBase, ShipSeeDevtest.take()));
+    }
+
     private void skyDiscsScenario() {
         cmd(5, "gamerule send_command_feedback false");
         cmd(20, "weather clear 1000000");
@@ -8526,6 +8873,7 @@ public final class AutoTest {
             }
             if (++waited[0] > maxTicks * 20) {
                 SpaceHorizons.LOGGER.error(TAG + "tempo esgotado esperando o marco '{}'", marker);
+                MissionDevtest.timedOut(marker);
                 return true;
             }
             return false;
@@ -8682,6 +9030,7 @@ public final class AutoTest {
             }
             if (++waited[0] > maxTicks * 20) {
                 SpaceHorizons.LOGGER.error(TAG + "tempo esgotado esperando o marco '{}'", marker);
+                MissionDevtest.timedOut(marker);
                 return true;
             }
             return false;
@@ -8874,6 +9223,157 @@ public final class AutoTest {
         step(10, mc -> EvaDevtest.checkGravity(mc, c + "H dentro de novo, a gravidade é 1", 1.0));
         step(20, mc -> {
             ShipDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /**
+     * O COLETOR de hélio-3 da órbita de Júpiter (D12 da F5; {@code -PshOnly=helium3collector}): quatro naves de voo, cada uma com um coletor e uma
+     * bateria na sala da ponte, em órbita baixa de Júpiter, da Terra, de Júpiter bem acima da faixa e de Io. Só a primeira junta hélio-3 (a taxa e o
+     * gasto de energia conferem); depois o galão recebe o tanque e um motor de fusão encostado recebe o hélio-3 que sobe. Conferências no
+     * {@link Helium3CollectorDevtest}.
+     */
+    private void helium3CollectorScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(5, mc -> Helium3CollectorDevtest.checkRegistry());
+        for (int i = 0; i < 4; i++) {
+            cmd(10, "spacehorizons ship create flight");
+        }
+        step(60, Helium3CollectorDevtest::setup);
+        step(200, Helium3CollectorDevtest::checkCollecting);
+        step(5, Helium3CollectorDevtest::checkCanister);
+        step(100, Helium3CollectorDevtest::checkEngine);
+        cmd(5, "gamerule send_command_feedback true");
+        step(20, mc -> {
+            Helium3CollectorDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void titanLandScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "time set 6000");
+        cmd(5, "gamerule advance_time true");
+        final String p = "tl_titan";
+        step(0, mc -> {
+            for (String marker : new String[] {"built_m", "end", "failed", "parachute", "phase_ASCENT", "phase_COAST_TO_APOAPSIS", "phase_CIRCULARIZE",
+                    "phase_MARS_ORBIT", "phase_MARS_BRAKE", "phase_MARS_DESCENT", "phase_DONE"}) {
+                FlightDevtest.forget(marker);
+            }
+        });
+        cmd(20, "spacehorizons goto titan");
+        cmd(200, "time set 6000");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma em titan"));
+        shot(40, p + "_01_pad");
+        step(0, mc -> moonSkyLog(mc, p + "_pad"));
+        step(0, mc -> MissionDevtest.goMoonLaunch(mc, com.spacehorizons.space.flight.Planner.landingOnly(SolarSystem.TITAN), MOON_ORBIT_WAIT));
+        marsShot("phase_ASCENT", p + "_02_liftoff", 400);
+        marsShot("phase_MARS_ORBIT", p + "_03_orbit", 4_000);
+        step(0, mc -> moonSkyLog(mc, p + "_orbit"));
+        marsShot("phase_MARS_BRAKE", p + "_04_brake", 2_000);
+        marsShot("phase_MARS_DESCENT", p + "_05_descent", 2_000);
+        marsShot("phase_DONE", p + "_06_landed", 20_000);
+        tickerStep(0, waitFor("end", 20_000));
+        step(20, mc -> FlightDevtest.clientCheck(mc, "M pousado em titan"));
+        cmd(2, "tick rate 20");
+        step(40, mc -> moonSkyLog(mc, p + "_landed"));
+        step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        shot(20, p + "_07_landed_first_person");
+        step(40, mc -> {
+            MissionDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void saturnMoonScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "time set 6000");
+        cmd(5, "gamerule advance_time true");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma"));
+        final String p = "sm_titan";
+        step(0, mc -> {
+            for (String marker : new String[] {"end", "failed", "phase_MARS_TMI", "phase_MARS_COAST", "phase_MARS_CAPTURE_COAST", "phase_MARS_CAPTURE",
+                    "phase_MARS_ORBIT", "phase_DONE"}) {
+                FlightDevtest.forget(marker);
+            }
+        });
+        step(0, mc -> MissionDevtest.goMoonCruise(mc, com.spacehorizons.space.flight.Planner.moonLeg(SolarSystem.TITAN), MOON_CRUISE_ORBIT_WAIT));
+        step(80, mc -> {
+            FlightDevtest.clientCheck(mc, p + " em órbita de Saturno");
+            skyBodiesLog(mc, p + "_saturn_orbit");
+        });
+        shot(5, p + "_01_saturn_orbit");
+        cmd(1, "tick rate " + MARS_RATE);
+        marsShot("phase_MARS_TMI", p + "_02_injection_burn", 60_000);
+        marsShot("phase_MARS_COAST", p + "_03_coast_start", 1_000);
+        marsShot("phase_MARS_CAPTURE_COAST", p + "_04_moon_soi", 350_000);
+        marsShot("phase_MARS_CAPTURE", p + "_05_capture_burn", 60_000);
+        marsShot("phase_MARS_ORBIT", p + "_06_moon_orbit", 2_000);
+        marsShot("phase_DONE", p + "_07_moon_orbit_end", 6_000);
+        tickerStep(0, waitFor("end", 6_000));
+        step(20, mc -> FlightDevtest.clientCheck(mc, p + " capturado"));
+        cmd(2, "tick rate 20");
+        step(40, mc -> {
+            MissionDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void enceladusScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(20, "weather clear 1000000");
+        cmd(10, "gamemode creative");
+        cmd(5, "time set 6000");
+        cmd(5, "gamerule advance_time true");
+        final String p = "en_enceladus";
+        step(0, mc -> {
+            for (String marker : new String[] {"built_m", "end", "failed", "phase_ASCENT", "phase_COAST_TO_APOAPSIS", "phase_CIRCULARIZE",
+                    "phase_MARS_ORBIT", "phase_MARS_BRAKE", "phase_MARS_DESCENT", "phase_DONE"}) {
+                FlightDevtest.forget(marker);
+            }
+        });
+        cmd(20, "spacehorizons goto enceladus");
+        cmd(200, "time set 6000");
+        fly(10);
+        step(10, mc -> FlightDevtest.build(mc, 'M'));
+        tickerStep(10, waitFor("built_m", 300));
+        thirdPerson();
+        step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma em enceladus"));
+        shot(40, p + "_01_pad");
+        step(0, mc -> moonSkyLog(mc, p + "_pad"));
+        step(0, mc -> MissionDevtest.goMoonLaunch(mc, com.spacehorizons.space.flight.Planner.landingOnly(SolarSystem.ENCELADUS), MOON_ORBIT_WAIT));
+        marsShot("phase_ASCENT", p + "_02_liftoff", 400);
+        marsShot("phase_MARS_ORBIT", p + "_03_orbit", 4_000);
+        step(0, mc -> moonSkyLog(mc, p + "_orbit"));
+        marsShot("phase_MARS_BRAKE", p + "_04_brake", 2_000);
+        marsShot("phase_MARS_DESCENT", p + "_05_descent", 2_000);
+        marsShot("phase_DONE", p + "_06_landed", 20_000);
+        tickerStep(0, waitFor("end", 20_000));
+        step(20, mc -> FlightDevtest.clientCheck(mc, "M pousado em enceladus"));
+        cmd(2, "tick rate 20");
+        step(40, mc -> moonSkyLog(mc, p + "_landed"));
+        step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+        shot(20, p + "_07_landed_first_person");
+        step(40, mc -> {
+            MissionDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });

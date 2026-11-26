@@ -65,7 +65,7 @@ final class BodyRenderer {
     /** Disco menor que isto (em pixels de raio) não vale um draw. */
     static final double MIN_PIXEL_RADIUS = 0.35;
     /** No máximo isto de corpos por frame (um anel de buffers para cada): todos os de {@link SolarSystem#SKY_BODIES}, que são desenhados do mais longe ao mais perto. */
-    static final int MAX_BODIES = 12;
+    static final int MAX_BODIES = 16;
     /**
      * Raio angular (rad) a partir do qual um corpo de {@link SolarSystem#SKY_PLANETS} deixa de ser o disco liso de {@link PlanetDisc} e vira a
      * esfera como os outros corpos, com a superfície real (~0,7° de raio, uns 10 pixels numa tela de 1080 linhas). Abaixo disso a esfera não é desenhada.
@@ -92,6 +92,7 @@ final class BodyRenderer {
 
     private final BodyMeshCache cache = new BodyMeshCache();
     private final BodyCap cap = new BodyCap();
+    private final RingRenderer ringRenderer = new RingRenderer();
     /** Diagnóstico do autoteste: bytes das esferas na GPU no último quadro. */
     static volatile long diagSphereBytes;
     private final MappableRingBuffer[] ubos = new MappableRingBuffer[MAX_BODIES];
@@ -173,6 +174,7 @@ final class BodyRenderer {
         cap.reset();
         spheres.clear();
         PlanetDisc.reset();
+        ringRenderer.reset();
         lastSegments.clear();
         if (depthTarget != null) {
             depthTarget.destroyBuffers();
@@ -504,6 +506,11 @@ final class BodyRenderer {
             }
         }
         ubo.rotate();
+
+        if (candidate.body() == SolarSystem.SATURN) {
+            ringRenderer.draw(main, depth, projection, camera.viewRotationMatrix, model,
+                    planet.radius(), scale, sunX, sunY, sunZ, NIGHT_AMBIENT, fade);
+        }
 
         // halo de atmosfera visto de fora: o mesmo shader do limbo, com centro, raio e espessura na escala do desenho
         AtmosphereModel atmosphere = AtmosphereModel.of(planet);

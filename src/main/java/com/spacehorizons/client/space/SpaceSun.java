@@ -7,6 +7,7 @@ import com.spacehorizons.planet.Planets;
 import com.spacehorizons.space.SolarSystem;
 import com.spacehorizons.space.SpaceFrame;
 import com.spacehorizons.space.SunModel;
+import com.spacehorizons.space.eclipse.Eclipses;
 
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
@@ -49,6 +50,19 @@ public final class SpaceSun {
     /** Fator do tamanho do disco do sol neste frame (1 = o de sempre; maior perto do sol, ver {@link #sunScaleOf}). */
     private static float sunScale = 1.0F;
 
+    /** Opacidade do disco do sol neste frame: 1 fora de eclipse, 0 na umbra de uma lua (ver {@link #sunOpacityOf}). */
+    private static float sunOpacity = 1.0F;
+
+    /** Fração visível do sol abaixo da qual o disco começa a sumir (ver {@link #sunOpacityOf}). */
+    private static final double SUN_FADE_FRACTION = 0.25;
+
+    // A luz das luas de Júpiter (data/spacehorizons/timeline/mercury_day.json) só muda entre os ticks 12470 (dia) e 13090 (noite), e o
+    // espelho disso de manhã (22910 a 23530). Em distância até a meia-noite (18000):
+    /** Até esta distância (ticks) da meia-noite é noite cheia. */
+    private static final double NIGHT_FROM_MIDNIGHT = 4910.0;
+    /** A partir desta distância (ticks) da meia-noite é dia cheio. */
+    private static final double DAY_FROM_MIDNIGHT = 5530.0;
+
     /** A câmera está no céu de um planeta do mod (Terra ou Lua; ligado por BodyClient a cada frame). */
     private static boolean onPlanet;
 
@@ -80,6 +94,38 @@ public final class SpaceSun {
     /** Fator do tamanho do disco do sol neste frame (lido por {@link SunDisc}). */
     public static float sunScale() {
         return sunScale;
+    }
+
+    /** Opacidade do disco do sol neste frame (lida por {@link SunDisc}). */
+    public static float sunOpacity() {
+        return sunOpacity;
+    }
+
+    /**
+     * Opacidade do disco do sol numa lua com a fração {@code fraction} do sol visível. Quem recorta o disco na penumbra é a esfera do
+     * planeta-pai, desenhada por cima; mas o disco desenhado (núcleo de 5,4 graus de raio) é bem maior que o sol do cálculo (~1,1 grau) e
+     * sobraria além da borda do planeta na umbra. Por isso ele some quando a fração chega ao fim: cheio acima de
+     * {@link #SUN_FADE_FRACTION}, apagado em 0.
+     */
+    static float sunOpacityOf(double fraction) {
+        return (float) Math.max(0.0, Math.min(1.0, fraction / SUN_FADE_FRACTION));
+    }
+
+    /**
+     * O relógio do céu e da luz durante um eclipse: o horário efetivo {@code effective} puxado na direção da meia-noite, pelo lado mais
+     * curto do círculo de 24000, até onde a luz do céu da lua fica proporcional à fração visível {@code fraction} (0 = noite). Nunca
+     * clareia: um lugar que já está mais escuro que isso fica como está.
+     */
+    static double eclipsedClock(double effective, double fraction) {
+        if (fraction >= 1.0) {
+            return effective;
+        }
+        double fromMidnight = ((effective - 18000.0) % 24000.0 + 36000.0) % 24000.0 - 12000.0;
+        double limit = NIGHT_FROM_MIDNIGHT + Math.max(0.0, fraction) * (DAY_FROM_MIDNIGHT - NIGHT_FROM_MIDNIGHT);
+        if (Math.abs(fromMidnight) <= limit) {
+            return effective;
+        }
+        return effective - fromMidnight + Math.copySign(limit, fromMidnight);
     }
 
     static void setOnPlanet(boolean value) {
@@ -143,7 +189,10 @@ public final class SpaceSun {
         if (planet.isEmpty()) {
             return ticks;
         }
-        return Math.round(SunModel.effectiveClock(SolarSystem.skyBodyOf(planet.get()), viewer.getX(), viewer.getZ(), ticks));
+        SolarSystem.Body body = SolarSystem.skyBodyOf(planet.get());
+        double effective = SunModel.effectiveClock(body, viewer.getX(), viewer.getZ(), ticks);
+        // eclipse numa lua: escurece só o céu e a luz do cliente; a fração sai do relógio real (o mesmo do painel no servidor)
+        return Math.round(eclipsedClock(effective, Eclipses.sunVisibleFraction(body, ticks)));
     }
 
     /**
@@ -157,6 +206,7 @@ public final class SpaceSun {
         SolarSystem.Body body = SolarSystem.skyBodyOf(planet);
         sunScale = (float) sunScaleOf(body);
         double clock = clock(level);
+        sunOpacity = sunOpacityOf(Eclipses.sunVisibleFraction(body, clock));
         double[] sun = new double[3];
         SunModel.localDirection(body, x, z, clock, sun);
         skyAngle = (float) SunModel.vanillaSkyAngle(sun);
@@ -182,6 +232,7 @@ public final class SpaceSun {
      */
     public static void updateForObserver(SkyObserver observer) {
         sunScale = 1.0F;
+        sunOpacity = 1.0F;
         double[] sun = new double[3];
         observer.sun(sun);
         skyAngle = (float) SunModel.vanillaSkyAngle(sun);
@@ -236,6 +287,7 @@ public final class SpaceSun {
 
     /** Apaga giro e rotação, para que um céu que não é do mod fique como o vanilla. */
     public static void clearView() {
+        sunOpacity = 1.0F;
         sunTilt = 0.0F;
         starRotation = null;
     }

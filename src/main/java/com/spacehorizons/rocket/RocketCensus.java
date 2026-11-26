@@ -220,7 +220,7 @@ public record RocketCensus(int cockpits, int engines, int tanks, int parachutes,
             case PARACHUTE -> copy(this.cockpits, this.engines, this.tanks, this.parachutes + count, this.legs, this.hulls, this.structures);
             case LEG -> copy(this.cockpits, this.engines, this.tanks, this.parachutes, this.legs + count, this.hulls, this.structures);
             case HULL -> copy(this.cockpits, this.engines, this.tanks, this.parachutes, this.legs, this.hulls + count, this.structures);
-            case STRUCTURE -> copy(this.cockpits, this.engines, this.tanks, this.parachutes, this.legs, this.hulls, this.structures + count);
+            case STRUCTURE, DECOUPLER -> copy(this.cockpits, this.engines, this.tanks, this.parachutes, this.legs, this.hulls, this.structures + count);
             case NUCLEAR_ENGINE, ION_ENGINE, FUSION_ENGINE, HYDROGEN_TANK, XENON_TANK, RTG -> new RocketCensus(this.cockpits, this.engines,
                     this.tanks, this.parachutes, this.legs, this.hulls, this.structures, this.tankStructures, this.engineStructures,
                     this.tier2.plus(kind, count));
@@ -244,7 +244,7 @@ public record RocketCensus(int cockpits, int engines, int tanks, int parachutes,
         }
         return new RocketCensus(n[RocketBlockKind.COCKPIT.ordinal()], n[RocketBlockKind.ENGINE.ordinal()],
                 n[RocketBlockKind.FUEL_TANK.ordinal()], n[RocketBlockKind.PARACHUTE.ordinal()], n[RocketBlockKind.LEG.ordinal()],
-                n[RocketBlockKind.HULL.ordinal()], n[RocketBlockKind.STRUCTURE.ordinal()], List.of(), List.of(), new Tier2(t2, Map.of()));
+                n[RocketBlockKind.HULL.ordinal()], n[RocketBlockKind.STRUCTURE.ordinal()] + n[RocketBlockKind.DECOUPLER.ordinal()], List.of(), List.of(), new Tier2(t2, Map.of()));
     }
 
     /** As células de cada papel de motor e tanque (packed), para {@link Multiblocks#analyze(Map)}. */

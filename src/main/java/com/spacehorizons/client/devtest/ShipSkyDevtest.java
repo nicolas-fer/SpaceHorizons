@@ -35,6 +35,26 @@ final class ShipSkyDevtest {
     private ShipSkyDevtest() {
     }
 
+    /**
+     * Chuva forçada no estaleiro (defeito de 30/10/2026: riscos de chuva no céu da nave em órbita). O servidor só manda o clima a quem está no
+     * overworld, então o teste força o nível bruto no cliente e exige que o nível que o renderizador lê ({@code level.getRainLevel}, cortado por
+     * {@code WeatherLevelMixin}) e o trovão sejam 0, com um print do quadro. Roda no fim do trecho (não perturba as medidas do halo).
+     */
+    private static void rainCheck(Minecraft mc) {
+        mc.player.connection.sendCommand("weather rain 1000000");
+        mc.level.setRainLevel(1.0F);
+        mc.level.setThunderLevel(1.0F);
+        float raw = mc.level.rainLevel;
+        float drawn = mc.level.getRainLevel(1.0F);
+        float thunder = mc.level.getThunderLevel(1.0F);
+        SpaceHorizons.LOGGER.info(TAG + "chuva forçada: nível bruto {}, nível lido pelo renderizador {}, trovão {}", f(raw), f(drawn), f(thunder));
+        net.minecraft.client.Screenshot.grab(mc.gameDirectory, "autotest_sky_chuva_estaleiro.png", mc.gameRenderer.mainRenderTarget(), 1, msg -> { });
+        check("sem chuva no estaleiro com /weather rain", raw > 0.0F && drawn == 0.0F && thunder == 0.0F,
+                "nível bruto " + f(raw) + ", desenhado " + f(drawn) + ", trovão " + f(thunder) + " (esperado bruto > 0 e o resto 0)");
+        mc.level.setRainLevel(0.0F);
+        mc.level.setThunderLevel(0.0F);
+    }
+
     private static void check(String name, boolean ok, String detail) {
         ShipDevtest.check("SKY " + name, ok, detail);
     }
@@ -236,8 +256,10 @@ final class ShipSkyDevtest {
             }
             for (int x = outer; x >= 0 && outer >= 0; x--) {
                 int p = frame.px()[y * frame.w() + x];
-                // o quadro vem em ABGR: o byte baixo é o vermelho
-                if ((p >> 8 & 0xFF) > (p >> 16 & 0xFF) + 8 && (p >> 8 & 0xFF) > 40) {
+                int g = p >> 8 & 0xFF;
+                int b = p >> 16 & 0xFF;
+                int sum = (p & 0xFF) + g + b;
+                if ((g > b + 8 && g > 40) || sum < 45) {
                     gaps.add(outer - x);
                     break;
                 }
@@ -282,6 +304,9 @@ final class ShipSkyDevtest {
             // referência fora de 5 a 150 px é leitura errada (outra coisa na tela), não um halo: falha em vez de aceitar um limite folgado demais
             check(tag + " órbita: andando, o halo não sai da borda da Terra", haloBase >= 5 && haloBase <= 150 && haloSamples >= 4 && haloMaxDeviation <= limit,
                     "topo do halo a " + haloBase + " px da borda parado; desvio máximo andando " + haloMaxDeviation + " px (limite " + f(limit) + ") em " + haloSamples + " quadros");
+        }
+        if ("3P".equals(tag) && mode == 2) {
+            rainCheck(mc);
         }
         bobTicks = 0;
         mc.options.keyUp.setDown(false);

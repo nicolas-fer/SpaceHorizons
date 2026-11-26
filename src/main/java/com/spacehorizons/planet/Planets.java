@@ -70,6 +70,10 @@ public final class Planets {
      */
     public static final PlanetDefinition CERES = register("ceres");
 
+    public static final PlanetDefinition TITAN = register("titan");
+
+    public static final PlanetDefinition ENCELADUS = register("enceladus");
+
     /**
      * Planeta de TESTE do cubo-esfera (spike F1 de {@code docs/PLANO_CUBO_ESFERA.md}): face de 4.096 blocos, R ≈ 2.608, relevo da Lua,
      * dimensão {@code spacehorizons:cubetest}. Fica FORA de {@link #ALL}: não é um corpo do jogo, só existe no catálogo para o
@@ -83,7 +87,7 @@ public final class Planets {
      */
     public static final PlanetDefinition CUBETEST_EARTH = register("cubetest_earth");
 
-    public static final List<PlanetDefinition> ALL = List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CERES);
+    public static final List<PlanetDefinition> ALL = List.of(EARTH, MOON, MARS, VENUS, MERCURY, IO, EUROPA, GANYMEDE, CALLISTO, CERES, TITAN, ENCELADUS);
 
     private Planets() {
     }

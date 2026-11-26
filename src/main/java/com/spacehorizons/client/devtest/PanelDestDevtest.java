@@ -83,8 +83,9 @@ final class PanelDestDevtest {
         if (route.viaPlanet()) {
             Planner first = route.legs().get(0);
             Planner moon = route.legs().get(1);
-            check("destino_" + body + "_rota_encadeada", first.destination() == SolarSystem.JUPITER && moon.isMoonLeg() && moon.destination() == route.target()
-                    && moon.destination().parent() == SolarSystem.JUPITER,
+            SolarSystem.Body parent = route.target().parent();
+            check("destino_" + body + "_rota_encadeada", first.destination() == parent && moon.isMoonLeg() && moon.destination() == route.target()
+                    && (parent == SolarSystem.JUPITER || parent == SolarSystem.SATURN),
                     "Terra → " + first.destination().planet().id().getPath() + " → " + moon.destination().planet().id().getPath());
         } else if (route.target() == SolarSystem.CERES) {
             // Ceres: voo previsto de 118.000 a 162.000 ticks (arco de queima de 150° a 205°) e injeção de ~30,6 b/t
