@@ -33,6 +33,11 @@ final class SkyDiscDevtest {
         long best = -1;
         double bestAlt = minAltDeg;
         double[] sun = new double[3];
+        // diagnóstico da procura: quantos instantes caíram na faixa do sol e a maior altura vista neles
+        int inRange = 0;
+        double highest = -90.0;
+        SpaceHorizons.LOGGER.info("{}procura {}: jogador ({}, {}, {}) dim {} voando {} forma {}", TAG, planet.planet().id().getPath(), x, y, z,
+                mc.level.dimension().identifier(), mc.player.getAbilities().flying, com.spacehorizons.planet.geometry.WorldShape.current());
         for (long clock = 0; clock < 400_000; clock += 20) {
             SkyObserver observer = SkyObserver.forPlanet(SolarSystem.EARTH, clock, x, y, z);
             observer.sun(sun);
@@ -42,11 +47,15 @@ final class SkyDiscDevtest {
             }
             BodySky.Apparent a = observer.apparent(planet);
             double alt = Math.toDegrees(Math.asin(a.y() / Math.sqrt(a.x() * a.x() + a.y() * a.y() + a.z() * a.z())));
+            inRange++;
+            highest = Math.max(highest, alt);
             if (alt > bestAlt) {
                 bestAlt = alt;
                 best = clock;
             }
         }
+        SpaceHorizons.LOGGER.info("{}procura {}: {} instantes com o sol na faixa, maior altura {} graus", TAG, planet.planet().id().getPath(), inRange,
+                String.format(Locale.ROOT, "%.1f", highest));
         SpaceHorizons.LOGGER.info("{}estrela vespertina {}: relógio {} (altura {} graus)", TAG, planet.planet().id().getPath(), best, String.format(Locale.ROOT, "%.1f", bestAlt));
         return best;
     }
