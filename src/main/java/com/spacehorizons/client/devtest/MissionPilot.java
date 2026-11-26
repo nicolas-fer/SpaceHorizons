@@ -277,11 +277,13 @@ final class MissionPilot {
      * @param captureSpentDv Δv que a queima de captura gastou; {@code captureTick} o tick em que a órbita fechou
      * @param orbitBound a órbita final em volta do destino é ligada; {@code orbitApoapsis}/{@code orbitPeriapsis} em altitude
      * @param orbitBody o corpo em volta do qual a nave termina
+     * @param predictedEntryTick tick em que o solver previa a entrada na esfera do destino para a trajetória em voo (a da última correção de meio de
+     *        curso); 0 se nenhuma correção achou a chegada. Não é o {@code plannedTransferTicks}: o encontro voado pode ser outro (docs/MERCURYLAND_TEMPO_20261126.md)
      */
     record Report(int injectionTick, double injectionClock, double injectionPlannedDv, double injectionSolvedDv, double injectionSpentDv,
             double plannedTransferTicks, double plannedCaptureDv, int entryTick, double entryPeriapsis, double entryRelativeSpeed,
             double captureSpentDv, int captureTick, boolean orbitBound, double orbitApoapsis, double orbitPeriapsis,
-            SolarSystem.@Nullable Body orbitBody, double destAltitude) {
+            SolarSystem.@Nullable Body orbitBody, double destAltitude, int predictedEntryTick) {
     }
 
     private int repInjectionTick;
@@ -296,6 +298,7 @@ final class MissionPilot {
     private double repEntrySpeed = Double.NaN;
     private double repCaptureSpent = Double.NaN;
     private int repCaptureTick;
+    private int repPredictedEntryTick;
     private boolean repOrbitBound;
     private double repOrbitApo = Double.NaN;
     private double repOrbitPeri = Double.NaN;
@@ -304,7 +307,7 @@ final class MissionPilot {
     Report report() {
         return new Report(this.repInjectionTick, this.repInjectionClock, this.repPlannedDv, this.repSolvedDv, this.repSpentDv, this.repPlannedTransfer,
                 this.repPlannedCapture, this.repEntryTick, this.repEntryPeriapsis, this.repEntrySpeed, this.repCaptureSpent, this.repCaptureTick,
-                this.repOrbitBound, this.repOrbitApo, this.repOrbitPeri, this.repOrbitBody, this.destAltitude);
+                this.repOrbitBound, this.repOrbitApo, this.repOrbitPeri, this.repOrbitBody, this.destAltitude, this.repPredictedEntryTick);
     }
 
     /** O planejador do destino (testes e o autoteste conferem a viagem contra ele). */
@@ -1280,8 +1283,15 @@ final class MissionPilot {
             this.log.accept(String.format(Locale.ROOT, "CORREÇÃO %d de meio de curso (%s): chegada prevista %s | solução %s", this.nextCorrection, destName(),
                     now == null ? "fora da esfera de " + destName() : String.format(Locale.ROOT, "em %.0f ticks, periastro=%.0f, v relativa=%.2f, %s", now.ticksToEntry(),
                             now.periapsisAltitude(), now.relativeSpeed(), now.prograde() ? "prógrada" : "retrógrada"),
-                    corr == null ? "nenhuma" : String.format(Locale.ROOT, "Δv=%.3f b/t -> periastro %.0f", corr.deltaV().length(), corr.arrival().periapsisAltitude())));
-            if (corr != null && corr.deltaV().length() > 0.01) {
+                    corr == null ? "nenhuma" : String.format(Locale.ROOT, "Δv=%.3f b/t -> periastro %.0f, entrada em %.0f ticks", corr.deltaV().length(),
+                            corr.arrival().periapsisAltitude(), corr.arrival().ticksToEntry())));
+            boolean apply = corr != null && corr.deltaV().length() > 0.01;
+            // a chegada que a nave vai seguir (a da correção aplicada, senão a da trajetória atual): o autoteste confere a entrada real contra ela
+            Planner.Arrival flown = apply ? corr.arrival() : now;
+            if (flown != null) {
+                this.repPredictedEntryTick = this.ticks + (int) Math.round(flown.ticksToEntry());
+            }
+            if (apply) {
                 startManeuver(s, corr.deltaV(), "MCC" + this.nextCorrection, false, true);
             }
         }
