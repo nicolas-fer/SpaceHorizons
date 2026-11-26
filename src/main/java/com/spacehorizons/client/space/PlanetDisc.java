@@ -33,7 +33,8 @@ import org.jspecify.annotations.Nullable;
  * disco vira esfera. Nesse tamanho, de poucos pixels, a superfície não precisa de textura.
  *
  * <p>A malha é refeita a cada quadro (é pequena: {@link #VERTEX_COUNT} vértices) porque o sol muda de lado do disco com a órbita
- * do observador. O buffer é fixo e recebe a malha por {@code writeToBuffer}.
+ * do observador. O buffer é fixo e recebe a malha por {@code writeToBuffer}. O disco dos anéis de Saturno não depende do sol: a malha
+ * dele é montada uma única vez, em espaço unitário, e o tamanho na tela vem da matriz.
  */
 public final class PlanetDisc {
     /** Segmentos do círculo: o bastante para o terminador parecer liso no tamanho que o corpo tem na tela. */
@@ -62,6 +63,11 @@ public final class PlanetDisc {
 
     private static final Map<SolarSystem.Body, PlanetDisc> DISCS = new java.util.IdentityHashMap<>();
 
+    /** Vértices do disco dos anéis de Saturno: dois triângulos por segmento. */
+    private static final int RING_VERTEX_COUNT = SEGMENTS * 6;
+    /** Malha unitária (tamanho angular 1) do disco dos anéis, montada no primeiro desenho e fechada em {@link #reset()}. */
+    private static @Nullable GpuBuffer ringBuffer;
+
     private @Nullable GpuBuffer buffer;
 
     private PlanetDisc() {
@@ -82,6 +88,10 @@ public final class PlanetDisc {
                 disc.buffer.close();
                 disc.buffer = null;
             }
+        }
+        if (ringBuffer != null) {
+            ringBuffer.close();
+            ringBuffer = null;
         }
     }
 
@@ -142,17 +152,37 @@ public final class PlanetDisc {
             pass.popDebugGroup();
         }
         if (body == SolarSystem.SATURN && angular * RingMesh.OUTER_RATIO >= 0.004) {
-            drawSaturnRingDisc(main, pipeline, encoder, transform, angular);
+            drawSaturnRingDisc(main, pipeline, encoder, new Matrix4f(modelView).scale((float) angular), fade);
         }
     }
 
-    private static void drawSaturnRingDisc(RenderTarget main, CompiledRenderPipeline pipeline, CommandEncoder encoder,
-            GpuBufferSlice transform, double angular) {
-        double inner = angular * RingMesh.INNER_RATIO;
-        double outer = angular * RingMesh.OUTER_RATIO;
+    /** Desenha o disco dos anéis; {@code modelView} é a do disco do planeta já multiplicada pelo raio angular de Saturno. */
+    private static void drawSaturnRingDisc(RenderTarget main, CompiledRenderPipeline pipeline, CommandEncoder encoder, Matrix4f modelView,
+            float fade) {
+        GpuBuffer vertices = ringVertices();
+        GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(modelView, new Vector4f(1.0F, 1.0F, 1.0F, fade));
+        try (RenderPass pass = encoder.createRenderPass(() -> "SpaceHorizons saturn ring disc",
+                main.getColorTextureView(), Optional.empty())) {
+            pass.pushDebugGroup(() -> "Saturn ring disc");
+            pass.setPipeline(pipeline);
+            RenderSystem.bindDefaultUniforms(pass);
+            pass.setUniform("DynamicTransforms", transform);
+            pass.setVertexBuffer(0, vertices.slice());
+            pass.draw(RING_VERTEX_COUNT, 1, 0, 0);
+            pass.popDebugGroup();
+        }
+    }
+
+    /** O buffer da malha unitária dos anéis (raios em raios do planeta, já achatada pela inclinação), criado na primeira vez. */
+    private static GpuBuffer ringVertices() {
+        GpuBuffer existing = ringBuffer;
+        if (existing != null) {
+            return existing;
+        }
+        double inner = RingMesh.INNER_RATIO;
+        double outer = RingMesh.OUTER_RATIO;
         double flatten = Math.sin(Math.toRadians(RingRenderer.TILT_DEGREES));
-        int vertCount = SEGMENTS * 6;
-        try (ByteBufferBuilder alloc = new ByteBufferBuilder(vertCount * DefaultVertexFormat.POSITION_COLOR.getVertexSize())) {
+        try (ByteBufferBuilder alloc = ByteBufferBuilder.exactlySized(RING_VERTEX_COUNT * DefaultVertexFormat.POSITION_COLOR.getVertexSize())) {
             BufferBuilder vb = new BufferBuilder(alloc, PrimitiveTopology.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
             for (int i = 0; i < SEGMENTS; i++) {
                 double a0 = (2.0 * Math.PI * i) / SEGMENTS;
@@ -169,23 +199,13 @@ public final class PlanetDisc {
                 vb.addVertex((float) (outer * c0), (float) (outer * s0), 0.0F).setColor(col);
                 vb.addVertex((float) (outer * c1), (float) (outer * s1), 0.0F).setColor(col);
             }
-            MeshData built = vb.buildOrThrow();
-            GpuBuffer buf = RenderSystem.getDevice().createBuffer(() -> "SpaceHorizons saturn ring disc",
-                    GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, built.vertexBuffer());
-            built.close();
-            try (RenderPass pass = encoder.createRenderPass(() -> "SpaceHorizons saturn ring disc",
-                    main.getColorTextureView(), Optional.empty())) {
-                pass.pushDebugGroup(() -> "Saturn ring disc");
-                pass.setPipeline(pipeline);
-                RenderSystem.bindDefaultUniforms(pass);
-                pass.setUniform("DynamicTransforms", transform);
-                pass.setVertexBuffer(0, buf.slice());
-                pass.draw(vertCount, 1, 0, 0);
-                pass.popDebugGroup();
-            } finally {
-                buf.close();
+            try (MeshData built = vb.buildOrThrow()) {
+                existing = RenderSystem.getDevice().createBuffer(() -> "SpaceHorizons saturn ring disc",
+                        GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, built.vertexBuffer());
             }
         }
+        ringBuffer = existing;
+        return existing;
     }
 
     /** Escreve a malha deste disco (tamanho {@code angular}, sombra {@code sun} e cor {@code rgb}) no buffer e o devolve. */
