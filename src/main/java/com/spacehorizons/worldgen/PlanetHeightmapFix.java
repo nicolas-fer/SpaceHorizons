@@ -1,5 +1,7 @@
 package com.spacehorizons.worldgen;
 
+import java.util.EnumSet;
+
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.planet.Planets;
 
@@ -11,6 +13,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 
+/** Refaz os heightmaps de chunks de planeta salvos antes de os blocos do mod entrarem nas tags de heightmap. */
 @EventBusSubscriber(modid = SpaceHorizons.MODID)
 public final class PlanetHeightmapFix {
     private PlanetHeightmapFix() {}
@@ -21,35 +24,30 @@ public final class PlanetHeightmapFix {
             return;
         }
         ChunkAccess chunk = event.getChunk();
-        int maxSection = chunk.getHighestFilledSectionIndex();
-        if (maxSection < 0) {
+        if (chunk.getHighestFilledSectionIndex() < 0) {
             return;
         }
+        // o OCEAN_FLOOR entra por causa das colunas com água, onde o NO_LEAVES (que conta fluido) não acusa nada.
+        // O MOTION_BLOCKING só fica velho junto com o NO_LEAVES.
+        if (!isStale(chunk, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES) && !isStale(chunk, Heightmap.Types.OCEAN_FLOOR)) {
+            return;
+        }
+        Heightmap.primeHeightmaps(chunk, EnumSet.of(
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                Heightmap.Types.MOTION_BLOCKING,
+                Heightmap.Types.WORLD_SURFACE,
+                Heightmap.Types.OCEAN_FLOOR));
+        chunk.markUnsaved();
+        SpaceHorizons.LOGGER.debug("Heightmaps refeitos no chunk {} de {}", chunk.getPos(), level.dimension());
+    }
+
+    private static boolean isStale(ChunkAccess chunk, Heightmap.Types type) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int minX = chunk.getPos().getMinBlockX();
         int minZ = chunk.getPos().getMinBlockZ();
-        int minY = level.getMinY();
-        int motion = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, 0, 0);
-        if (motion > minY + 1 || chunk.getBlockState(new BlockPos(minX, minY + 2, minZ)).isAir()) {
-            return;
-        }
-        Heightmap motionNoLeaves = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES);
-        Heightmap motionBlocking = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.MOTION_BLOCKING);
-        Heightmap worldSurface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE);
-        Heightmap oceanFloor = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR);
-        int topY = Math.min(level.getMaxY(), minY + (maxSection + 1) * 16 - 1);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int lx = 0; lx < 16; lx++) {
-            for (int lz = 0; lz < 16; lz++) {
-                for (int y = topY; y >= minY; y--) {
-                    pos.set(minX + lx, y, minZ + lz);
-                    var state = chunk.getBlockState(pos);
-                    motionNoLeaves.update(lx, y, lz, state);
-                    motionBlocking.update(lx, y, lz, state);
-                    worldSurface.update(lx, y, lz, state);
-                    oceanFloor.update(lx, y, lz, state);
-                }
-            }
-        }
-        chunk.markUnsaved();
+        return PlanetHeightmapCheck.stale(
+                (x, z) -> chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z),
+                (x, z) -> chunk.getHeight(type, x, z),
+                (x, y, z) -> type.isOpaque().test(chunk.getBlockState(pos.set(minX + x, y, minZ + z))));
     }
 }
