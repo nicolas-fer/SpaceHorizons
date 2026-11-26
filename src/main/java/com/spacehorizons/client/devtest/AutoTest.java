@@ -7141,7 +7141,14 @@ public final class AutoTest {
             thirdPerson();
             step(5, mc -> FlightDevtest.clientCheck(mc, "M na plataforma em " + name));
             shot(40, p + "_01_pad");
-            // Júpiter no céu da superfície (look para cima-leste, onde ele fica no céu da lua síncrona do quadro de teste)
+            // Júpiter no céu da superfície: primeira pessoa mirando nele, e volta à terceira pessoa antes da decolagem
+            moonJupiterLook(name, "plataforma", p + "_01b_jupiter_from_pad");
+            step(0, mc -> {
+                double elevation = SkyDiscDevtest.altitude(mc, SolarSystem.JUPITER);
+                VenusMercuryDevtest.check("Júpiter acima do horizonte na plataforma de " + name, elevation > 5.0,
+                        String.format(java.util.Locale.ROOT, "elevação=%.2f graus (mínimo 5)", elevation));
+            });
+            thirdPerson();
             step(0, mc -> moonSkyLog(mc, p + "_pad"));
             step(0, mc -> MissionDevtest.goMoonLaunch(mc, com.spacehorizons.space.flight.Planner.landingOnly(body), MOON_ORBIT_WAIT));
             marsShot("phase_ASCENT", p + "_02_liftoff", 400);
@@ -7156,12 +7163,31 @@ public final class AutoTest {
             step(40, mc -> moonSkyLog(mc, p + "_landed"));
             step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
             shot(20, p + "_07_landed_first_person");
+            moonJupiterLook(name, "pouso", p + "_07b_jupiter_from_landing");
+            thirdPerson();
         }
         step(40, mc -> {
+            VenusMercuryDevtest.summary();
             MissionDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    /**
+     * Primeira pessoa mirando Júpiter: loga a elevação dele sobre o horizonte (calculada pelo observador do céu, que vale também com o
+     * jogador dentro do foguete, onde o pitch é relativo à nave) e salva o print.
+     */
+    private void moonJupiterLook(String moon, String where, String print) {
+        firstPerson();
+        step(5, mc -> SkyDiscDevtest.aim(mc, SolarSystem.JUPITER));
+        step(20, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.JUPITER);
+            SpaceHorizons.LOGGER.info("[AutoTest] MOONSLAND {} {}: Júpiter a {} graus do horizonte (pitch do jogador {}, no veículo: {})", moon, where,
+                    String.format(java.util.Locale.ROOT, "%.2f", SkyDiscDevtest.altitude(mc, SolarSystem.JUPITER)),
+                    String.format(java.util.Locale.ROOT, "%.2f", mc.player.getXRot()), mc.player.getVehicle() != null);
+        });
+        shot(20, print);
     }
 
     /**
