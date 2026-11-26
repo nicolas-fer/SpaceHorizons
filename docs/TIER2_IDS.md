@@ -4,6 +4,12 @@ Fixado em 22/10/2026 para o código e a arte andarem em paralelo. O código regi
 (skill `minecraft-entity`, página de escolha) grava os arquivos finais com os mesmos nomes. Números e receitas ficam em
 `docs/PLANO_TIERS.md` (seção do Tier 2). Mudança de id: atualize este arquivo e avise os dois lados.
 
+## Caixas de destroços (D7, batida de nave grande)
+
+| Id | Tipo | Notas de arte |
+|---|---|---|
+| `ship_wreck` | bloco | **textura pendente**: provisoriamente o modelo usa `block/machine_casing`. Arte final: chapa amassada e queimada, caixa de carga de destroços |
+
 ## Materiais de Marte (existem como blocos/itens; o planeta Marte vem depois)
 
 | Id | Tipo | Notas de arte |

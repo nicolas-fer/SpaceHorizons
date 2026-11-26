@@ -66,6 +66,8 @@ public final class ContentIds {
     public static final String ROCKET_HULL = "rocket_hull";
     /** Desacoplador: separa os estágios do foguete (docs/PLANO_ESTAGIOS.md); entra no foguete e a montagem o usa para cortar os estágios. */
     public static final String ROCKET_DECOUPLER = "rocket_decoupler";
+    /** Caixa de destroços: o que sobra da batida de uma nave grande (sem receita; ver com.spacehorizons.rocket.wreck). */
+    public static final String SHIP_WRECK = "ship_wreck";
 
     /** Planta de montagem: guarda um projeto de foguete e o mostra em holograma sobre a plataforma (docs/PLANO_TIERS.md, seção 4). */
     public static final String ROCKET_BLUEPRINT = "rocket_blueprint";
@@ -211,7 +213,7 @@ public final class ContentIds {
             MARS_REGOLITH, MARS_TITANIUM_ORE, TITANIUM_BLOCK, HYDROGEN_TANK, XENON_TANK, RTG_GENERATOR, NUCLEAR_ENGINE, ION_ENGINE,
             FUSION_ENGINE, LUNAR_ICE_ORE, SOLAR_PANEL, BATTERY, POWER_CABLE, OXYGEN_GENERATOR, HELIUM3_EXTRACTOR, ELECTROLYZER,
             LUNAR_REFINERY, DATA_TERMINAL, SULFUR_ORE, NIOBIUM_ORE, MERCURY_THORIUM_ORE, ICE_DEPOSIT, DARK_GRAY_ROCK_ICE_DEPOSIT, CARBON_ROCK_ICE_DEPOSIT, AMMONIA_ICE_ORE, SALT_DEPOSIT,
-            GEOTHERMAL_GENERATOR, HELIUM3_COLLECTOR),
+            GEOTHERMAL_GENERATOR, HELIUM3_COLLECTOR, SHIP_WRECK),
             PLANET_STONES.stream()).toList();
 
     private ContentIds() {
