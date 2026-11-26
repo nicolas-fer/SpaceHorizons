@@ -407,32 +407,47 @@ final class ShipDescentDevtest {
     /** O piloto da descida (fase EARTH_ENTRY da missão): aponta o motor contra a velocidade da superfície e pousa a nave no motor. */
     private static MissionPilot descentPilot;
 
+    /** Alcance do chão olhado pelo piloto: em x (a linha do voo, onde ele ainda anda perto do chão) e em z (a pegada da nave e folga). */
+    private static final int GROUND_REACH_X = 48;
+    private static final int GROUND_REACH_Z = 16;
+    /** Sem o chunk só se sabe o terreno do gerador, sem as árvores: folga para a copa mais alta. */
+    private static final int UNLOADED_MARGIN = 32;
+    /** Passo (blocos) das amostras do gerador onde o chunk não chegou, e a memória delas (o ruído é caro). */
+    private static final int GENERATOR_STEP = 8;
+    private static final java.util.Map<Long, Integer> generatorHeights = new java.util.HashMap<>();
+
     /**
-     * A altura do chão para o piloto da descida: o ponto mais alto até 48 blocos para os lados na linha do voo (o piloto ainda anda em x
-     * perto do chão, e olhar só a coluna de baixo o fazia bater na encosta). Onde o chunk ainda não chegou (a Terra devolve NaN e o piloto
-     * suporia o nível do mar), vale a altura que o gerador de terreno vai produzir ali.
+     * A altura do chão para o piloto da descida: o topo mais alto de TODAS as colunas até {@value #GROUND_REACH_X} blocos em x e
+     * {@value #GROUND_REACH_Z} em z, contando as folhas (o casco bate na copa como em pedra; a altura "sem folhas", amostrada só na linha
+     * do z da nave, deixava o piloto enganado e a nave batia). Onde o chunk ainda não chegou vale o gerador de terreno mais
+     * {@value #UNLOADED_MARGIN}. Errar para cima é seguro: o piloto só termina a descida mais
+     * devagar e gasta mais combustível.
      */
     private static double groundY(com.spacehorizons.space.SolarSystem.Body body, double x, double z) {
-        double highest = columnY(body, x, z);
-        for (int off = 12; off <= 48; off += 12) {
-            highest = Math.max(highest, Math.max(columnY(body, x - off, z), columnY(body, x + off, z)));
+        MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        ServerLevel level = server == null ? null : com.spacehorizons.space.travel.TravelTransfers.findLevel(server, body.planet());
+        if (level == null) {
+            return MissionDevtest.surfaceY(body, x, z);
+        }
+        var type = net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING;
+        int cx = (int) Math.floor(x);
+        int cz = (int) Math.floor(z);
+        int highest = level.getMinY();
+        for (int bx = cx - GROUND_REACH_X; bx <= cx + GROUND_REACH_X; bx++) {
+            for (int bz = cz - GROUND_REACH_Z; bz <= cz + GROUND_REACH_Z; bz++) {
+                if (level.hasChunk(bx >> 4, bz >> 4)) {
+                    highest = Math.max(highest, level.getHeight(type, bx, bz));
+                } else {
+                    int gx = Math.floorDiv(bx, GENERATOR_STEP) * GENERATOR_STEP;
+                    int gz = Math.floorDiv(bz, GENERATOR_STEP) * GENERATOR_STEP;
+                    highest = Math.max(highest, UNLOADED_MARGIN + generatorHeights.computeIfAbsent(((long) gx << 32) ^ (gz & 0xFFFFFFFFL),
+                            key -> level.getChunkSource().getGenerator().getBaseHeight(gx, gz, type, level, level.getChunkSource().randomState())));
+                }
+            }
         }
         return highest;
     }
 
-    private static double columnY(com.spacehorizons.space.SolarSystem.Body body, double x, double z) {
-        double known = MissionDevtest.surfaceY(body, x, z);
-        if (!Double.isNaN(known)) {
-            return known;
-        }
-        MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
-        ServerLevel level = server == null ? null : com.spacehorizons.space.travel.TravelTransfers.findLevel(server, body.planet());
-        if (level == null) {
-            return known;
-        }
-        return level.getChunkSource().getGenerator().getBaseHeight((int) Math.floor(x), (int) Math.floor(z),
-                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, level, level.getChunkSource().randomState());
-    }
     private static RocketEntity pilotShip;
     private static boolean pilotRegistered;
     private static boolean pilotStarted;
@@ -499,6 +514,8 @@ final class ShipDescentDevtest {
             FlightDevtest.mark("end");
         }
     }
+
+
 
     private static void finish(MinecraftServer server, RocketEntity entity) {
         done = true;
