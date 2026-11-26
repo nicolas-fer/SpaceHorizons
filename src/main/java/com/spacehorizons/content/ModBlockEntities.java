@@ -7,6 +7,7 @@ import com.spacehorizons.moonbase.machine.MoonBlockEntity;
 import com.spacehorizons.rocket.EngineChargeBlockEntity;
 import com.spacehorizons.rocket.RocketFuelTankBlockEntity;
 import com.spacehorizons.rocket.blueprint.LaunchPadBlockEntity;
+import com.spacehorizons.rocket.wreck.ShipWreckBlockEntity;
 import com.spacehorizons.survival.compressor.OxygenCompressorBlockEntity;
 import com.spacehorizons.survival.fuel.RefineryBlockEntity;
 
@@ -46,6 +47,10 @@ public final class ModBlockEntities {
             TYPES.register("moon", () -> new BlockEntityType<>(MoonBlockEntity::new, Set.of(ModBlocks.SOLAR_PANEL.get(), ModBlocks.BATTERY.get(),
                     ModBlocks.POWER_CABLE.get(), ModBlocks.OXYGEN_GENERATOR.get(), ModBlocks.HELIUM3_EXTRACTOR.get(), ModBlocks.ELECTROLYZER.get(),
                     ModBlocks.LUNAR_REFINERY.get(), ModBlocks.GEOTHERMAL_GENERATOR.get(), ModBlocks.HELIUM3_COLLECTOR.get())));
+
+    /** O conteúdo das caixas de destroços da batida de nave grande. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ShipWreckBlockEntity>> SHIP_WRECK = TYPES.register(
+            ContentIds.SHIP_WRECK, () -> new BlockEntityType<>(ShipWreckBlockEntity::new, Set.of(ModBlocks.SHIP_WRECK.get())));
 
     private ModBlockEntities() {
     }

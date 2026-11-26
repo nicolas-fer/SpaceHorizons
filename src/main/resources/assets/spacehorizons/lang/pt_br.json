@@ -94,6 +94,8 @@
   "block.spacehorizons.rocket_landing_leg": "Perna de Pouso",
   "block.spacehorizons.rocket_hull": "Casco de Foguete",
   "block.spacehorizons.rocket_decoupler": "Desacoplador de Foguete",
+  "block.spacehorizons.ship_wreck": "Caixa de Destroços",
+  "container.spacehorizons.ship_wreck": "Destroços da Nave",
   "block.spacehorizons.ship_bridge": "Ponte de Comando",
   "block.spacehorizons.ship_impulse_engine": "Motor de Impulso",
   "block.spacehorizons.ship_window": "Janela da Nave",

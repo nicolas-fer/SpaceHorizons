@@ -1,31 +1,45 @@
 package com.spacehorizons.rocket;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
 import com.spacehorizons.SpaceHorizons;
+import com.spacehorizons.content.ModBlocks;
+import com.spacehorizons.rocket.wreck.ShipWreckBlockEntity;
+import com.spacehorizons.rocket.wreck.WreckRule;
+import com.spacehorizons.rocket.wreck.WreckSpots;
 import com.spacehorizons.space.flight.LandingRules;
+import com.spacehorizons.worldgen.GhostZone;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * A batida do foguete: sem explosão de terreno, os blocos do retrato viram itens no ponto do impacto e o piloto toma dano
- * proporcional à velocidade ({@link LandingRules#impactDamage}), como uma queda. A entidade some.
+ * proporcional à velocidade ({@link LandingRules#impactDamage}), como uma queda. A entidade some. Acima do limite de {@link WreckRule}
+ * (nave grande) as pilhas vão para caixas de destroços em vez de ficarem soltas.
+ *
+ * <p>O que está DENTRO dos blocos do retrato não volta: o conteúdo de baús e máquinas, o combustível dos tanques e a carga dos motores
+ * se perdem (só o item de cada bloco é devolvido).
  */
 public final class RocketCrash {
     private RocketCrash() {
     }
 
     /** Resultado da batida, para o log e os testes. */
-    record Outcome(int itemStacks, int items, double damage, @Nullable ServerPlayer pilot) {
+    record Outcome(int itemStacks, int items, int boxes, double damage, @Nullable ServerPlayer pilot) {
     }
 
     /**
@@ -63,24 +77,68 @@ public final class RocketCrash {
                 }
             }
         }
-        int stacks = 0;
+        List<ItemStack> stacks = new ArrayList<>();
         int total = 0;
         for (Map.Entry<Item, Integer> entry : drops.entrySet()) {
             int left = entry.getValue();
             total += left;
+            int max = new ItemStack(entry.getKey()).getMaxStackSize();
             while (left > 0) {
-                int count = Math.min(left, new ItemStack(entry.getKey()).getMaxStackSize());
+                int count = Math.min(left, max);
                 left -= count;
-                ItemEntity drop = new ItemEntity(level, at.x + (level.getRandom().nextDouble() - 0.5) * 2.0, at.y + 0.5,
-                        at.z + (level.getRandom().nextDouble() - 0.5) * 2.0, new ItemStack(entry.getKey(), count),
-                        (level.getRandom().nextDouble() - 0.5) * 0.2, 0.2, (level.getRandom().nextDouble() - 0.5) * 0.2);
-                level.addFreshEntity(drop);
-                stacks++;
+                stacks.add(new ItemStack(entry.getKey(), count));
             }
         }
-        SpaceHorizons.LOGGER.info("Foguete bateu a {} blocos/tick em {}: {} blocos viraram {} pilhas de itens, dano ao piloto={} PV",
-                String.format(java.util.Locale.ROOT, "%.2f", speed), at, total, stacks,
+        int stackCount = stacks.size();
+        WreckRule.Plan<ItemStack> plan = WreckRule.split(stacks);
+        List<ItemStack> loose = new ArrayList<>(plan.loose());
+        int boxes = placeWrecks(level, at, portrait.sizeY, plan.boxes(), loose);
+        for (ItemStack stack : loose) {
+            ItemEntity drop = new ItemEntity(level, at.x + (level.getRandom().nextDouble() - 0.5) * 2.0, at.y + 0.5,
+                    at.z + (level.getRandom().nextDouble() - 0.5) * 2.0, stack,
+                    (level.getRandom().nextDouble() - 0.5) * 0.2, 0.2, (level.getRandom().nextDouble() - 0.5) * 0.2);
+            level.addFreshEntity(drop);
+        }
+        SpaceHorizons.LOGGER.info("Foguete bateu a {} blocos/tick em {}: {} blocos viraram {} pilhas de itens ({} caixas de destroços, {} pilhas soltas), dano ao piloto={} PV",
+                String.format(java.util.Locale.ROOT, "%.2f", speed), at, total, stackCount, boxes, loose.size(),
                 String.format(java.util.Locale.ROOT, "%.1f", damage));
-        return new Outcome(stacks, total, damage, pilot);
+        return new Outcome(stackCount, total, boxes, damage, pilot);
+    }
+
+    /**
+     * Põe as caixas perto do impacto, só onde há ar ou bloco substituível (e ninguém dentro): nenhum outro bloco do mundo é apagado. As
+     * pilhas das caixas que não couberam (ou que não puderam ser criadas) vão para {@code loose}. Devolve quantas caixas ficaram no mundo.
+     */
+    private static int placeWrecks(ServerLevel level, Vec3 at, int maxDrop, List<List<ItemStack>> boxes, List<ItemStack> loose) {
+        if (boxes.isEmpty()) {
+            return 0;
+        }
+        BlockPos center = BlockPos.containing(at);
+        List<WreckSpots.Spot> spots = WreckSpots.find(center.getX(), center.getY(), center.getZ(), maxDrop, boxes.size(),
+                (x, y, z) -> takesWreck(level, new BlockPos(x, y, z)));
+        int placed = 0;
+        for (int i = 0; i < boxes.size(); i++) {
+            List<ItemStack> content = boxes.get(i);
+            if (i < spots.size()) {
+                WreckSpots.Spot spot = spots.get(i);
+                BlockPos pos = new BlockPos(spot.x(), spot.y(), spot.z());
+                if (level.setBlockAndUpdate(pos, ModBlocks.SHIP_WRECK.get().defaultBlockState())
+                        && level.getBlockEntity(pos) instanceof ShipWreckBlockEntity wreck) {
+                    for (int slot = 0; slot < content.size(); slot++) {
+                        wreck.setItem(slot, content.get(slot));
+                    }
+                    placed++;
+                    continue;
+                }
+            }
+            loose.addAll(content);
+        }
+        return placed;
+    }
+
+    private static boolean takesWreck(ServerLevel level, BlockPos pos) {
+        return level.isInWorldBounds(pos) && level.getWorldBorder().isWithinBounds(pos) && level.isLoaded(pos)
+                && !GhostZone.blocks(level, pos.getX(), pos.getZ()) && level.getBlockState(pos).canBeReplaced()
+                && level.getEntitiesOfClass(LivingEntity.class, new AABB(pos)).isEmpty();
     }
 }

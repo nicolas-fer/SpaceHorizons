@@ -33,6 +33,7 @@
     "spacehorizons:ammonia_ice_ore",
     "spacehorizons:salt_deposit",
     "spacehorizons:geothermal_generator",
-    "spacehorizons:helium3_collector"
+    "spacehorizons:helium3_collector",
+    "spacehorizons:ship_wreck"
   ]
 }

@@ -14,6 +14,7 @@ import com.spacehorizons.rocket.RocketEngineBlock;
 import com.spacehorizons.moonbase.machine.MachineKind;
 import com.spacehorizons.moonbase.machine.MoonBlock;
 import com.spacehorizons.rocket.RocketFuelTankBlock;
+import com.spacehorizons.rocket.wreck.ShipWreckBlock;
 import com.spacehorizons.ship.block.AntigravityGeneratorBlock;
 import com.spacehorizons.ship.block.ShipAirlockBlock;
 import com.spacehorizons.ship.block.ShipBridgeBlock;
@@ -93,6 +94,10 @@ public final class ModBlocks {
     /** Desacoplador: junta de separação entre dois estágios (arte provisória: reaproveita texturas do casco e do tanque). */
     public static final DeferredBlock<Block> ROCKET_DECOUPLER = registerWithItem(ContentIds.ROCKET_DECOUPLER,
             props -> props.mapColor(MapColor.METAL).strength(3.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
+
+    /** Caixa de destroços: contêiner da batida de nave grande, sem receita (arte provisória: o revestimento de máquina). */
+    public static final DeferredBlock<ShipWreckBlock> SHIP_WRECK = registerBlockWithItem(ContentIds.SHIP_WRECK, ShipWreckBlock::new,
+            props -> props.mapColor(MapColor.METAL).strength(2.0F, 6.0F).sound(SoundType.METAL).requiresCorrectToolForDrops());
 
     // --- Naves (fase 1b): blocos especiais da nave de blocos (ver com.spacehorizons.ship) ---
 
