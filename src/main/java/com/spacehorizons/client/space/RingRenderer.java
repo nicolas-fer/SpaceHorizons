@@ -26,6 +26,17 @@ public final class RingRenderer {
     private static final float TILT_RADIANS = (float) Math.toRadians(TILT_DEGREES);
     private static final int UBO_SIZE = new Std140SizeCalculator().putMat4f().putMat4f().putVec4().putVec4().get();
 
+    private static volatile boolean enabled = true;
+
+    /** Só para os autoteste: esconde os anéis de perto (a comparação de quadros com e sem eles). */
+    public static void setEnabled(boolean value) {
+        enabled = value;
+    }
+
+    public static boolean enabled() {
+        return enabled;
+    }
+
     private @Nullable RingMesh mesh;
     private double meshPlanetRadius = -1.0;
     private @Nullable MappableRingBuffer ubo;
@@ -36,7 +47,7 @@ public final class RingRenderer {
             Matrix4fc bodyModel, double planetRadius, double scale, float sunX, float sunY, float sunZ,
             float nightAmbient, float fade) {
         CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipelineNullable(BodyPipelines.RING);
-        if (pipeline == null) {
+        if (!enabled || pipeline == null) {
             return;
         }
         if (mesh == null || meshPlanetRadius != planetRadius) {
