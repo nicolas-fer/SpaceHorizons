@@ -102,7 +102,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | ✅ | Conteúdo: materiais de Marte, combustíveis, motores nucleares, iônicos e de fusão (autoteste `tier2` 37/37, arte final aplicada) |
 | ✅ | Planetas distantes do sistema solar, Vênus e Mercúrio (Tiers, etapa 4): F1 ✅ (Vênus e Mercúrio: `venustrip`, `mercurytrip`, `overlap`, `skydiscs`); F2 ✅ (dimensões, atmosfera, zonas, pousos `venusland` e `mercuryland`, traje térmico `suitheat`) |
 | ✅ | Planetas distantes, F3 (Júpiter, luas, cruzeiro `jupitermoon`) e F4 (Ceres, `ceres`) no branch `planetas-f3b`; F5 (conteúdo e radiação) ✅, com o coletor de hélio-3 (D12) 🧪 |
-| ✅ | Saturno, anéis, Titã e Encélado (S0 a S5): `saturntrip` 9/0, `saturnmoon` 9/0, `titanland` 6/0, `enceladus` 6/0, `saturnring` verde |
+| ✅ | Saturno, anéis, Titã e Encélado (S0 a S5): `saturntrip` 10/0, `saturnmoon` 9/0, `titanland` 6/0, `enceladus` 6/0, `saturnring` verde |
 
 ### Tier 3: naves andáveis, `docs/PLANO_NAVES.md`
 
