@@ -87,7 +87,7 @@ Só o `ShipRecord.flight` muda (3.2, 2.5). Os jogadores andam normal no estaleir
 - `Zones.shouldEnter` (e `SoiTracker`) indica a atmosfera de destino. Antes de entrar: aviso "tripulação em assentos" no painel; jogadores sem assento num intervalo de ~60 ticks são **forçados a sentar** no assento livre mais próximo ou, se não houver, ficam como **passageiros "presos"** (sem movimento, sem entrada): decisão D4. Alternativa mais fácil na fase 2: recusar a descida enquanto alguém não estiver sentado/em estação.
 - `ShipYardLeave`: lê os blocos da caixa do estaleiro, monta um `RocketPortrait`/retrato esparso, recria a entidade na dimensão do planeta (`FrameBridge.toDimension`), reposiciona tripulação nos assentos, limpa a região do estaleiro (setBlock AIR sem drops, depois libera a célula). **Validar tudo antes de remover** (espaço no destino carregado, tamanho do pacote).
 - Pouso: igual ao foguete (`LandingRules.contact`, desmontagem com `RocketAssembler` invertido, pré-verificação do espaço, yaw 90°). Nave grande exige pernas/trem de pouso (`ship_landing_gear`); pouso de **barriga** só em terreno plano (decisão D6).
-- **Batida**: como no foguete (blocos viram itens), mas com limite de itens (nave grande: caixas "ShipWreck" em vez de milhares de itens; decisão D7).
+- **Batida**: como no foguete (blocos viram itens), mas com limite de itens (nave grande: caixas "ShipWreck" em vez de milhares de itens; decisão D7, decidida: ver "Resultado: caixas de destroços (D7)").
 
 ### 3.5 EVA (jogador fora da nave no espaço)
 
@@ -322,7 +322,8 @@ Autotestes (estilo `AutoTest`, cenários com `-PshOnly=`): `ship` (fase 1: cria 
   - **Decidido na fase 2e, frente 2 (26/10/2026)**: nem forçar assento nem recusar: quem está em pé desce JUNTO, em pé, na mesma posição relativa à nave (o convés andável, `ship/deck/`). A recusa (`ShipDescent.mayDescend`, `descent_refused`, a nave segurada em `ShipFlight.floor`) foi removida; ver `docs/PLANO_NAVE_ATMOSFERA.md`, "Resultado da fase 2e, frente 2".
 - **D5**: naves grandes decolam como entidade (exige retrato esparso) ou só se constroem no estaleiro e só descem?
 - **D6**: pouso de barriga permitido?
-- **D7**: batida de nave grande: o que acontece com os blocos?
+- **D7 (decidida em 26/11/2026)**: batida de nave grande: o que acontece com os blocos? Até 64 pilhas de itens, ficam soltos no chão, como no
+  foguete; acima de 64 pilhas, todas vão para caixas de destroços (`ship_wreck`, 54 espaços). Ver "Resultado: caixas de destroços (D7)".
 - **D8**: luz do sol nas janelas e `skylight` na nave.
 - **D9 (decidida em 19/10/2026)**: gravidade interna sempre ligada na fase 1; o bloco gerador de gravidade (sem ele,
   gravidade zero) entra depois como opção.
@@ -446,7 +447,7 @@ descartados, desvio máximo 0,3%. Antes, um quadro atrasado bastava para dar 30,
 
 **Limitações (ficam para depois)**
 
-- D6 (pouso de barriga ou trem de pouso) e D7 (caixas de destroços na batida) não entraram: a batida é a do foguete (blocos viram itens).
+- D6 (pouso de barriga ou trem de pouso) e D7 (caixas de destroços na batida) não entraram na fase 2b: a batida era a do foguete (blocos viram itens). *(D7 entrou depois: ver "Resultado: caixas de destroços (D7)".)*
 - O tripulante só é checado no gatilho e no tick de voo: quem entra em pé durante a leitura da caixa é levado para a entidade (`movePeople`), não recusado.
 - Enquanto faltam chunks no ponto de chegada, a nave é segurada sem andar (com ticket de carga repetido a cada tick); o tempo de espera depende da geração da dimensão do corpo.
 - O retrato da descida tem os limites do retrato do foguete depois dos multiblocos (até 8.192 blocos numa caixa de 128×256×128); naves maiores que isso não descem.
@@ -675,3 +676,35 @@ Nas fases com engasgo as séries "só a vista" e "só o relógio" chegam a 0,9 a
 **Piso na 3ª pessoa sem carga (pendência).** Na janela sem carga o tremor vai a ~0,45 px (passo 0,6), por causa do vanilla e não da linha do tempo: `Camera.setRotation(yaw, pitch, roll)` monta a rotação em `float` com `rotationYXZ(π - yaw, ...)`, e o JOML calcula o cosseno do meio ângulo por `sqrt(1 - sen²)`, que perde a precisão quando o ângulo fica perto de π (yaw da câmera perto de 0, frente para o sul). A rotação então anda em degraus de ~0,02 grau (~0,5 px a 1080p) mesmo com yaw, pitch e roll de entrada contínuos (medido: `Camera.yRot()` igual ao yaw do evento, suave, e `Camera.rotation()` parada por 7 a 23 quadros). Depende de onde a atitude está no ciclo do relógio: a janela da linha de base, 1150 ticks mais tarde, tinha o yaw em 358 graus e não mostrou os degraus. Abaixo de 1 px, não corrigido; uma saída é entregar ao evento a representação equivalente (yaw + 180, pitch e roll espelhados), mas ela passa de 90 graus de pitch e o resto do jogo lê `Camera.xRot()`.
 
 **Outras pendências.** (1) A linha do tempo atrasa o desenho em ~2 ticks (`DELAY_TICKS`), então o foguete responde ao comando do piloto ~100 ms mais tarde do que antes. (2) O salto de correção na chegada à dimensão de espaço (o céu, desenhado pelo relógio do mundo até a linha do tempo ligar, é corrigido de uma vez quando ela liga: medido 4,2 px num quadro com o servidor 87 ticks atrasado) continua; a mistura de 20 ticks cobre só a diferença entre as fontes que a linha do tempo conhece. (3) Não testado com dois clientes (outro jogador vendo o piloto): o piloto sentado agora também publica `POSE_STAMP`, e o observador (`DeckObserver`) só lê o estado dos tripulantes a pé.
+
+## Resultado: caixas de destroços (D7, 26/11/2026)
+
+**Regra** (`rocket/wreck/WreckRule`, usada por `rocket/RocketCrash`, a batida do foguete, da nave que desceu e do estágio solto):
+
+- Limite: **64 pilhas de itens**. Até o limite tudo cai solto; acima dele TODAS as pilhas vão para caixas de destroços de 54 espaços. 64 pilhas
+  cheias são 4.096 blocos de um mesmo tipo.
+- As caixas só ocupam ar ou bloco substituível, num raio de 6 blocos do impacto (o centro desce até o chão). O que não couber cai solto.
+- A caixa não tem receita, abre como baú duplo e, quebrada, solta o conteúdo e a própria caixa.
+- O que está dentro dos blocos do veículo (baús, máquinas, combustível dos tanques) não volta: só o item de cada bloco.
+
+**Verificado em jogo** (autoteste `shipwreck`, `ShipWreckDevtest`, na regressão; 14 passaram, 0 falharam, nos presets `cube` e `earth`). As
+duas batidas são pelo voo de verdade do foguete (queda até o evento de batida, sem piloto, 3,22 blocos/tick), sobre uma plataforma de grama com
+pedregulho, vidro, tochas e grama curta em volta do impacto:
+
+- Grande (37x38x37, 7.997 blocos com item, 131 pilhas): 3 caixas, nenhuma entidade de item, soma por item das caixas igual à dos blocos do
+  veículo, nenhum bloco da região (49x56x49) mudado fora das 3 caixas.
+- Menu de 6 fileiras aberto pelo uso do bloco, com o conteúdo da caixa; outra caixa quebrada em sobrevivência com picareta de ferro: caíram os
+  1.216 itens dela e a própria caixa.
+- Pequena (9x12x9, 501 blocos, 16 pilhas): 16 entidades de item somando os 501, nenhuma caixa.
+- Maior tick da batida grande: **36,8 ms** (cube) e **34,2 ms** (earth), dentro do orçamento de 50 ms; média antes 4,8 a 5,9 ms; batida pequena
+  7,1 a 12,2 ms. Uma máquina, com outros clientes possivelmente rodando.
+- Print do local conferido: as 3 caixas com textura no ponto do impacto, obstáculos intactos.
+- Regressão: `stages` 15/0; voo B (`flightb`, sem linhas CHECK, conferido pelo log) bateu e soltou 3 pilhas, sem caixa.
+
+Nenhuma falha apareceu na regra nem no bloco; nada mudou no código do jogo nesta parte.
+
+**Não verificado**: batida sobre água, lava, encosta ou vazio (com o chão mais fundo que a altura do veículo as caixas podem ficar no ar; água e
+lava contam como substituíveis); falta de espaço para as caixas (o resto cai solto, coberto só pela leitura do código); batida com piloto numa
+nave grande; descida de nave montada no estaleiro terminando em batida; zona fantasma e borda do mundo; as caixas depois de salvar e recarregar
+o mundo; dois clientes. No voo B o relatório do autoteste contou no chão só 1 dos itens soltos (o piloto cai ao lado e pode tê-los recolhido;
+não conferido).
