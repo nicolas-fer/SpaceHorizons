@@ -166,3 +166,59 @@ Conferências:
 - `grep -a -c PASSOU` e `grep -a -c FALHOU` batem com a tabela nos 6 trechos com falha e nos 7 verdes.
 - Os 13 trechos chegaram à linha de fim do roteiro, sem relatório de crash nem tempo esgotado no `[AUTOTEST]`; nenhum ficou com "nenhuma verificação".
 - Cada repetição foi um `./gradlew runClientTest<Trecho> -PshPreset=cube` por vez, sem outro cliente desta worktree. O `cubecross` ficou de fora porque leva cerca de 18 min e passaria do limite de 50 min da tarefa.
+
+## Parte 4
+
+Commit da ponta: `32dfb8a`.
+
+Comando (preset `cube`, 3 clientes em paralelo):
+
+```
+./gradlew regression -PshSuites=saturntrip,moonsland,jupitermoon,ceres,paineldest,planetcontent,helium3collector,rochas,stages,titanland,saturnmoon,enceladus,eclipse -PshPreset=cube -PshParallel=3 --console=plain
+```
+
+Tabela final impressa pela tarefa `regression` (cópia fiel; `BUILD FAILED in 27m 21s`):
+
+```
+Regressão dos autotestes:
+  trecho           passou   falhou
+  saturntrip           10        0
+  moonsland            28        0
+  jupitermoon          33        0
+  ceres                14        0
+  paineldest           88        0
+  planetcontent        80        0
+  helium3collector       24        0
+  rochas               10        0
+  stages                0        0  <- nenhuma verificação (o cliente caiu ou o trecho não existe)
+  titanland             6        0
+  saturnmoon            9        0
+  enceladus             6        0
+  eclipse              11        0
+```
+
+| trecho | passou | falhou | repetição sozinho (passou/falhou) | observação |
+|---|---:|---:|---|---|
+| `saturntrip` | 10 | 0 | não precisou | 9 `MISSION CHECK` + 1 `SHIPCHECK` |
+| `moonsland` | 28 | 0 | não precisou | 24 `MISSION CHECK` + 4 `VENUSMERCURY CHECK` |
+| `jupitermoon` | 33 | 0 | não precisou | 33 `MISSION CHECK` |
+| `ceres` | 14 | 0 | não precisou | 6 `MISSION CHECK` + 8 `VENUSMERCURY CHECK` |
+| `paineldest` | 88 | 0 | não precisou | 77 `PAINELDEST CHECK` + 11 `MISSION CHECK` |
+| `planetcontent` | 80 | 0 | não precisou | 78 `PLANETCONTENT CHECK` + 2 `SUITHEAT CHECK` |
+| `helium3collector` | 24 | 0 | não precisou | 24 `HELIUM3COLLECTOR CHECK` |
+| `rochas` | 10 | 0 | não precisou | 10 `ROCHAS CHECK` |
+| `stages` | 0 (log: 15) | 0 (log: 0) | 15 / 0 | a tabela do Gradle diz "nenhuma verificação", mas não é queda nem carga: o cenário escreve `STAGES PASSOU:`, sem a palavra `CHECK` que a tarefa `regression` procura. O log tem `STAGES RESUMO: 15 passou, 0 falhou` nas duas rodadas e nenhuma linha `FALHOU` |
+| `titanland` | 6 | 0 | não precisou | 6 `MISSION CHECK` |
+| `saturnmoon` | 9 | 0 | não precisou | 9 `MISSION CHECK` |
+| `enceladus` | 6 | 0 | não precisou | 6 `MISSION CHECK` |
+| `eclipse` | 11 | 0 | não precisou | 11 `ECLIPSE CHECK` |
+
+Total da parte 4, contado nos logs da rodada em paralelo: 334 passaram, 0 falharam (319 na tabela do Gradle + 15 do `stages`).
+
+Conferências:
+
+- `grep -a -c PASSOU` bate com a tabela nos 12 trechos que ela contou, e `grep -a -c FALHOU` dá 0 nos 13.
+- Os 13 trechos chegaram à linha de fim do roteiro (`FIM`), sem linha `ERROR`, relatório de crash nem tempo esgotado no `[AUTOTEST]`.
+- A repetição do `stages` foi `./gradlew runClientTestStages -PshPreset=cube`, sozinho (`BUILD SUCCESSFUL in 1m 43s`): `grep -a -c PASSOU` = 15, `grep -a -c FALHOU` = 0.
+
+Pendência (não corrigida, tarefa só de medição): enquanto o `stages` não usar o formato `STAGES CHECK PASSOU` / `STAGES CHECK FALHOU`, ou a expressão da tarefa `regression` (`build.gradle`) não o aceitar, toda regressão que o inclua termina em `BUILD FAILED`, e a tabela não mostra o placar dele.
