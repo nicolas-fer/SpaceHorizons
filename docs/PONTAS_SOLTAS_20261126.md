@@ -70,3 +70,48 @@ como perdida (`o jogador não está mais montado no foguete (fase MARS_DESCENT)`
 `RESUMO` fica em 12/0 em vez de acusar a falha (cada missão concluída soma 6). Uma rodada com o `AutoTest.java` sem alteração deu o
 mesmo: mesmas duas quedas, mesmas velocidades, `12/0`. Em Io o log mostra antes `chunks à frente não carregaram em 200 ticks`; a
 causa da queda não foi investigada.
+
+## Anéis de perto
+
+Data: 26/11/2026. Primeira vez que o desenho de perto (`RingRenderer` + `RingMesh`) foi visto em jogo. **Ele funciona: não houve
+correção de desenho.** O que entrou foi só teste: o interruptor `RingRenderer.setEnabled`, a varredura em `SaturnRingDevtest` e o passo no
+fim do `saturntrip`.
+
+### Varredura
+
+Nave em órbita de Saturno (observador = espaço, dimensão `spacehorizons:space`), com `tick freeze`. Yaw de -150 a 180 (passo 30) e pitch de
+-60 a 60 (passo 30), em primeira e em terceira pessoa (120 visadas). Conta: pixels que mudam com os anéis e não mudam entre dois quadros sem
+eles. A câmera montada obedeceu ao yaw/pitch (o ângulo medido até Saturno varia de 0,3° a 179,7° na primeira rodada).
+
+| rodada | lado | altitude | melhor visada | pixels | % do quadro |
+|---|---|---|---|---|---|
+| 1 | noite (como a captura deixa a nave) | 5.656 | 1ª pessoa, yaw -150, pitch -60 | 693.181 de 3.504.640 | 19,78% |
+| 2 | dia (cosseno sol-nave 0,71) | 4.238 | 1ª pessoa, yaw 150, pitch -60 | 1.570.295 de 3.504.640 | 44,81% |
+
+Na rodada 1 os anéis estavam na sombra de Saturno: o print saiu quase preto, só visível clareando a imagem. Por isso o roteiro agora espera a
+órbita chegar ao lado do dia (`tick rate 300`, 754 ticks do cliente) antes de varrer. A rodada 2 é a do código entregue.
+
+**Ressalva da contagem:** o `tick freeze` não para o foguete com o jogador dentro, então a nave continua andando entre os quadros. Várias
+visadas têm ruído alto (até 2,6 milhões de pixels), e nelas o número não prova anel (sobretudo as que olham para o planeta). A melhor visada
+teve ruído de 207.819 pixels, fora da conta, e foi conferida nos prints: recontagem no par salvo de 1.691.089 pixels (48,25%).
+
+### Print `autotest_st_11_rings_close.png` (par sem anéis: `..._off.png`)
+
+- Uma faixa larga em arco cruza o quadro em diagonal, do canto inferior esquerdo ao superior direito.
+- De dentro para fora: anel C escuro, castanho e translúcido (as estrelas aparecem através dele); anel B largo, bege claro, com listras;
+  divisão de Cassini escura; anel A mais estreito, cinza-bege, com listras finas.
+- O planeta (castanho-avermelhado) fica no canto superior esquerdo. Nesta vista o anel **não cruza o disco** do planeta.
+- Não há sombra do planeta reconhecível no anel, nem falha visual (sem serrilhado de segmentos, buraco ou piscada no quadro salvo).
+- Sem anéis, a mesma vista mostra só o planeta e as estrelas. O HUD diz "No telemetry" por causa do `tick freeze`.
+
+`autotest_st_12_rings_close_lit.png` é a visada com mais pixels de anel iluminados; nesta rodada coincidiu com a do `st_11`.
+
+**Não conferido:** a oclusão do anel quando ele passa atrás do limbo do planeta (nenhum print mostra o anel cruzando o planeta) e a vista do
+outro lado do plano dos anéis.
+
+### Placar
+
+- `runClientTestSaturntrip -PshPreset=cube`: `BUILD SUCCESSFUL`, `MISSION RESUMO: 9 verificações passaram, 0 falharam`,
+  `SHIPCHECK RESUMO: 1 passaram, 0 falharam` ("SATURNRING perto visível"). Passou nas duas rodadas.
+- `runClientTestSaturnring -PshPreset=cube`: 5 `SHIPCHECK PASSOU`, 0 falhas, chegou ao `FIM` (anel de longe: Terra 1.150, Júpiter 620,
+  Titã 166.794 pixels).

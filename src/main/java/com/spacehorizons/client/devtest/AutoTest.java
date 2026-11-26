@@ -7840,6 +7840,7 @@ public final class AutoTest {
             step(0, mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
             step(5, mc -> SkyDiscDevtest.aim(mc, SolarSystem.SATURN));
             shot(20, p + "_10_rings_first_person");
+            saturnRingsClose(p);
         }
         cmd(2, "tick rate 20");
         step(40, mc -> {
@@ -7847,6 +7848,69 @@ public final class AutoTest {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    private ShipSeeDevtest.Frame ringOff;
+    private ShipSeeDevtest.Frame ringOn;
+
+    /** Os anéis de perto, da órbita de Saturno: varre as visadas com os ticks congelados e tira o print da que mais muda com eles. */
+    private void saturnRingsClose(String p) {
+        // a captura deixa a nave no lado da noite, onde os anéis ficam quase pretos: espera a órbita chegar ao lado do dia
+        cmd(2, "tick rate 300");
+        tickerStep(0, SaturnRingDevtest::onDaySide);
+        cmd(2, "tick rate 20");
+        cmd(60, "tick freeze");
+        step(20, SaturnRingDevtest::logWhere);
+        for (SaturnRingDevtest.Direction d : SaturnRingDevtest.sweepDirections()) {
+            step(0, mc -> {
+                com.spacehorizons.client.space.RingRenderer.setEnabled(false);
+                SaturnRingDevtest.aim(mc, d);
+            });
+            step(4, ShipSeeDevtest::capture);
+            tickerStep(0, mc -> ShipSeeDevtest.captured());
+            step(0, mc -> {
+                ringOff = ShipSeeDevtest.take();
+                com.spacehorizons.client.space.RingRenderer.setEnabled(true);
+            });
+            step(4, ShipSeeDevtest::capture);
+            tickerStep(0, mc -> ShipSeeDevtest.captured());
+            step(0, mc -> {
+                ringOn = ShipSeeDevtest.take();
+                com.spacehorizons.client.space.RingRenderer.setEnabled(false);
+            });
+            step(4, ShipSeeDevtest::capture);
+            tickerStep(0, mc -> ShipSeeDevtest.captured());
+            step(0, mc -> SaturnRingDevtest.record(mc, d, ringOff, ringOn, ShipSeeDevtest.take()));
+        }
+        step(0, mc -> SaturnRingDevtest.checkBest());
+        saturnRingsPrint(p + "_11_rings_close", SaturnRingDevtest::best);
+        saturnRingsPrint(p + "_12_rings_close_lit", SaturnRingDevtest::brightest);
+        step(0, mc -> {
+            com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
+            ShipDevtest.summary();
+        });
+        cmd(5, "tick unfreeze");
+    }
+
+    /** Os prints {@code name_off} (sem anéis) e {@code name} (com eles, como ficam ao fim) da mesma visada. */
+    private void saturnRingsPrint(String name, java.util.function.Supplier<SaturnRingDevtest.Direction> view) {
+        step(0, mc -> {
+            com.spacehorizons.client.space.RingRenderer.setEnabled(false);
+            SaturnRingDevtest.aim(mc, view.get());
+        });
+        step(20, mc -> {
+            ShipSeeDevtest.capture(mc);
+            grab(mc, name + "_off");
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(0, mc -> {
+            ringOff = ShipSeeDevtest.take();
+            com.spacehorizons.client.space.RingRenderer.setEnabled(true);
+        });
+        step(20, ShipSeeDevtest::capture);
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(0, mc -> SaturnRingDevtest.logShot(name, view.get(), ringOff, ShipSeeDevtest.take()));
+        shot(1, name);
     }
 
     /**
