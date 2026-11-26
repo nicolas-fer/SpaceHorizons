@@ -58,6 +58,20 @@ class ShipControlStateTest {
     }
 
     @Test
+    void naTrocaSemPilotoOAceleradorHerdadoSegueOPrazoEDepoisCorta() {
+        // a nave que chega ao estaleiro: acelerador posto pelo voo, nenhum pacote do piloto ainda
+        ShipControlState s = new ShipControlState();
+        s.setThrottle(0.5);
+        assertEquals(0.5F, s.control(1_000).throttle(), 1.0e-6F);
+        for (int i = 0; i < ShipControlState.UNATTENDED_THROTTLE_TICKS; i++) {
+            s.trackPilot(false);
+        }
+        assertEquals(0.5F, s.control(1_600).throttle(), 1.0e-6F, "dentro do prazo o motor segue");
+        s.trackPilot(false);
+        assertEquals(0.0F, s.control(1_601).throttle(), "passado o prazo o motor é cortado");
+    }
+
+    @Test
     void pilotoPresenteZeraAContagem() {
         ShipControlState s = new ShipControlState();
         s.apply(cmd(0, 0.5F, 0), 1);
