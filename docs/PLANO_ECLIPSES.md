@@ -56,11 +56,62 @@ isso não muda o eclipse, que usa a posição real.
 | Fase | O quê | Estado |
 |---|---|---|
 | K1 | Cálculo (`com.spacehorizons.space.eclipse.Eclipses`) e `SolarYield.forBody(body, clock)`; JUnit | ✅ ligado no jogo (`MoonBlockEntity.tickSolar` lê `SolarYield.forBody(body, SpaceClock.ticks(level))` a cada 20 ticks) |
-| K2 | Visual do céu e da luz | ⬜ |
-| K3 | Autoteste em jogo | ⬜ |
+| K2 | Visual do céu e da luz | ✅ `eclipse` 11/0 em Io (cubo): sol atrás de Júpiter e chão escurecendo (`SpaceSun`, `SunDisc`) |
+| K3 | Autoteste em jogo | ✅ `eclipse` 11/0 (`EclipseDevtest`, em `regressionSuites`) |
 
 O `MoonBlockEntity` relê o rendimento a cada 100 ticks; com o eclipse variando mais devagar que isso (a penumbra de Io dura 1.000 ticks de cada lado) a
 atualização a cada 100 ticks basta, mas na K1 de ligação convém reler a cada 20 ticks, junto com a altura do sol.
+
+## Resultado K2/K3 (26/11/2026)
+
+### Como ficou
+
+- **Ordem de desenho:** a esfera de Júpiter (`BodyRenderer`, depois do céu) já cobre o `SunDisc`; na penumbra sobra só a parte descoberta.
+- **Raio do sol, cálculo contra desenho:** o cálculo usa `Heliocentric.SUN_RADIUS` (400.000, ~1,05° de raio visto das luas de Júpiter); o
+  `SunDisc` desenha um núcleo de 5,4° de raio, com halo até 27°. Na borda da umbra o núcleo desenhado sobraria além do limbo de Júpiter, então o
+  disco também some pela fração: opacidade cheia acima de 0,25 e zero na umbra. O tamanho do sol desenhado não mudou.
+- **Luz:** `SpaceSun.effectiveTicks` puxa o relógio do céu e da luz do cliente na direção da meia-noite (o relógio do mundo não muda). A luz
+  das luas (`mercury_day.json`) só muda entre os ticks 12470 e 13090 (e 22910 a 23530), por isso a fração é levada a essa faixa: o fator de luz
+  do céu vai de 1 (fração 1) a 0,10 (umbra) em proporção. Puxar o relógio linearmente do meio-dia à meia-noite deixaria parte da penumbra sem
+  escurecer. Se a timeline mudar, as duas constantes de `SpaceSun` mudam junto. O céu de Io já é preto e com estrelas: o que escurece é o chão.
+- **Onde se vê:** o `goto io` cai no (0, 0), do lado oposto a Júpiter, onde o eclipse acontece abaixo do horizonte. O autoteste vai para
+  x=130133, z=0 (cubo-esfera), com o sol a pelo menos 54,6° de altura nos instantes medidos.
+
+### Instantes (Io, `advance_time false` e `time set`)
+
+Primeiro contato 67170, umbra de 68170 a 79850, último contato 80850.
+
+| Instante | Relógio | Fração visível | Sol ao centro de Júpiter (raio 13,4°) |
+|---|---|---|---|
+| antes | 61170 | 1,000 | 26,4° |
+| penumbra | 67710 | 0,454 | 12,9° |
+| borda da umbra | 68190 | 0,000 | 11,9° |
+| umbra (meio) | 74010 | 0,000 | 0,03° |
+| depois | 86850 | 1,000 | 26,4° |
+
+### Números dos checks
+
+- **Pixels do sol** (círculo de 8° no meio do quadro): antes 27.972; penumbra 13.659; borda 81 (0,3%); umbra 0; depois 27.882.
+- **Brilho médio do chão** (pitch 45° para baixo, HUD escondido): antes 187,2; penumbra 124,4; umbra 42,1 (22,5% do de antes).
+- **Painel solar** (painel + bateria, 200 ticks): antes +48 FE; umbra +0 FE (geração 0); depois +49 FE.
+
+### Prints (`run-test/eclipse/screenshots/autotest_eclipse_*.png`)
+
+- `before`: sol redondo com halo no meio; Júpiter (lado noturno, quase preto) acima, sem tocar o sol.
+- `penumbra`: Júpiter cobre a metade de cima do sol; só a parte de baixo aparece.
+- `edge` (borda da umbra): sem sol; Júpiter e estrelas.
+- `umbra`: Júpiter no centro, sem sol e sem halo.
+- `after`: o sol inteiro de volta, Júpiter ao lado.
+- `chao_before`: chão amarelo claro. `chao_penumbra`: visivelmente mais escuro. `chao_umbra`: escuro como de noite.
+
+### Placares (cubo, um cliente por vez)
+
+- `eclipse`: **11/0**.
+- `marsorbit`: **9/0**.
+- `skydiscs`: **11/4**, **igual sem esta mudança** (`SpaceSun` e `SunDisc` do commit `cba0e13`: 11/4, as mesmas quatro): "há um entardecer
+  com Vênus e outro com Mercúrio" (relógios -1), `a1_venus_terra_entardecer`, `a2_mercurio_terra_entardecer` e `b2_mercurio_espaco`. Falha
+  anterior, não investigada aqui.
+- `./gradlew test`: verde (1.438 testes).
 
 ## 5. A Lua da Terra tem eclipse com a mesma conta?
 
