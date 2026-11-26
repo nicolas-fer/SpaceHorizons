@@ -122,34 +122,66 @@ public final class TravelMath {
     }
 
     /**
-     * Ponto (x, z) da superfície do corpo voltado para o corpo de referência dele, já em [-C/2, C/2) e no centro do bloco.
-     * out = {x, z}. Uma lua se volta para o PAI (a Lua para a Terra, Io para Júpiter, Titã para Saturno), mesmo que outro corpo
-     * esteja mais perto; um planeta se volta para o corpo mais próximo. O pai de um planeta (o Sol) não vale: a pose de
-     * referência dele é a origem, a mesma da Terra, o vetor seria zero e, no cubo, o ponto cairia no polo norte. Independe do
-     * tempo: a Lua tem rotação sincronizada (o ponto voltado para a Terra é sempre o mesmo, lon=π) e a Terra, que não gira
-     * neste referencial, usa o spawn como ponto "de casa" (a configuração de referência, com a Lua no zênite dele).
+     * Relógio de {@link #facingPoint(SolarSystem.Body, double[])} para as luas de Júpiter e de Saturno: o 0, em que as fases das
+     * órbitas delas são definidas.
+     */
+    public static final double FACING_REFERENCE_CLOCK = 0.0;
+
+    /**
+     * {@link #facingPoint(SolarSystem.Body, double, double[])} no relógio {@link #FACING_REFERENCE_CLOCK}, para quem não tem o
+     * relógio. Para a Lua e os planetas o resultado não depende do tempo; para as outras luas vale só perto desse relógio: quem
+     * está em jogo passa o relógio atual.
      */
     public static void facingPoint(SolarSystem.Body body, double[] out) {
-        SolarSystem.Body nearest = body.parent() == SolarSystem.SUN ? null : body.parent();
-        if (nearest == null) {
-            double best = Double.MAX_VALUE;
-            for (SolarSystem.Body other : SolarSystem.BODIES) {
-                if (other == body) {
-                    continue;
-                }
-                double dx = other.x() - body.x();
-                double dy = other.y() - body.y();
-                double dz = other.z() - body.z();
-                double d = dx * dx + dy * dy + dz * dz;
-                if (d < best) {
-                    best = d;
-                    nearest = other;
+        facingPoint(body, FACING_REFERENCE_CLOCK, out);
+    }
+
+    /**
+     * Ponto (x, z) da superfície do corpo voltado para o corpo de referência dele, já em [-C/2, C/2) e no centro do bloco.
+     * out = {x, z}.
+     *
+     * <p>Um satélite se volta para o PAI, mesmo que outro corpo esteja mais perto: o ponto devolvido é o que fica sob ele (o pai
+     * no zênite).
+     * <ul>
+     * <li>A Lua independe de {@code clock}: a rotação é sincronizada exata (o ponto voltado para a Terra é sempre o mesmo, lon=π)
+     * e a configuração de referência dela e a da Terra estão no mesmo referencial.</li>
+     * <li>Io, Europa, Ganimedes, Calisto, Titã e Encélado usam as poses reais em {@code clock}. A configuração de referência
+     * deles não serve (é relativa ao pai e a do pai é relativa à Terra), e o ponto sob o pai anda devagar com o relógio (a
+     * libração da curva de céu do vanilla e a volta do pai em torno do sol).</li>
+     * </ul>
+     *
+     * <p>Um planeta se volta para o corpo mais próximo na configuração de referência, sem depender de {@code clock}. O pai dele (o
+     * Sol) não vale: a pose de referência é a origem, a mesma da Terra, o vetor seria zero e, no cubo, o ponto cairia no polo
+     * norte. A Terra, que não gira neste referencial, usa o spawn como ponto "de casa" (a Lua no zênite dele na configuração de
+     * referência).
+     */
+    public static void facingPoint(SolarSystem.Body body, double clock, double[] out) {
+        double[] local = new double[3];
+        SolarSystem.Body parent = body.parent() == SolarSystem.SUN ? null : body.parent();
+        if (parent != null && parent != SolarSystem.EARTH) {
+            SolarSystem.Pose pose = parent.poseAt(clock);
+            SpaceFrame.fromSpace(body, clock, pose.x(), pose.y(), pose.z(), local);
+        } else {
+            SolarSystem.Body nearest = parent;
+            if (nearest == null) {
+                double best = Double.MAX_VALUE;
+                for (SolarSystem.Body other : SolarSystem.BODIES) {
+                    if (other == body) {
+                        continue;
+                    }
+                    double dx = other.x() - body.x();
+                    double dy = other.y() - body.y();
+                    double dz = other.z() - body.z();
+                    double d = dx * dx + dy * dy + dz * dz;
+                    if (d < best) {
+                        best = d;
+                        nearest = other;
+                    }
                 }
             }
-        }
-        double[] local = new double[3];
-        if (nearest != null) {
-            SpaceFrame.fromSpace(body, nearest.x(), nearest.y(), nearest.z(), local);
+            if (nearest != null) {
+                SpaceFrame.fromSpace(body, nearest.x(), nearest.y(), nearest.z(), local);
+            }
         }
         out[0] = Math.floor(normalizeX(body, local[0])) + 0.5;
         out[1] = Math.floor(local[2]) + 0.5;

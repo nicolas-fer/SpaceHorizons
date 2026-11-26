@@ -68,7 +68,7 @@ class TravelMathTest {
     }
 
     @Test
-    void onTheCubePlanetsKeepTheSpawnSideAndMoonsStillFaceTheirParent() {
+    void onTheCubePlanetsKeepTheSpawnSide() {
         WorldShape.set(WorldShape.CUBE);
         try {
             double[] p = new double[2];
@@ -77,25 +77,53 @@ class TravelMathTest {
                 assertEquals(0.5, p[0], 0, planet.planet() + " x");
                 assertEquals(0.5, p[1], 0, planet.planet() + " z");
             }
+        } finally {
+            WorldShape.reset();
+        }
+    }
 
-            SolarSystem.Body[] moons = {SolarSystem.IO, SolarSystem.EUROPA, SolarSystem.GANYMEDE, SolarSystem.CALLISTO, SolarSystem.TITAN};
+    @Test
+    void onTheCubeEverySatelliteHasItsParentOverhead() {
+        WorldShape.set(WorldShape.CUBE);
+        try {
+            SolarSystem.Body[] moons = {SolarSystem.MOON, SolarSystem.IO, SolarSystem.EUROPA, SolarSystem.GANYMEDE, SolarSystem.CALLISTO,
+                    SolarSystem.TITAN, SolarSystem.ENCELADUS};
+            double[] p = new double[2];
             for (SolarSystem.Body moon : moons) {
+                for (double clock : new double[] {0, 6_000, 123_456, 2_000_000, 10_000_000}) {
+                    TravelMath.facingPoint(moon, clock, p);
+                    assertParentOverhead(moon, clock, p);
+                }
                 TravelMath.facingPoint(moon, p);
-                double[] surface = new double[3];
-                SpaceFrame.toSpace(moon, p[0], moon.planet().seaLevel(), p[1], surface);
-                // cosseno do ângulo entre a vertical do ponto e a direção do pai: 1 = pai no zênite
-                double ux = surface[0] - moon.x();
-                double uy = surface[1] - moon.y();
-                double uz = surface[2] - moon.z();
-                double px = moon.parent().x() - moon.x();
-                double py = moon.parent().y() - moon.y();
-                double pz = moon.parent().z() - moon.z();
-                double cos = (ux * px + uy * py + uz * pz)
-                        / (Math.sqrt(ux * ux + uy * uy + uz * uz) * Math.sqrt(px * px + py * py + pz * pz));
-                assertTrue(cos > 0.9999, moon.planet() + " não olha para o pai: cos = " + cos);
+                assertParentOverhead(moon, TravelMath.FACING_REFERENCE_CLOCK, p);
             }
         } finally {
             WorldShape.reset();
         }
+    }
+
+    /**
+     * O caminho de ida (ponto da dimensão para o espaço, nas poses do instante), o inverso do que o facingPoint usa: a vertical do
+     * ponto (do centro da lua a ele) faz menos de 1 grau com a direção do centro da lua ao do pai.
+     */
+    private static void assertParentOverhead(SolarSystem.Body moon, double clock, double[] p) {
+        double[] surface = new double[3];
+        SpaceFrame.toSpace(moon, clock, p[0], moon.planet().seaLevel(), p[1], surface);
+        double[] center = new double[3];
+        double[] parent = new double[3];
+        moon.positionAt(clock, center);
+        moon.parent().positionAt(clock, parent);
+        double dot = 0;
+        double up = 0;
+        double toParent = 0;
+        for (int i = 0; i < 3; i++) {
+            double u = surface[i] - center[i];
+            double v = parent[i] - center[i];
+            dot += u * v;
+            up += u * u;
+            toParent += v * v;
+        }
+        double degrees = Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, dot / Math.sqrt(up * toParent)))));
+        assertTrue(degrees < 1.0, moon.planet().id().getPath() + " no relógio " + clock + ": pai a " + degrees + " graus da vertical");
     }
 }

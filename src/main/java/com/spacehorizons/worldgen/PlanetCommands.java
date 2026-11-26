@@ -37,9 +37,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * Comandos de teste e de viagem:
  * /spacehorizons goto earth|moon (teleporte direto para a superfície, na face voltada para o outro corpo; vindo do espaço
- * aberto, dentro da zona do corpo, é a travessia contínua no mesmo ponto), /spacehorizons goto mars|venus|mercury|io|europa|ganymede|callisto|ceres [x z] (comando de
- * dev: teleporte para a superfície, no ponto (0, 0) ou no (x, z) dado; vindo do espaço aberto e dentro da zona do corpo, a travessia
- * contínua no mesmo ponto, como nos outros),
+ * aberto, dentro da zona do corpo, é a travessia contínua no mesmo ponto), /spacehorizons goto io|europa|ganymede|callisto|titan|enceladus
+ * [x z] (sem argumentos, o ponto sob o planeta pai no relógio atual, ou o (x, z) dado), /spacehorizons goto mars|venus|mercury|ceres [x z]
+ * (comando de dev: teleporte para a superfície, no ponto (0, 0) ou no (x, z) dado; em todos, vindo do espaço aberto e dentro da zona do
+ * corpo, a travessia contínua no mesmo ponto),
  * /spacehorizons goto space [x y z] (para a
  * dimensão de espaço aberto: de um planeta, a travessia contínua no mesmo ponto do espaço; com x y z, para esse ponto da
  * dimensão) e /spacehorizons fly earth|moon|stop (piloto automático pelo espaço, com transferência entre dimensões).
@@ -57,13 +58,13 @@ final class PlanetCommands {
                         .then(bodyNode("mars", SolarSystem.MARS, false))
                         .then(bodyNode("venus", SolarSystem.VENUS, false))
                         .then(bodyNode("mercury", SolarSystem.MERCURY, false))
-                        .then(bodyNode("io", SolarSystem.IO, false))
-                        .then(bodyNode("europa", SolarSystem.EUROPA, false))
-                        .then(bodyNode("ganymede", SolarSystem.GANYMEDE, false))
-                        .then(bodyNode("callisto", SolarSystem.CALLISTO, false))
+                        .then(bodyNode("io", SolarSystem.IO, true))
+                        .then(bodyNode("europa", SolarSystem.EUROPA, true))
+                        .then(bodyNode("ganymede", SolarSystem.GANYMEDE, true))
+                        .then(bodyNode("callisto", SolarSystem.CALLISTO, true))
                         .then(bodyNode("ceres", SolarSystem.CERES, false))
-                        .then(bodyNode("titan", SolarSystem.TITAN, false))
-                        .then(bodyNode("enceladus", SolarSystem.ENCELADUS, false))
+                        .then(bodyNode("titan", SolarSystem.TITAN, true))
+                        .then(bodyNode("enceladus", SolarSystem.ENCELADUS, true))
                         .then(Commands.literal("cubetest")
                                 .executes(ctx -> gotoSurface(ctx.getSource(), Planets.CUBETEST, 0, 0))
                                 .then(Commands.argument("x", IntegerArgumentType.integer())
@@ -90,7 +91,7 @@ final class PlanetCommands {
     }
 
     /**
-     * {@code /spacehorizons goto <corpo>}: sem argumentos (Terra e Lua: o ponto voltado para o outro corpo; os demais: o (0, 0)),
+     * {@code /spacehorizons goto <corpo>}: sem argumentos (Terra: spawn; luas: o ponto voltado para o pai; os demais: o (0, 0)),
      * {@code <x> <z>} (coluna do plano da dimensão), e as formas do cubo-esfera {@code face <0..5> [u v]} (face e coordenadas
      * locais a partir do centro dela), {@code pole north|south} e {@code latlon <lat> <lon>} (graus; vale também no cilindro).
      */
@@ -153,7 +154,8 @@ final class PlanetCommands {
     }
 
     /**
-     * Leva o operador à superfície do corpo, no ponto voltado para o outro corpo (Terra: spawn; Lua: face da Terra). Vindo do
+     * Leva o operador à superfície do corpo, no ponto voltado para o outro corpo (Terra: spawn; uma lua: sob o planeta pai, ver
+     * {@link TravelMath#facingPoint(SolarSystem.Body, double, double[])}). Vindo do
      * espaço aberto e já dentro da zona do corpo (acima da superfície e até a altitude de saída), é a travessia contínua:
      * mesmo ponto do espaço, mesma velocidade e olhar, sem tela de carregamento.
      */
@@ -178,7 +180,7 @@ final class PlanetCommands {
             return 0;
         }
         double[] facing = new double[2];
-        TravelMath.facingPoint(body, facing);
+        TravelMath.facingPoint(body, SpaceClock.ticks(level), facing);
         // heightmap real do chunk quando carregado, senão o do gerador do nível (nunca o mapa aproximado): fica sobre o chão ou a água
         int y = PlanetMapService.landingY(level, (int) Math.floor(facing[0]), (int) Math.floor(facing[1]));
         player.teleportTo(level, facing[0], y, facing[1], Set.<Relative>of(), player.getYRot(), player.getXRot(), false);
