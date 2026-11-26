@@ -8305,6 +8305,11 @@ public final class AutoTest {
             FrameProbe.report(mc, "saturnring titan sem aneis");
             com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
         });
+        // 4. De Titã, os goto space além do limite do mundo são recusados (antes derrubavam o servidor)
+        cmd(5, "spacehorizons goto space");
+        step(60, mc -> SaturnRingDevtest.checkStillOnTitan(mc, "goto space"));
+        cmd(5, "spacehorizons goto space 38148000 0 0");
+        step(60, mc -> SaturnRingDevtest.checkStillOnTitan(mc, "goto space 38148000 0 0"));
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);

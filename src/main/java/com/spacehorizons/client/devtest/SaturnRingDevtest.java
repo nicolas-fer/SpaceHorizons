@@ -3,6 +3,7 @@ package com.spacehorizons.client.devtest;
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.client.space.RingMesh;
 import com.spacehorizons.client.space.RingRenderer;
+import com.spacehorizons.planet.Planets;
 import com.spacehorizons.space.SolarSystem;
 import com.spacehorizons.space.SpaceDimension;
 
@@ -46,6 +47,13 @@ public final class SaturnRingDevtest {
         double y = center[1] + yRadii * r + SpaceDimension.Y_BIAS;
         double z = center[2];
         return String.format(Locale.ROOT, "spacehorizons goto space %.1f %.1f %.1f", x, y, z);
+    }
+
+    /** Depois de um {@code goto space} além do limite do mundo: o comando é recusado e o jogador continua em Titã. */
+    public static void checkStillOnTitan(Minecraft mc, String command) {
+        boolean titan = mc.level != null && Planets.forLevel(mc.level).filter(SolarSystem.TITAN.planet()::equals).isPresent();
+        ShipDevtest.check("SATURNRING " + command + " recusado, jogador continua em Titã", titan,
+                "dimensão=" + (mc.level == null ? "nenhuma" : mc.level.dimension().identifier()));
     }
 
     public static void evaluateView(String name, ShipSeeDevtest.Frame before, ShipSeeDevtest.Frame after) {
