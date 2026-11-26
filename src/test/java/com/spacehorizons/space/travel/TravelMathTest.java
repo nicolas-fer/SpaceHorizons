@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import com.spacehorizons.planet.geometry.WorldShape;
 import com.spacehorizons.space.SolarSystem;
+import com.spacehorizons.space.SpaceFrame;
 
 class TravelMathTest {
     @Test
@@ -63,5 +65,37 @@ class TravelMathTest {
         assertEquals(half, Math.abs(p[0]) + 0.5, 1.0);
         assertEquals(0.5, p[1], 0);
         assertTrue(p[0] >= -half && p[0] < half);
+    }
+
+    @Test
+    void onTheCubePlanetsKeepTheSpawnSideAndMoonsStillFaceTheirParent() {
+        WorldShape.set(WorldShape.CUBE);
+        try {
+            double[] p = new double[2];
+            for (SolarSystem.Body planet : new SolarSystem.Body[] {SolarSystem.EARTH, SolarSystem.MARS}) {
+                TravelMath.facingPoint(planet, p);
+                assertEquals(0.5, p[0], 0, planet.planet() + " x");
+                assertEquals(0.5, p[1], 0, planet.planet() + " z");
+            }
+
+            SolarSystem.Body[] moons = {SolarSystem.IO, SolarSystem.EUROPA, SolarSystem.GANYMEDE, SolarSystem.CALLISTO, SolarSystem.TITAN};
+            for (SolarSystem.Body moon : moons) {
+                TravelMath.facingPoint(moon, p);
+                double[] surface = new double[3];
+                SpaceFrame.toSpace(moon, p[0], moon.planet().seaLevel(), p[1], surface);
+                // cosseno do ângulo entre a vertical do ponto e a direção do pai: 1 = pai no zênite
+                double ux = surface[0] - moon.x();
+                double uy = surface[1] - moon.y();
+                double uz = surface[2] - moon.z();
+                double px = moon.parent().x() - moon.x();
+                double py = moon.parent().y() - moon.y();
+                double pz = moon.parent().z() - moon.z();
+                double cos = (ux * px + uy * py + uz * pz)
+                        / (Math.sqrt(ux * ux + uy * uy + uz * uz) * Math.sqrt(px * px + py * py + pz * pz));
+                assertTrue(cos > 0.9999, moon.planet() + " não olha para o pai: cos = " + cos);
+            }
+        } finally {
+            WorldShape.reset();
+        }
     }
 }

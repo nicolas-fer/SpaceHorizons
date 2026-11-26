@@ -122,13 +122,15 @@ public final class TravelMath {
     }
 
     /**
-     * Ponto (x, z) da superfície do corpo que fica voltado para o corpo mais próximo (a face da Lua para a Terra, o
-     * zênite do spawn na Terra), já em [-C/2, C/2) e no centro do bloco. out = {x, z}. Independe do tempo: a Lua tem
-     * rotação sincronizada (o ponto voltado para a Terra é sempre o mesmo, lon=π) e a Terra, que não gira neste
-     * referencial, usa o spawn como ponto "de casa" (a configuração de referência, com a Lua no zênite dele).
+     * Ponto (x, z) da superfície do corpo voltado para o corpo de referência dele, já em [-C/2, C/2) e no centro do bloco.
+     * out = {x, z}. Uma lua se volta para o PAI (a Lua para a Terra, Io para Júpiter, Titã para Saturno), mesmo que outro corpo
+     * esteja mais perto; um planeta se volta para o corpo mais próximo. O pai de um planeta (o Sol) não vale: a pose de
+     * referência dele é a origem, a mesma da Terra, o vetor seria zero e, no cubo, o ponto cairia no polo norte. Independe do
+     * tempo: a Lua tem rotação sincronizada (o ponto voltado para a Terra é sempre o mesmo, lon=π) e a Terra, que não gira
+     * neste referencial, usa o spawn como ponto "de casa" (a configuração de referência, com a Lua no zênite dele).
      */
     public static void facingPoint(SolarSystem.Body body, double[] out) {
-        SolarSystem.Body nearest = body.parent();
+        SolarSystem.Body nearest = body.parent() == SolarSystem.SUN ? null : body.parent();
         if (nearest == null) {
             double best = Double.MAX_VALUE;
             for (SolarSystem.Body other : SolarSystem.BODIES) {
