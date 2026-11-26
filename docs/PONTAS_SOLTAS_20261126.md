@@ -231,3 +231,58 @@ Conclusões de leitura do código (mod e fontes do Minecraft 26.3), **não verif
   bloco muda nelas. Não foi conferido se há chunks assim em mundos existentes.
 - **`PlanetMapService.landingY`:** lê o mesmo heightmap nos chunks prontos; com a tag recebe o chão real em chunks novos e refeitos. Nos chunks
   do limite acima ainda pode receber um valor baixo.
+
+## Plataforma do moonsland na face voltada para Júpiter
+
+Data: 26/11/2026. Preset `cube`. **Júpiter está no zênite da plataforma nas 4 luas** (elevação ~90°). Só o autoteste mudou (`AutoTest.java`).
+
+| lua | ponto (x, z) | elevação na plataforma | Júpiter visível no print `_01b_jupiter_from_pad` |
+|---|---|---|---|
+| Io | (133904, 0) | 89,89° | **sim**, disco de ~460 px; a parte de baixo fica coberta por blocos escuros em primeiro plano |
+| Europa | (-33220, 0) | 89,97° | **sim**, inteiro, ~280 px; quase todo no lado noite, com um crescente iluminado |
+| Ganimedes | (25786, 0) | 90,00° | **sim**, ~180 px; só um crescente fino iluminado (o sol aparece ao lado) |
+| Calisto | (100479, 0) | 90,00° | **sim**, inteiro e quase todo iluminado, ~100 px |
+
+Tamanhos estimados, em pixels do print original (2560x1369).
+
+### `TravelMath.facingPoint` não serve para as luas de Júpiter
+
+No cubo, em jogo, ele devolve **(0,5; 0,5) nas quatro**, e ali Júpiter mede:
+
+| lua | elevação no ponto do `facingPoint` |
+|---|---|
+| Io | -58,3° |
+| Europa | +37,5° |
+| Ganimedes | +55,3° |
+| Calisto | -33,7° |
+
+- Causa (leitura do código): o método compara `parent.x()` com a pose de referência da lua, mas em `SolarSystem` a referência das luas é relativa
+  ao pai (`(raio da órbita, 0, 0)`) e a de Júpiter é relativa à Terra. A direção sai sempre +X.
+- `TravelMathTest` passa porque confere com as mesmas posições de referência.
+- Titã e Encélado são criados pela mesma função `moon(...)`, então devem ter o mesmo defeito (**não medido**).
+- `TravelMath` e o comando `goto` não foram alterados. Fica pendente corrigir o `facingPoint` para os satélites.
+
+### O que o cenário faz no lugar
+
+- O ponto é o de Júpiter no zênite pela pose real: `SpaceFrame.fromSpace(lua, 6000, posição de Júpiter em 6000)`, onde 6000 é o relógio do
+  `time set` do cenário. É conta direta, no lugar da busca por longitude. Depois, `goto <lua> <x> <z>`.
+- A conta roda dentro de um passo: na montagem do cenário o `WorldShape` do mundo ainda não vale e o ponto sai no mapeamento do cilindro
+  (numa rodada assim, Io e Calisto ficaram em 67° e Europa caiu na zona fantasma).
+- **Trocar só o `goto` não bastava:** `FlightDevtest.build` monta sempre em `FlightDevtest.base`, que é (0, 150, 0), e leva o jogador para lá.
+  O cenário agora chama `FlightDevtest.setBase` com o mesmo (x, z) e restaura a base no fim.
+
+### Placar
+
+`./gradlew runClientTestMoonsland -PshPreset=cube`, rodada com o código final:
+
+| | antes | depois |
+|---|---|---|
+| missões concluídas | 4 de 4 | 4 de 4 |
+| `MISSION RESUMO` | 24 / 0 | 24 / 0 |
+| `VENUSMERCURY RESUMO` (Júpiter na plataforma) | 2 / 2 | **4 / 0** |
+
+(passaram / falharam)
+
+- Toques: 0,559 (Io), 0,558 (Europa), 0,572 (Ganimedes) e 0,560 b/t (Calisto).
+- Em Calisto saiu `chunks à frente não carregaram em 200 ticks`; a missão concluiu. Sem repetição por falha.
+- Elevação depois do pouso (sem check): 61,6° (Io), 64,4° (Europa), 66,8° (Ganimedes) e 67,9° (Calisto). Os prints `_07b` não foram abertos.
