@@ -70,15 +70,15 @@ final class StagesDevtest {
     static void check(String name, boolean ok, String detail) {
         if (ok) {
             passed++;
-            SpaceHorizons.LOGGER.info("{}PASSOU: {} ({})", TAG, name, detail);
+            SpaceHorizons.LOGGER.info("{}CHECK PASSOU {}: {}", TAG, name, detail);
         } else {
             failed++;
-            SpaceHorizons.LOGGER.error("{}FALHOU: {} ({})", TAG, name, detail);
+            SpaceHorizons.LOGGER.error("{}CHECK FALHOU {}: {}", TAG, name, detail);
         }
     }
 
     static void summary() {
-        SpaceHorizons.LOGGER.info("{}RESUMO: {} passou, {} falhou", TAG, passed, failed);
+        SpaceHorizons.LOGGER.info("{}RESUMO: {} verificações passaram, {} falharam", TAG, passed, failed);
     }
 
     static void begin(Minecraft mc) {

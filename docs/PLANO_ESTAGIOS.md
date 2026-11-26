@@ -89,6 +89,18 @@ Quando `RocketFlightController` executa a separação em voo, o sub-retrato desc
 | **E3** | **Entidade do estágio solto nas três situações** | Criar a entidade do estágio descartado com impulso de separação, física na atmosfera (queda e `RocketCrash` no impacto) e deriva no espaço (`spacehorizons:space`), com limpeza por distância/TTL. **Verificação**: autoteste verificando separação na atmosfera (estágio cai e vira itens) e em órbita (estágio se afasta no espaço). **Resultado (24/11/2026): ✅ verificado em jogo (revisão E3c).** `SpentStageEntity` (`ModEntities.SPENT_STAGE`) com `SpentStageRenderer` no cliente, NBT e `IEntityWithComplexSpawn`. Na separação no espaço (`zone == null`), `RocketFlightController` usa `rocket.virtualSpacePosition(1.0F)` como base (em **I**, mesmo referencial do foguete ativo) com `StageSeparation.DEFAULT_SPAWN_OFFSET = 1.5` (antes `snap.state().r()` em outro referencial e offset `0.5`), mantendo `virtualPos`/`virtualVel` em **I** para deriva e limpeza. JUnit `SpentStageTest`, `RocketControlPayloadTest` e `RocketFlightControlTest` verdes. |
 | **E4** | **Autoteste completo em jogo (`stages`)** | Novo trecho `stages` (`StagesDevtest` + registro em `AutoTest`), rodando em `run-test/` com `./gradlew runClientTestStages -PshPreset=cube`. **Montagem**: foguete de 2 estágios na `launch_pad` com `rocket_decoupler` entre o estágio inferior (tanque + motor) e o superior (`rocket_cockpit` + tanque + motor + paraquedas). **Voos**: (1) decolagem na Terra, separação em voo atmosférico (~500 de altitude), verificação de que o estágio superior segue subindo e o inferior cai e vira itens no impacto (`RocketCrash`); (2) voo até `spacehorizons:space`, separação em órbita e verificação de deriva do estágio solto. **Verificação com números**: Δv por estágio no `DesignReport` igual ao esperado (±0,5 b/t), massa seca reduzida após o corte, distância entre foguete ativo e estágio solto > 5 blocos após 40 ticks no espaço, 0 crashes/NPEs no servidor. **Resultado (24/11/2026, E4c): ✅ 15/0 em `runClientTestStages -PshPreset=cube`.** `StagesDevtest` corrigido para aguardar o esvaziamento do tanque do estágio 0 (`tankEmpty`) sem corte prematuro por `stoppedBurning`: `dv gasto no estagio 0 em voo == painel (+-5%)` (`spent=56.239 panel=56.239`), `detrito nasceu perto do foguete no espaco` (`count=1 dist=1.50 range=[1.00, 14.00]`), `distancia no espaco > 5 blocos apos 40 ticks` (`dist=2184.74`). |
 
+### E4: 26/11/2026: formato das verificações do stages
+
+O `StagesDevtest` escrevia `STAGES PASSOU:` / `STAGES FALHOU:`, sem a palavra `CHECK`, e a tarefa `regression` não contava nada (`stages 0 0`, `BUILD FAILED`). As linhas agora são `[AUTOTEST] STAGES CHECK PASSOU|FALHOU <nome>: <detalhe>` e o resumo é `STAGES RESUMO: N verificações passaram, M falharam`. O que o cenário verifica não mudou.
+
+`./gradlew regression -PshSuites=stages -PshPreset=cube --console=plain` (BUILD SUCCESSFUL em 2m 42s, uma rodada):
+
+```
+Regressão dos autotestes:
+  trecho           passou   falhou
+  stages               15        0
+```
+
 ---
 
 ## 5. Riscos
