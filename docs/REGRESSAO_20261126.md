@@ -222,3 +222,53 @@ Conferências:
 - A repetição do `stages` foi `./gradlew runClientTestStages -PshPreset=cube`, sozinho (`BUILD SUCCESSFUL in 1m 43s`): `grep -a -c PASSOU` = 15, `grep -a -c FALHOU` = 0.
 
 Pendência (não corrigida, tarefa só de medição): enquanto o `stages` não usar o formato `STAGES CHECK PASSOU` / `STAGES CHECK FALHOU`, ou a expressão da tarefa `regression` (`build.gradle`) não o aceitar, toda regressão que o inclua termina em `BUILD FAILED`, e a tabela não mostra o placar dele.
+
+## Parte 3b — cubo de teste no preset legado
+
+Commit medido: `93588d8` (`git rev-parse --short HEAD`).
+
+Comando (sem `-PshPreset`, ou seja, preset legado `earth`; 3 clientes em paralelo):
+
+```
+./gradlew regression -PshSuites=cubecross,cubecorner,cubefly,cubetransfer,cubeseam -PshParallel=3 --console=plain
+```
+
+Tabela final impressa pela tarefa `regression` (cópia fiel; `BUILD FAILED in 5m 53s`):
+
+```
+Regressão dos autotestes:
+  trecho           passou   falhou
+  cubecross            65        0
+  cubecorner           18        0
+  cubefly              13        0
+  cubetransfer         11        0
+  cubeseam             18        1  <- FALHOU
+```
+
+| trecho | passou | falhou | repetição sozinho (passou/falhou) | observação |
+|---|---:|---:|---|---|
+| `cubecross` | 65 | 0 | não precisou | igual à seção 15 (65/65); 1 linha `ERROR` no log (`Faixa de LOD desligada por erro de renderização`, `IllegalArgumentException: Buffer source must not be empty`), sem verificação falhada |
+| `cubecorner` | 18 | 0 | não precisou | igual à seção 15 (18/18) |
+| `cubefly` | 13 | 0 | não precisou | igual à seção 15 (13/13) |
+| `cubetransfer` | 11 | 0 | não precisou | igual à seção 15 (11/11); o `RESUMO` dele sai com o prefixo `CUBEFLY` |
+| `cubeseam` | 18 | 1 | 19 / 0 | carga (passa sozinho); sozinho é igual à seção 15 (19/19) |
+
+Linha `FALHOU` do `cubeseam` na rodada em paralelo:
+
+```
+CUBESEAM CHECK FALHOU tempo_chunk_faixa: mediana por chunk (biomas + ruído): interior 65.69 ms (biomas 32.59, ruído 33.11), faixa a ~190 blocos da aresta 111.61 ms (1.70x; biomas 33.38, ruído 78.23), canto 146.35 ms (2.23x; ruído 99.61); meta ≤ 2,0x
+```
+
+A mesma verificação na repetição sozinho (`./gradlew runClientTestCubeseam --console=plain`, `BUILD SUCCESSFUL in 2m 19s`):
+
+```
+CUBESEAM CHECK PASSOU tempo_chunk_faixa: mediana por chunk (biomas + ruído): interior 37.13 ms (biomas 16.09, ruído 21.04), faixa a ~190 blocos da aresta 44.51 ms (1.20x; biomas 16.29, ruído 28.22), canto 47.68 ms (1.28x; ruído 37.97); meta ≤ 2,0x
+```
+
+Total da parte 3b (rodada em paralelo): 125 passaram, 1 falhou. Com a repetição do `cubeseam`, os cinco trechos ficam sem falha e repetem os placares do legado da seção 15 de `docs/PLANO_CUBO_ESFERA.md`. Este é o resultado válido que faltava na parte 3; o commit medido aqui (`93588d8`) é posterior ao da parte 3 (`27933d9`).
+
+Conferências:
+
+- `grep -a -c PASSOU` e `grep -a -c FALHOU` nos `latest.log` da rodada em paralelo batem com a tabela nos 5 trechos.
+- Os 5 trechos chegaram à linha de fim do roteiro (`FIM`); nenhum ficou com "nenhuma verificação".
+- O `cubecross` levou cerca de 4 min no legado (os cerca de 18 min registrados na seção 15 são do preset `cube`).
