@@ -186,3 +186,48 @@ Chunks já salvos em mundos existentes devem ser refeitos por esse mesmo `Planet
 
 **Para quem consolidar:** Ceres e as luas de Io e Calisto não pousam hoje, e a regressão passa a acusar isso até a tag entrar. O `STATUS.md` não
 foi editado.
+
+## Tag blocks_motion_in_heightmap_no_leaves
+
+Data: 26/11/2026. Preset `cube`. **Io, Calisto e Ceres voltam a pousar.** Aplica a correção proposta na seção anterior.
+
+### O que mudou
+
+- Novo `src/main/resources/data/minecraft/tags/block/blocks_motion_in_heightmap_no_leaves.json`: `"replace": false` e a mesma lista de
+  `blocks_motion_in_heightmap.json`.
+- `BlocksMotionInHeightmapTagTest`: confere as pedras dos planetas nas duas tags e falha se as listas `values` divergirem (3 testes).
+- Bloco do mod novo que bloqueie movimento precisa entrar **nas duas** listas.
+
+### Placares
+
+`./gradlew test`: `BUILD SUCCESSFUL` (`BlocksMotionInHeightmapTagTest`: 3 testes, 0 falhas). Autotestes um por vez, uma rodada cada, sem repetição.
+"Linhas" é o `grep -c` de "PASSOU" / "FALHOU" em `run-test/<trecho>/logs/latest.log`.
+
+| trecho | linhas PASSOU / FALHOU | resumos (passaram / falharam) | resultado |
+|---|---|---|---|
+| moonsland | 26 / 2 | `MISSION` 24 / 0; `VENUSMERCURY` 2 / 2 | 4 de 4 missões; toques de 0,558 (Io), 0,563 (Europa), 0,562 (Ganimedes) e 0,568 b/t (Calisto) |
+| ceres | 14 / 0 | `MISSION` 6 / 0; `VENUSMERCURY` 8 / 0 | 1 de 1; toque 0,572 b/t (vertical 0,304, horizontal 0,484), inclinação 6,77° |
+| titanland | 6 / 0 | `MISSION` 6 / 0 | pousou |
+| enceladus | 6 / 0 | `MISSION` 6 / 0 | pousou |
+| planetcontent | 80 / 0 | `PLANETCONTENT` 78 / 0 | verde |
+
+- As 2 falhas do `moonsland` são "Júpiter acima do horizonte na plataforma" de Io (-58,31°) e Calisto (-33,71°). São de outra tarefa e foram
+  ignoradas.
+- No `ceres` e no `titanland` o log traz `chunks à frente não carregaram em 200 ticks; seguindo mesmo assim`; os dois pousaram.
+
+### `PlanetHeightmapFix` e `PlanetMapService` (só leitura, nada alterado)
+
+Conclusões de leitura do código (mod e fontes do Minecraft 26.3), **não verificadas em jogo** com um mundo salvo antes da tag.
+
+- **Chunks novos:** `PlanetChunkGenerator` chama `Heightmap.primeHeightmaps` para o `MOTION_BLOCKING_NO_LEAVES`; com a tag ele já sai certo e o
+  `PlanetHeightmapFix` não tem o que fazer.
+- **Chunks já salvos:** o heightmap é gravado no chunk (`Heightmaps`) e, na carga, o jogo usa o dado gravado; só recalcula o que falta. A tag
+  sozinha não conserta o valor antigo. O `PlanetHeightmapFix` **continua necessário** para mundos criados antes da tag.
+- **Refazer a cada carga:** antes, a reconstrução usava o mesmo predicado sem os blocos do mod, o mapa continuava no fundo e ele refazia (e
+  marcava o chunk como não salvo) em toda carga. Com a tag, a primeira carga corrige, o chunk é salvo e a condição `motion > minY + 1` passa a
+  barrar: **deixa de refazer**.
+- **Limite:** a condição olha só a coluna local (0, 0). Se o valor gravado dessa coluna já estiver acima de `minY + 1` (há nela um bloco que a
+  tag vanilla cobre, como gelo), o chunk antigo não é refeito, mesmo que outras colunas estejam erradas. Essas colunas só se corrigem quando um
+  bloco muda nelas. Não foi conferido se há chunks assim em mundos existentes.
+- **`PlanetMapService.landingY`:** lê o mesmo heightmap nos chunks prontos; com a tag recebe o chão real em chunks novos e refeitos. Nos chunks
+  do limite acima ainda pode receber um valor baixo.
