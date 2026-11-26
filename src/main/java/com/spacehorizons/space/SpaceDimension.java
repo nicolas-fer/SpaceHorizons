@@ -22,6 +22,8 @@ public final class SpaceDimension {
     public static final double Y_BIAS = 20_000.0;
     /** Maior |x| e |z| a que se teleporta uma entidade no espaço: o limite do mundo do vanilla (±29.999.984) com folga. */
     public static final double WORLD_LIMIT = 29_999_000.0;
+    /** Maior |y| a que se teleporta uma entidade no espaço: o limite vertical do vanilla (±20.000.000) com folga. */
+    public static final double HEIGHT_LIMIT = 19_999_000.0;
     /** espaço = M · local. Eixos da dimensão = base local da Terra no spawn: leste=+Z, cima=+X, norte=+Y (SpaceFrame.localBasis(EARTH,0,0)). */
     public static final double[] LOCAL_TO_SPACE = {0, 1, 0, 0, 0, 1, 1, 0, 0};   // det = +1
 
@@ -43,11 +45,15 @@ public final class SpaceDimension {
     }
 
     /**
-     * O ponto (x, z) da dimensão de espaço cabe no mundo do Minecraft (até {@link #WORLD_LIMIT})? Saturno e as luas dele não
-     * cabem: teleportar uma entidade para lá derruba o servidor, e só a nave chega (posição virtual em {@code double}).
+     * O ponto (x, y, z) da dimensão de espaço cabe no mundo do Minecraft (x e z até {@link #WORLD_LIMIT}, y até
+     * {@link #HEIGHT_LIMIT})? Teleportar uma entidade para além de x ou z (Saturno e as luas dele) derruba o servidor, e só a
+     * nave chega (posição virtual em {@code double}).
+     * <p>O y tem limite próprio, menor: o vanilla aceita só ±20.000.000 (o {@code /tp} recusa, e o pacote de movimento e a
+     * carga do NBT prendem o valor nessa faixa). Como {@code y = sx + Y_BIAS} e o referencial gira com a Terra, Júpiter,
+     * Saturno e as luas deles passam disso em parte do dia, mesmo com x e z dentro do limite.
      */
-    public static boolean insideWorldLimit(double x, double z) {
-        return Math.abs(x) <= WORLD_LIMIT && Math.abs(z) <= WORLD_LIMIT;
+    public static boolean insideWorldLimit(double x, double y, double z) {
+        return Math.abs(x) <= WORLD_LIMIT && Math.abs(y) <= HEIGHT_LIMIT && Math.abs(z) <= WORLD_LIMIT;
     }
 
     /** O nível é a dimensão de espaço (pelo tipo de dimensão, como Planets.forLevel)? Servidor e cliente respondem igual. */
