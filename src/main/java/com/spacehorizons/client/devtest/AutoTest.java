@@ -7135,9 +7135,28 @@ public final class AutoTest {
                     FlightDevtest.forget(marker);
                 }
             });
-            cmd(20, "spacehorizons goto " + name);
+            // plataforma na face voltada para Júpiter, para o planeta aparecer no céu. TravelMath.facingPoint não serve aqui (compara
+            // poses de referência de referenciais diferentes e dá sempre (0,5; 0,5)): o ponto sai da pose real no relógio do "time set" abaixo.
+            // A conta roda dentro do passo porque na montagem do cenário o WorldShape do mundo ainda não vale (sairia no mapeamento do cilindro)
+            final int[] pad = new int[2];
+            step(20, mc -> {
+                SolarSystem.Pose jupiter = SolarSystem.JUPITER.poseAt(6000);
+                double[] point = new double[3];
+                com.spacehorizons.space.SpaceFrame.fromSpace(body, 6000.0, jupiter.x(), jupiter.y(), jupiter.z(), point);
+                pad[0] = (int) Math.round(point[0]);
+                pad[1] = (int) Math.round(point[2]);
+                double[] facing = new double[2];
+                TravelMath.facingPoint(body, facing);
+                SpaceHorizons.LOGGER.info("[AutoTest] MOONSLAND {}: ponto sob Júpiter x={} z={} (facingPoint daria {} {})", name, pad[0], pad[1],
+                        f(facing[0]), f(facing[1]));
+                mc.player.connection.sendCommand("spacehorizons goto " + name + " " + pad[0] + " " + pad[1]);
+            });
             cmd(200, "time set 6000");
             fly(10);
+            step(0, mc -> SpaceHorizons.LOGGER.info("[AutoTest] MOONSLAND {}: plataforma pedida em x={} z={}, jogador em {} {} {}, Júpiter a {} graus (a pé)",
+                    name, pad[0], pad[1], f(mc.player.getX()), f(mc.player.getY()), f(mc.player.getZ()), f(SkyDiscDevtest.altitude(mc, SolarSystem.JUPITER))));
+            // o build monta em FlightDevtest.base, não onde o jogador está: a base vai junto para a coluna do goto
+            step(0, mc -> FlightDevtest.setBase(new net.minecraft.core.BlockPos(pad[0], FlightDevtest.BASE.getY(), pad[1])));
             step(10, mc -> FlightDevtest.build(mc, 'M'));
             tickerStep(10, waitFor("built_m", 300));
             thirdPerson();
@@ -7169,6 +7188,7 @@ public final class AutoTest {
             thirdPerson();
         }
         step(40, mc -> {
+            FlightDevtest.setBase(FlightDevtest.BASE);
             VenusMercuryDevtest.summary();
             MissionDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
