@@ -220,6 +220,10 @@ public final class AutoTest {
             stagesScenario();
             return;
         }
+        if ("shipwreck".equals(ONLY)) {
+            shipWreckScenario();
+            return;
+        }
         if ("shipmany".equals(ONLY)) {
             shipManyScenario();
             return;
@@ -5054,6 +5058,59 @@ public final class AutoTest {
             StagesDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
+        });
+    }
+
+    /**
+     * Batida de nave (D7): {@code -PshOnly=shipwreck}. Uma batida grande deixa caixas de destroços e uma pequena solta itens; as caixas
+     * são abertas e quebradas, com o tempo do tick e prints do local. Roteiro e conferências em {@link ShipWreckDevtest}.
+     */
+    private void shipWreckScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        // o preâmbulo congela o relógio; o voo converte a velocidade ao chão com a rotação do planeta, que precisa do relógio andando
+        cmd(5, "gamerule advance_time true");
+        step(20, mc -> ShipWreckDevtest.watch(mc, true));
+        wreckWait(0);
+        step(200, mc -> ShipWreckDevtest.drop(mc, true));
+        wreckWait(0);
+        step(20, ShipWreckDevtest::viewBoxes);
+        wreckWait(0);
+        shot(80, "wreck_1_boxes");
+        step(10, ShipWreckDevtest::open);
+        wreckWait(0);
+        shot(30, "wreck_2_open");
+        step(10, mc -> mc.gui.setScreen(null));
+        step(10, ShipWreckDevtest::breakBox);
+        wreckWait(0);
+        step(20, mc -> ShipWreckDevtest.watch(mc, false));
+        wreckWait(0);
+        step(200, mc -> ShipWreckDevtest.drop(mc, false));
+        wreckWait(0);
+        shot(40, "wreck_3_small");
+        cmd(5, "gamerule send_command_feedback true");
+        cmd(5, "gamerule show_advancement_messages true");
+        step(20, mc -> {
+            ShipWreckDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void wreckWait(int wait) {
+        tickerStep(wait, new Ticker() {
+            int n;
+
+            @Override
+            public boolean tick(Minecraft mc) {
+                if (++n > 1200) {
+                    ShipWreckDevtest.check("shipwreck: passo terminou a tempo", false, "ticks=" + n);
+                    return true;
+                }
+                return ShipWreckDevtest.done();
+            }
         });
     }
 
