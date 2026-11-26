@@ -115,3 +115,74 @@ outro lado do plano dos anéis.
   `SHIPCHECK RESUMO: 1 passaram, 0 falharam` ("SATURNRING perto visível"). Passou nas duas rodadas.
 - `runClientTestSaturnring -PshPreset=cube`: 5 `SHIPCHECK PASSOU`, 0 falhas, chegou ao `FIM` (anel de longe: Terra 1.150, Júpiter 620,
   Titã 166.794 pixels).
+
+## moonsland: quedas em Io e Calisto
+
+Data: 26/11/2026. Preset `cube`. **O placar foi corrigido; as quedas não**: a causa está num dado do jogo, fora dos arquivos desta tarefa.
+
+### Causa
+
+Falta a tag `data/minecraft/tags/block/blocks_motion_in_heightmap_no_leaves.json` no mod.
+
+- O heightmap `MOTION_BLOCKING_NO_LEAVES` conta só os blocos da tag `minecraft:blocks_motion_in_heightmap_no_leaves` (e fluidos). O vanilla
+  a preenche com `#minecraft:blocks_motion_no_leaves`.
+- O mod adiciona as rochas, areias e máquinas só em `src/main/resources/data/minecraft/tags/block/blocks_motion_in_heightmap.json`, que vale
+  para `MOTION_BLOCKING` e `OCEAN_FLOOR`.
+- Nas colunas de bloco do mod o `MOTION_BLOCKING_NO_LEAVES` fica vazio, com o chunk já pronto. Medido em Io (16003..16017, 0) com log
+  temporário: `MOTION_BLOCKING_NO_LEAVES` = -64, `WORLD_SURFACE` = 189, terreno analítico = 189.
+- `MissionDevtest.surfaceY` lê `level.getHeight(MOTION_BLOCKING_NO_LEAVES, ...)` e recebe -63: o piloto acha o chão 252 blocos abaixo do
+  real, planeja a frenagem para lá e bate no meio dela.
+- Europa e Ganimedes concluem; a explicação provável é o chão do ponto de descida ser de gelo vanilla, que está na tag (não conferido bloco a bloco).
+
+Não é a frenagem do piloto nem a espera por chunks. Na rodada final Io esperou só 18 ticks e bateu, Calisto bateu sem espera e Ganimedes
+esperou os 200 ticks (`chunks à frente não carregaram`) e pousou. O estouro de 200 ticks visto em Io em rodada antiga não é a causa.
+
+**Ceres também bate, pelo mesmo motivo** (3,85 blocos/tick, fase `MARS_DESCENT`), e o placar escondia: `MISSION RESUMO: 0 passaram, 0 falharam`.
+
+### Correção proposta (não aplicada)
+
+1. Criar `src/main/resources/data/minecraft/tags/block/blocks_motion_in_heightmap_no_leaves.json` com o mesmo conteúdo de
+   `blocks_motion_in_heightmap.json` (`"replace": false` e a mesma lista).
+2. Estender `src/test/java/com/spacehorizons/content/BlocksMotionInHeightmapTagTest.java` para conferir também a tag nova (hoje só confere a
+   primeira, por isso passou).
+
+Testada só numa worktree temporária fora do repositório: as 4 luas e Ceres concluem (placares abaixo).
+
+Outros leitores do mesmo heightmap, **efeito não verificado em jogo**: `PlanetMapService.java` (linha ~262, `level.getHeight`) e
+`PlanetHeightmapFix.java` (linha ~31: com o heightmap vazio, a condição `motion > minY + 1` não barra e ele refaz os mapas a cada carga do chunk).
+Chunks já salvos em mundos existentes devem ser refeitos por esse mesmo `PlanetHeightmapFix` depois da correção (não verificado).
+
+### O que mudou (só autoteste)
+
+- `MissionDevtest`: toda missão perdida emite `MISSION CHECK FALHOU <destino>land|trip: missão perdida` com o motivo e a fase (foguete sumiu,
+  piloto desistiu em `FAILED`, ou o jogador não estava no foguete na partida). Os pedidos de conferência de uma missão perdida não passam para a
+  seguinte.
+- `MissionDevtest.timedOut` + as quatro esperas de marco do `AutoTest`: tempo esgotado com missão em voo emite
+  `CHECK FALHOU ... missão dentro do tempo` (marco e fase), uma vez por missão.
+- `MissionPilot.failure()`: guarda a fase e o motivo da desistência.
+- Missões que concluem têm as mesmas verificações de antes. O limite de toque (1,0 bloco/tick) e a guiagem não mudaram.
+
+### Placares
+
+| trecho | código | missões concluídas | `MISSION RESUMO` |
+|---|---|---|---|
+| moonsland | base `c18ff99` | 2 de 4 (Io 5,67 e Calisto 4,95 b/t) | 12 / 0 (escondia) |
+| moonsland | `341be3b` + placar novo (entregue) | 2 de 4 (mesmas quedas) | **12 / 2** |
+| moonsland | entregue + tag proposta (temporário) | **4 de 4** (toques de 0,56 a 0,57 b/t) | 24 / 0 |
+| ceres | base `c18ff99` | 0 de 1 (3,85 b/t) | 0 / 0 (escondia) |
+| ceres | `341be3b` sem mudança | 0 de 1 (3,85 b/t) | 0 / 0 (escondia) |
+| ceres | entregue (duas rodadas iguais) | 0 de 1 | **0 / 1** |
+| ceres | entregue + tag proposta (temporário) | **1 de 1** (toque 0,597 b/t) | 6 / 0 |
+| titanland | entregue | 1 de 1 | 6 / 0 |
+
+(passaram / falharam)
+
+- A base é anterior a esta iniciativa: as quedas **não são regressão** dela.
+- No `moonsland` seguem as 2 falhas `VENUSMERCURY CHECK` de "Júpiter acima do horizonte" em Io e Calisto (seção "Júpiter no céu das luas").
+- Ceres no `VENUSMERCURY RESUMO`: 8 / 0 em todas as rodadas.
+- Tempo esgotado exercitado à força (espera de `phase_MARS_ORBIT` com 0 ticks em Io, só na worktree temporária, com a tag): saiu
+  `ioland: missão dentro do tempo ... na fase ASCENT`, a missão concluiu e o resumo foi 24 / 1.
+- `./gradlew test`: `BUILD SUCCESSFUL`.
+
+**Para quem consolidar:** Ceres e as luas de Io e Calisto não pousam hoje, e a regressão passa a acusar isso até a tag entrar. O `STATUS.md` não
+foi editado.

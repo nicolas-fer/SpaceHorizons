@@ -88,6 +88,10 @@ final class MissionDevtest {
     }
 
     private static boolean moonChecks;
+    /** Prefixo das verificações de missão perdida: o destino ({@code ioland: }, {@code venustrip: }); vazio nas missões sem destino. */
+    private static String label = "";
+    /** O tempo esgotado desta missão já virou verificação (um só por missão). */
+    private static boolean timeoutReported;
 
     /** Viagem a um destino interno sem pouso (cenário {@code venustrip}): o par do {@link Planner}, a altitude da órbita e quanto ficar nela. */
     private static @Nullable Planner tripPlanner;
@@ -230,8 +234,12 @@ final class MissionDevtest {
         server.execute(() -> {
             ServerPlayer player = server.getPlayerList().getPlayers().get(0);
             RocketEntity rocket = rocketOf(player);
+            label = moonPlanner != null ? moonPlanner.destination().planet().id().getPath() + "land: "
+                    : tripPlanner != null ? tripPlanner.destination().planet().id().getPath() + "trip: " : "";
             if (rocket == null) {
                 SpaceHorizons.LOGGER.error("{}o jogador não está no foguete", TAG);
+                check(false, label + "missão perdida", "não começou: o jogador não está no foguete");
+                dropConferences();
                 FlightDevtest.mark("failed");
                 return;
             }
@@ -268,6 +276,7 @@ final class MissionDevtest {
             lastClock = Double.NaN;
             lastPhase = from != null ? from : MissionPilot.Phase.PAD;
             current = null;
+            timeoutReported = false;
             startNanos = System.nanoTime();
             SpaceHorizons.LOGGER.info("{}PARTIDA: relógio={} massa seca={} t, Δv cheio={} b/t, empuxo={}, altura da caixa={}", TAG, SpaceClock.ticks(player.level()),
                     String.format(Locale.ROOT, "%.2f", rocket.stats().dryMassT()), String.format(Locale.ROOT, "%.2f", rocket.stats().deltaV(rocket.fuelMb())),
@@ -329,11 +338,9 @@ final class MissionDevtest {
         if (rocket == null) {
             if (p.phase() != MissionPilot.Phase.DONE && p.phase() != MissionPilot.Phase.FAILED && ticks > 5) {
                 SpaceHorizons.LOGGER.error("{}o jogador não está mais montado no foguete (fase {}, veículo={}): missão perdida", TAG, p.phase(), player.getVehicle());
-                if (tripChecks) {
-                    tripChecks = false;
-                    check(false, "missão completa (sem falha)", "o foguete sumiu na fase " + p.phase() + " (batida?), última velocidade ao chão vv="
-                            + fmt(p.landing().vertical()) + " vh=" + fmt(p.landing().horizontal()));
-                }
+                check(false, label + "missão perdida", "o foguete sumiu na fase " + p.phase() + " (batida?), última velocidade ao chão na descida vv="
+                        + fmt(p.landing().vertical()) + " vh=" + fmt(p.landing().horizontal()));
+                dropConferences();
                 FlightDevtest.mark("failed");
                 FlightDevtest.mark("end");
                 armed = false;
@@ -365,6 +372,7 @@ final class MissionDevtest {
             current = null;
             rocket.applyControl(new RocketControlPayload(0.0F, 0.0F, 0.0F, 0.0F, (byte) 0));
             if (p.phase() == MissionPilot.Phase.FAILED) {
+                check(false, label + "missão perdida", "o piloto desistiu: " + p.failure());
                 FlightDevtest.mark("failed");
             }
             if (tripChecks) {
@@ -396,10 +404,33 @@ final class MissionDevtest {
         }
     }
 
+    /**
+     * O roteiro desistiu de esperar o marco {@code marker}: com uma missão ainda em voo, o placar acusa (uma vez por missão). Sem missão em voo
+     * não faz nada (os roteiros usam as mesmas esperas para outras coisas).
+     */
+    static void timedOut(String marker) {
+        MissionPilot p = pilot;
+        if (!armed || p == null || timeoutReported) {
+            return;
+        }
+        timeoutReported = true;
+        check(false, label + "missão dentro do tempo", "tempo esgotado esperando o marco '" + marker + "' na fase " + p.phase());
+    }
+
+    /** A missão perdida não tem o que conferir ao fim: os pedidos de conferência não podem vazar para a missão seguinte. */
+    private static void dropConferences() {
+        tripChecks = false;
+        tripLand = false;
+        tripPlanner = null;
+        moonChecks = false;
+        moonPlanner = null;
+        marsLaunchTicks = -1;
+    }
+
     private static int passed;
     private static int failed;
 
-    private static void check(boolean ok, String name, String detail) {
+    private static synchronized void check(boolean ok, String name, String detail) {
         if (ok) {
             passed++;
         } else {

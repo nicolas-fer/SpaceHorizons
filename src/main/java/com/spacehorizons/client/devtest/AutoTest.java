@@ -3036,6 +3036,7 @@ public final class AutoTest {
             }
             if (++waited[0] > maxTicks) {
                 SpaceHorizons.LOGGER.error(TAG + "tempo esgotado esperando o marco '{}'", milestone);
+                MissionDevtest.timedOut(milestone);
                 return true;
             }
             return false;
@@ -3720,6 +3721,7 @@ public final class AutoTest {
             }
             if (++waited[0] > maxTicks * 20) {
                 SpaceHorizons.LOGGER.error(TAG + "tempo esgotado esperando o marco '{}'", marker);
+                MissionDevtest.timedOut(marker);
                 return true;
             }
             return false;
@@ -8851,6 +8853,7 @@ public final class AutoTest {
             }
             if (++waited[0] > maxTicks * 20) {
                 SpaceHorizons.LOGGER.error(TAG + "tempo esgotado esperando o marco '{}'", marker);
+                MissionDevtest.timedOut(marker);
                 return true;
             }
             return false;
@@ -9007,6 +9010,7 @@ public final class AutoTest {
             }
             if (++waited[0] > maxTicks * 20) {
                 SpaceHorizons.LOGGER.error(TAG + "tempo esgotado esperando o marco '{}'", marker);
+                MissionDevtest.timedOut(marker);
                 return true;
             }
             return false;
