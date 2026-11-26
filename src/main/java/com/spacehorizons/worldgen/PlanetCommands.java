@@ -1,5 +1,6 @@
 package com.spacehorizons.worldgen;
 
+import java.util.Locale;
 import java.util.Set;
 
 import com.mojang.brigadier.CommandDispatcher;
@@ -273,6 +274,9 @@ final class PlanetCommands {
                 source.sendFailure(Component.literal("Você já está no espaço; informe x y z para ir a um ponto dele"));
                 return 0;
             }
+            if (!SpaceDimension.insideWorldLimit(target.x, target.z)) {
+                return beyondWorldLimit(source, target);
+            }
             player.teleportTo(space, target.x, target.y, target.z, Set.<Relative>of(), player.getYRot(), player.getXRot(), true);
             source.sendSuccess(() -> Component.literal("Teleportado no espaço para " + describeSpace(target.x, target.y, target.z)), true);
             return 1;
@@ -286,16 +290,22 @@ final class PlanetCommands {
             source.sendFailure(Component.literal("O jogador ainda está carregando; tente de novo"));
             return 0;
         }
-        boolean ok;
         Vec3 at;
         if (target == null) {
             double[] p = new double[3];
             SpaceFrame.toSpace(from, SpaceClock.ticks(player.level()), player.getX(), player.getY(), player.getZ(), p);
             SpaceDimension.fromSpace(p[0], p[1], p[2], p);
             at = new Vec3(p[0], p[1], p[2]);
-            ok = TravelTransfers.transferToSpace(player, from);
         } else {
             at = target;
+        }
+        if (!SpaceDimension.insideWorldLimit(at.x, at.z)) {
+            return beyondWorldLimit(source, at);
+        }
+        boolean ok;
+        if (target == null) {
+            ok = TravelTransfers.transferToSpace(player, from);
+        } else {
             ok = TravelTransfers.transfer(player, new BodyTransfer(null, target.x, target.y, target.z, 0.0, 0.0, 0.0,
                     player.getYRot(), player.getXRot()), space);
         }
@@ -305,6 +315,14 @@ final class PlanetCommands {
         }
         source.sendSuccess(() -> Component.literal("No espaço em " + describeSpace(at.x, at.y, at.z)), true);
         return 1;
+    }
+
+    /** Recusa o {@code goto space} para um ponto que o mundo não aceita ({@link SpaceDimension#insideWorldLimit}). */
+    private static int beyondWorldLimit(CommandSourceStack source, Vec3 at) {
+        source.sendFailure(Component.literal(String.format(Locale.ROOT,
+                "O ponto (%.1f, %.1f, %.1f) fica além do limite do mundo (±29.999.984): só a nave chega a Saturno e às luas dele",
+                at.x, at.y, at.z)));
+        return 0;
     }
 
     /** Ponto da dimensão de espaço e o corpo mais próximo dele, para a mensagem do comando. */

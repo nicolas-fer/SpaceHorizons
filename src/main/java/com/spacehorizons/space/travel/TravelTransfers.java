@@ -60,9 +60,13 @@ public final class TravelTransfers {
 
     /**
      * Teleporta o jogador para a dimensão do alvo sem tela de carregamento no cliente. Devolve false se o teleporte
-     * foi cancelado (evento do NeoForge) ou não pôde ser feito.
+     * foi cancelado (evento do NeoForge) ou não pôde ser feito, inclusive um ponto do espaço além do limite do mundo
+     * ({@link SpaceDimension#insideWorldLimit}).
      */
     public static boolean transfer(ServerPlayer player, BodyTransfer transfer, ServerLevel toLevel) {
+        if (SpaceDimension.is(toLevel) && !SpaceDimension.insideWorldLimit(transfer.x(), transfer.z())) {
+            return false;
+        }
         // o aviso vai na mesma conexão e chega antes do pacote de respawn
         PacketDistributor.sendToPlayer(player, new TravelTransferPayload(transfer.x(), transfer.y(), transfer.z(), transfer.yRot(), transfer.xRot()));
         TeleportTransition transition = new TeleportTransition(
@@ -78,7 +82,7 @@ public final class TravelTransfers {
     /**
      * Leva o jogador do planeta {@code from} para a dimensão de espaço aberto, sem tela de carregamento, no mesmo ponto do
      * espaço e com a mesma velocidade e olhar (ver {@link BodyTransfer#toSpace}). Devolve false se o mundo não tem a
-     * dimensão de espaço ou o teleporte foi recusado.
+     * dimensão de espaço, o ponto fica além do limite do mundo ou o teleporte foi recusado.
      */
     public static boolean transferToSpace(ServerPlayer player, SolarSystem.Body from) {
         ServerLevel space = findSpace(player.level().getServer());
