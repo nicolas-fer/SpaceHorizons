@@ -110,6 +110,8 @@ final class ShipAscentDevtest {
     private static double freezeAltitude = Double.NaN;
     private static double freezeSpeed = Double.NaN;
     private static double freezeFuel = Double.NaN;
+    /** O acelerador da entidade no instante da troca: o voo virtual tem que chegar com o mesmo. */
+    private static double freezeThrottle = Double.NaN;
     /** O piloto de missão (virada de gravidade, {@link MissionPilot}) que sobe a nave até a troca. */
     private static MissionPilot pilot;
     /** Acelerador máximo da subida: a nave de teste tem que chegar à altitude de saída em órbita ligada, não em fuga. */
@@ -129,9 +131,12 @@ final class ShipAscentDevtest {
     static final double PERI_MARGIN = 300.0;
     /** Periapse alvo da circularização no voo virtual (altitude sobre a superfície): acima da altura de entrada, para não reentrar. */
     static final double PERI_TARGET = Zones.enterAltitude(SolarSystem.EARTH.planet()) + PERI_MARGIN;
-    /** Apoapse alvo da re-aceleração no estaleiro após a troca antecipada (blocos de altitude). */
-    static final double REIGNITE_APO_TARGET = 8_500.0;
-    private static boolean reigniteDone;
+    /** Apoapse alvo da queima no estaleiro após a troca antecipada (blocos de altitude). */
+    static final double RAISE_APO_TARGET = 8_500.0;
+    private static boolean apoRaised;
+    /** Ticks entre o "X" do piloto (corte pela tecla, no cliente) e o piloto de teste do servidor assumir, para o pacote do corte chegar. */
+    static final int CUT_WAIT_TICKS = 10;
+    private static int cutWait;
     /** Ticks de fase: a circularização vira falha se o prógrado ou a queima não fecharem neste prazo. */
     static final int CIRC_TIMEOUT = 20_000;
     /** Teto da queima (ticks): a queima para aqui mesmo sem a órbita fechar. */
@@ -183,6 +188,10 @@ final class ShipAscentDevtest {
     /** A entidade da nave montada no chão (null antes da montagem). */
     static RocketEntity shipEntity() {
         return ship;
+    }
+
+    private static boolean sameThrottle(double throttle) {
+        return freezeThrottle > 0.0 && Math.abs(throttle - freezeThrottle) < 1.0e-6;
     }
 
     private static String f(double v) {
@@ -290,8 +299,21 @@ final class ShipAscentDevtest {
                 }
                 return;
             }
-            if (!reigniteDone) {
-                reignite(server);
+            if (cutWait < CUT_WAIT_TICKS) {
+                // o piloto corta quando quer: aperta o X de verdade (o cliente zera a alavanca dele), senão o batimento do cliente seguiria
+                // mandando o acelerador da subida por cima do piloto de teste do servidor
+                if (cutWait++ == 0 && !STANDING) {
+                    Minecraft.getInstance().execute(() -> CockpitDevtest.click(com.spacehorizons.client.rocket.RocketKeys.CUT_THROTTLE));
+                }
+                if (cutWait == CUT_WAIT_TICKS && !STANDING) {
+                    ShipFlightTicker.Live live = tradeRec == null ? null : ShipFlightTicker.live(tradeRec.id());
+                    SpaceHorizons.LOGGER.info("{}CORTE: acelerador do voo virtual {} ticks depois do X do piloto: {}", TAG, CUT_WAIT_TICKS,
+                            live == null ? "sem voo" : f(live.state().throttle()));
+                }
+                return;
+            }
+            if (!apoRaised) {
+                raiseApoapsis(server);
                 return;
             }
             circularize(server);
@@ -346,6 +368,7 @@ final class ShipAscentDevtest {
             freezeAltitude = altitudeOf(at);
             freezeSpeed = at.v().length();
             freezeFuel = ship.fuelMb();
+            freezeThrottle = ship.flight().snapshot().throttle();
             check("cruzou a altitude de saída: a conversão começou (" + f(freezeAltitude) + " blocos)",
                     freezeAltitude >= ZoneSwitch.leaveHeight(SolarSystem.EARTH.planet()), "altitude " + f(freezeAltitude));
             SpaceHorizons.LOGGER.info("{}ESTAVEL: entidade congelada, altitude {} blocos, velocidade {} b/t, piloto sentado: {}", TAG, f(freezeAltitude),
@@ -377,8 +400,8 @@ final class ShipAscentDevtest {
     }
 
     /**
-     * A conferência de estabilidade, {@link #SETTLE_TICKS} ticks depois da troca: os mB dos tanques continuam iguais aos do instante da troca
-     * (a nave parada não gasta combustível) e o acelerador do voo virtual segue em 0.
+     * A conferência de estabilidade, {@link #SETTLE_TICKS} ticks depois da troca: o acelerador do voo virtual segue igual ao da subida (com o
+     * piloto sentado, mesmo depois dos pacotes do cliente dele) e o motor gasta: os tanques baixam e acompanham o combustível do voo.
      */
     private static void settle(MinecraftServer server) {
         if (tradeRec == null) {
@@ -390,11 +413,17 @@ final class ShipAscentDevtest {
             return;
         }
         int[] now = tanksMb(yard, tradeRec.box());
-        check("mB dos tanques iguais " + SETTLE_TICKS + " ticks depois da troca (" + tradeTankMb + " mB no instante)", now[1] == tradeTankMb,
-                "agora " + now[1] + " mB em " + now[0] + " tanques");
         ShipFlightTicker.Live live = ShipFlightTicker.live(tradeRec.id());
-        check("acelerador 0 no voo virtual " + SETTLE_TICKS + " ticks depois da troca", live != null && live.state().throttle() == 0.0,
-                live == null ? "sem voo" : "acelerador " + f(live.state().throttle()));
+        // os tanques são acertados a cada 10 ticks: podem estar até um intervalo atrás do voo (folga de 15% do gasto)
+        double fuel = live == null ? Double.NaN : live.state().orbit().fuelMb();
+        double spent = tradeTankMb - fuel;
+        check("o motor gasta: tanques abaixo do instante da troca (" + tradeTankMb + " mB) " + SETTLE_TICKS + " ticks depois e junto com o voo",
+                live != null && spent > 0.0 && now[1] < tradeTankMb && Math.abs(now[1] - fuel) <= 0.15 * spent + 1.0,
+                "agora " + now[1] + " mB em " + now[0] + " tanques, no voo " + f(fuel) + " mB");
+        int packets = live == null ? 0 : live.control().packets();
+        check("acelerador igual ao da subida no voo virtual " + SETTLE_TICKS + " ticks depois da troca",
+                live != null && sameThrottle(live.state().throttle()) && (STANDING || packets > 0),
+                live == null ? "sem voo" : "acelerador " + f(live.state().throttle()) + ", na subida " + f(freezeThrottle) + ", pacotes do piloto " + packets);
         // o assento do piloto na ponte não tem bloco de assento embaixo: antes ele sumia em 5 ticks e o piloto ficava em pé (a descida recusava)
         var players = server.getPlayerList().getPlayers();
         if (STANDING) {
@@ -492,8 +521,8 @@ final class ShipAscentDevtest {
         if (live == null) {
             return;
         }
-        check("acelerador 0 no voo virtual logo após a troca (o piloto religa se quiser)", live.state().throttle() == 0.0,
-                "acelerador " + f(live.state().throttle()));
+        check("acelerador igual ao da subida no voo virtual logo após a troca (o piloto corta quando quiser)", sameThrottle(live.state().throttle()),
+                "acelerador " + f(live.state().throttle()) + ", na subida " + f(freezeThrottle));
         double alt = altitudeOf(live.state().orbit());
         double speed = live.state().orbit().v().length();
         // o tick do job e os ticks de voo até a conferência andam a nave: a tolerância da altitude são 2 ticks de deslocamento na velocidade da troca
@@ -512,13 +541,14 @@ final class ShipAscentDevtest {
     }
 
     /**
-     * Re-acelera no voo virtual do estaleiro após a troca antecipada, usando a lei de {@link HorizontalBurn} com {@link #ASCENT_THROTTLE}
-     * até o apoapse alcançar {@link #REIGNITE_APO_TARGET} blocos de altitude, para que a circularização feche acima da entrada.
+     * Continua a queima no voo virtual do estaleiro após a troca antecipada, usando a lei de {@link HorizontalBurn} com {@link #ASCENT_THROTTLE}
+     * até o apoapse alcançar {@link #RAISE_APO_TARGET} blocos de altitude, para que a circularização feche acima da entrada. O motor já chega
+     * ligado; este passo fica porque é ele que aponta a proa e corta no alvo (o papel do piloto), não para religar.
      */
-    private static void reignite(MinecraftServer server) {
+    private static void raiseApoapsis(MinecraftServer server) {
         ShipFlightTicker.Live live = tradeRec == null ? null : ShipFlightTicker.live(tradeRec.id());
         if (live == null) {
-            reigniteDone = true;
+            apoRaised = true;
             return;
         }
         int id = tradeRec.id();
@@ -527,16 +557,16 @@ final class ShipAscentDevtest {
         Orbit o = Orbit.of(st, clock);
         double radius = st.body().planet().radius();
         double apoAlt = o.bound() ? o.apoapsis() - radius : Double.POSITIVE_INFINITY;
-        if (o.bound() && apoAlt >= REIGNITE_APO_TARGET) {
+        if (o.bound() && apoAlt >= RAISE_APO_TARGET) {
             ShipFlightTicker.applyControl(id, new RocketControlPayload(0.0F, 0.0F, 0.0F, 0.0F, (byte) 0),
                     server.overworld().getGameTime(), true);
-            reigniteDone = true;
-            SpaceHorizons.LOGGER.info("{}REIGNITE concluído: apoapse {} blocos de altitude, v {} b/t",
+            apoRaised = true;
+            SpaceHorizons.LOGGER.info("{}APOAPSE no alvo: apoapse {} blocos de altitude, v {} b/t",
                     TAG, f(apoAlt), f(st.v().length()));
             return;
         }
         if (st.fuelMb() <= 0.0) {
-            reigniteDone = true;
+            apoRaised = true;
             return;
         }
         AttitudeMath.SasMode sas = live.state().sas();

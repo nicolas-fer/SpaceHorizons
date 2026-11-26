@@ -74,7 +74,7 @@ Linha do tempo de uma nave: **chão (blocos) → montagem (entidade) → subida 
    - aloca a célula (2.3) e **escreve os blocos do retrato** no `shipyard` com a mesma rotina de reposição do foguete (dois passes: sólidos, presos), sem rotacionar (a atitude inercial vira atitude do céu, ver 4.2);
    - repõe block entities com NBT (baús, tanques) e **cada** `RocketFuelTankBlockEntity` mantém seu `mB`;
    - reposiciona cada passageiro e entidade de bordo: `local = R⁻¹(rocketAttitudeLocal) · (pos − pivô)` + âncora → posição no estaleiro (`shipyardPos`); a vista do jogador mantém a mesma orientação *relativa à nave* (yaw/pitch relativos à ponte). Uma transferência por `TravelTransferPayload` (existente) sem tela de carregamento;
-   - estado orbital: o `FlightState` da entidade vira o `ShipRecord.flight`; a entidade é removida;
+   - estado orbital: o `FlightState` da entidade vira o `ShipRecord.flight`, **com o mesmo acelerador da subida** (decisão do usuário, 26/11/2026: o piloto corta quando quiser); a entidade é removida;
    - **fluidos e redstone**: fluidos em blocos (água, lava) ficam como estão (são blocos); o ticket de líquidos é agendado normalmente. Redstone: sinal permanece (blocos reais); sinais ligados no instante da conversão podem piscar um tick (aceito; o `UPDATE_SUPPRESS_DROPS` + um passe final de `markAndNotifyBlock` já usados no foguete mitigam). Tanques e baús guardam o inventário no NBT (testado com cada block entity no autoteste, como pede o plano de sobrevivência).
 3. Os jogadores **fora** da nave nesse instante (que não estavam sentados): são EVA (3.5).
 
@@ -367,10 +367,18 @@ Autotestes (estilo `AutoTest`, cenários com `-PshOnly=`): `ship` (fase 1: cria 
 - **Estado de voo.** `ShipAscent.flightState` copia o `FlightState` (posição e velocidade inerciais, o mesmo referencial do voo virtual da fase 1), a atitude de estilo foguete, o spin, o SAS e o acelerador do instante da troca. `ShipFlightTicker.startWith` liga o voo virtual com esse estado e o censo do estaleiro, em vez da órbita de teste.
 - **Piloto.** Ao cruzar, o piloto da subida vai para a ponte (`ShipSpots.nearCockpit`) e senta num assento invisível (`ShipAscent.sitPilot`), que é o que `ShipPilots.pilotOf` procura. Os outros passageiros ficam em pé, como no S3.
 - **Reuso.** `RocketToYardJob` continua fazendo a conversão (blocos, NBT, mB, romaneio, perdas). O overload sem estado (`flight == null`) é o da conversão de teste do S3, sem mudança de comportamento.
-- **Testes.** `ShipAscentTest` (2 casos): o gatilho dispara uma vez só e só para nave voando; o estado de voo copia posição, velocidade, atitude, spin e acelerador sem mudar de referencial.
+- **Testes.** `ShipAscentTest`: o gatilho dispara uma vez só e só para nave voando; o estado de voo copia posição, velocidade, atitude, spin e acelerador (0, meio e cheio) sem mudar de referencial.
 
-**Acelerador e SAS na troca.** O voo virtual começa com o acelerador em 0 (decisão de produto: a subida não continua queimando sozinha no
-estaleiro; o piloto religa se quiser). Os mB dos tanques ficam iguais aos da entidade no instante da troca e continuam iguais 100 ticks depois.
+**Acelerador e SAS na troca** (decisão do usuário, 26/11/2026; substitui a anterior, de chegar com o acelerador em 0). A nave chega ao
+estaleiro com o MESMO acelerador da subida e o piloto corta (X) quando quiser: com a saída a 1.500 de altura, chegar sem empuxo deixava só
+~28 s para religar antes de cair de volta (docs/PLANO_LOD_PROPRIO.md, item 3b).
+
+- **Cliente.** A alavanca do piloto no assento novo começa no acelerador do estado da nave; se o assento chega antes do primeiro estado,
+  `ShipPilot` não manda comando até ele chegar (teto de 40 ticks, para a nave sem voo), senão o primeiro pacote zeraria o motor.
+- **Sem piloto no assento** vale a regra de `ShipControlState`: os giros caem depois de 20 ticks e o motor é cortado depois de 600 (30 s).
+- **Durante o job** (entidade → blocos) a entidade fica congelada: sem empuxo, sem gravidade, sem gasto; o voo virtual parte do estado do
+  instante da troca no mesmo tick em que o job termina. Um comando dado nessa janela se perde.
+- **Combustível.** Os mB dos tanques são iguais aos da entidade no instante da troca e baixam daí em diante enquanto o motor estiver ligado.
 
 **SAS horizontal** (`AttitudeMath.SasMode.HORIZONTAL`, no fim do enum para não mudar os números já gravados; ciclo da tecla T: desligado →
 estabilizar → prógrado → retrógrado → horizontal). O nariz vai para a horizontal local no sentido do movimento (`v − (v·û)û`, com `û` radial
@@ -379,7 +387,7 @@ nave (`ShipFlight`). É o modo de circularizar: o prógrado, numa queima longa l
 
 **Autoteste `shipascent`** (19 verificações, 0 falhas sozinho; 22 na regressão): a nave de teste tem uma coluna extra de tanques (59 blocos,
 32 tanques). A conversão começa em ~5.000 blocos; no estaleiro: blocos, baú e mB iguais, coluna formada, entidade removida, piloto sentado na
-ponte, voo virtual ligado com acelerador 0 e estado coerente com a entidade. Depois, a circularização no voo virtual, com o SAS horizontal e o
+ponte, voo virtual ligado com o acelerador da subida (desde 26/11/2026; antes, 0) e estado coerente com a entidade. Depois, a circularização no voo virtual, com o SAS horizontal e o
 acelerador cheio a partir de metade da duração estimada antes do apoastro, até a periapse passar da altitude de entrada + 300 blocos:
 
 | | apoapse (altitude) | periapse (altitude) | velocidade |

@@ -44,6 +44,10 @@ public final class ShipPilot {
     private static @Nullable RocketControlPayload lastSent;
     private static @Nullable RocketControlPayload lastFlagged;
     private static int sentCount;
+    /** Teto da espera pelo estado da nave: uma nave sem voo nunca manda estado, e o piloto precisa poder levantar. */
+    private static final int SYNC_WAIT_TICKS = 40;
+    /** Ticks que ainda se espera o primeiro estado da nave antes de mandar qualquer comando (0: não está esperando). */
+    private static int syncWait;
 
     private ShipPilot() {
     }
@@ -121,6 +125,17 @@ public final class ShipPilot {
             wasPiloting = true;
             onBoard(mc, player);
         }
+        if (syncWait > 0) {
+            // o assento pode chegar antes do estado da nave (a troca para o estaleiro): mandar agora zeraria o acelerador que ela tem.
+            // Sem amostrar as teclas, os cliques ficam na fila para o primeiro tick depois da espera.
+            ShipStatePayload state = ShipRenderClient.latest();
+            if (state == null) {
+                syncWait--;
+                return;
+            }
+            LINK.reset(state.throttle());
+            syncWait = 0;
+        }
         boolean screenOpen = mc.gui.screen() != null;
         RocketControlLink.Keys keys = screenOpen ? RocketControlLink.Keys.NONE : sampleKeys();
         RocketControlPayload payload = LINK.tick(keys);
@@ -176,10 +191,11 @@ public final class ShipPilot {
         }
     }
 
-    /** Primeiro tick sentado: o acelerador começa no valor da nave e a ajuda aparece (uma vez). */
+    /** Primeiro tick sentado: o acelerador começa no valor da nave (ou espera o estado dela chegar) e a ajuda aparece (uma vez). */
     private static void onBoard(Minecraft mc, LocalPlayer player) {
         ShipStatePayload state = ShipRenderClient.latest();
         LINK.reset(state != null ? state.throttle() : 0.0F);
+        syncWait = state != null ? 0 : SYNC_WAIT_TICKS;
         WATCH.reset();
         for (KeyMapping key : RocketKeys.ALL) {
             consumeClick(key);

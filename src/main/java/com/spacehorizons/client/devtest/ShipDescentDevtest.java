@@ -406,6 +406,33 @@ final class ShipDescentDevtest {
     /** Confere a descida: uma vez, fora do registro, entidade na overworld, piloto sentado, caixa vazia e retrato igual à foto. */
     /** O piloto da descida (fase EARTH_ENTRY da missão): aponta o motor contra a velocidade da superfície e pousa a nave no motor. */
     private static MissionPilot descentPilot;
+
+    /**
+     * A altura do chão para o piloto da descida: o ponto mais alto até 48 blocos para os lados na linha do voo (o piloto ainda anda em x
+     * perto do chão, e olhar só a coluna de baixo o fazia bater na encosta). Onde o chunk ainda não chegou (a Terra devolve NaN e o piloto
+     * suporia o nível do mar), vale a altura que o gerador de terreno vai produzir ali.
+     */
+    private static double groundY(com.spacehorizons.space.SolarSystem.Body body, double x, double z) {
+        double highest = columnY(body, x, z);
+        for (int off = 12; off <= 48; off += 12) {
+            highest = Math.max(highest, Math.max(columnY(body, x - off, z), columnY(body, x + off, z)));
+        }
+        return highest;
+    }
+
+    private static double columnY(com.spacehorizons.space.SolarSystem.Body body, double x, double z) {
+        double known = MissionDevtest.surfaceY(body, x, z);
+        if (!Double.isNaN(known)) {
+            return known;
+        }
+        MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        ServerLevel level = server == null ? null : com.spacehorizons.space.travel.TravelTransfers.findLevel(server, body.planet());
+        if (level == null) {
+            return known;
+        }
+        return level.getChunkSource().getGenerator().getBaseHeight((int) Math.floor(x), (int) Math.floor(z),
+                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, level, level.getChunkSource().randomState());
+    }
     private static RocketEntity pilotShip;
     private static boolean pilotRegistered;
     private static boolean pilotStarted;
@@ -426,7 +453,7 @@ final class ShipDescentDevtest {
         firstSeenDeviation = Math.hypot(ship.getX() - expectedX, ship.getZ() - expectedZ);
         firstSeenY = ship.getY();
         pilotLastClock = Double.NaN;
-        descentPilot = MissionPilot.earthEntry(ship.stats(), ship.portrait().sizeY / 2.0, MissionDevtest::surfaceY,
+        descentPilot = MissionPilot.earthEntry(ship.stats(), ship.portrait().sizeY / 2.0, ShipDescentDevtest::groundY,
                 line -> SpaceHorizons.LOGGER.info("[AUTOTEST] SHIPDESCENT piloto: {}", line));
         if (!pilotRegistered) {
             pilotRegistered = true;
