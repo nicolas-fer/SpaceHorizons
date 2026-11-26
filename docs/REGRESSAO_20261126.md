@@ -106,3 +106,63 @@ Conferências feitas nos logs (`run-test/<trecho>/logs/latest.log`):
 - `grep -a -c PASSOU` bate com a tabela nos 13 trechos e `grep -a -c FALHOU` dá 0 em todos.
 - Nenhum trecho ficou com "nenhuma verificação"; por isso não houve repetição isolada.
 - Os 13 trechos chegaram à linha de fim do roteiro (`FIM`), sem linha de tempo esgotado no `[AUTOTEST]`.
+
+## Parte 3
+
+Commit da ponta: `27933d9`.
+
+Comando (preset `cube`, 3 clientes em paralelo):
+
+```
+./gradlew regression -PshSuites=venusmercury,venusland,mercuryland,suitheat,pilotsky,cubecross,cubecorner,cubefly,cubetransfer,cubeseam,cubeworld,cubemap,jupitertrip -PshPreset=cube -PshParallel=3 --console=plain
+```
+
+Tabela final impressa pela tarefa `regression` (cópia fiel; `BUILD FAILED in 28m 1s`):
+
+```
+Regressão dos autotestes:
+  trecho           passou   falhou
+  venusmercury         35        0
+  venusland            14        0
+  mercuryland          13        1  <- FALHOU
+  suitheat             10        0
+  pilotsky             16        0
+  cubecross             7       22  <- FALHOU
+  cubecorner            9        9  <- FALHOU
+  cubefly               3        2  <- FALHOU
+  cubetransfer          8        3  <- FALHOU
+  cubeseam              1        1  <- FALHOU
+  cubeworld            61        0
+  cubemap               8        0
+  jupitertrip          11        0
+```
+
+| trecho | passou | falhou | repetição sozinho (passou/falhou) | observação |
+|---|---:|---:|---|---|
+| `venusmercury` | 35 | 0 | não precisou | — |
+| `venusland` | 14 | 0 | não precisou | — |
+| `mercuryland` | 13 | 1 | 14 / 0 | carga (passa sozinho), mas no limite de ±25%: o tempo real quase não muda entre as rodadas, o que muda é o plano. Em paralelo: "tempo da injeção à captura contra o Planner: real 106918 ticks, plano 84678" (+26,3%); sozinho: real 107591, plano 88119 (+22,1%) |
+| `suitheat` | 10 | 0 | não precisou | — |
+| `pilotsky` | 16 | 0 | não precisou | — |
+| `cubecross` | 7 | 22 | **não repetido** (falta de tempo) | falha esperada no preset `cube` (ver abaixo): `dim=minecraft:overworld`, gravidade 0,08, pé em y=43,62 (chão 123), nenhuma travessia |
+| `cubecorner` | 9 | 9 | 9 / 9 | falha esperada no preset `cube`; repete sozinho (não é carga): `dim=minecraft:overworld`, gravidade 0,08, pé fora do chão (y=37,00; sozinho 38,56; chão 123), 4 `fantasma_*`, 0 travessias, laço A→B→C→A vazio |
+| `cubefly` | 3 | 2 | 3 / 2 | falha igual sozinho (não é carga): `cruzamento_do_foguete` travessias=0; `ceu_no_cruzamento` sem travessia (amostras=910; sozinho 911) |
+| `cubetransfer` | 8 | 3 | 8 / 3 | falha igual sozinho (não é carga): `goto_space_*_mesmo_ponto` com distância no referencial do corpo de 7.893.126 blocos (face 0) e 7.768.886 (polo e canto), limite 16; sozinho 7.893.132 e 7.768.892; saída em y≈41 a 44 |
+| `cubeseam` | 1 | 1 | 1 / 1 | falha esperada no preset `cube`; repete sozinho: `dimensao: dim=minecraft:overworld`; além disso 12 linhas `ERROR` "passo N falhou" ("falha ao consultar o servidor"), nas duas rodadas, então o resto do trecho não chega a verificar nada |
+| `cubeworld` | 61 | 0 | não precisou | 20 linhas `ERROR` do vanilla (`Unprimed heightmap: OCEAN_FLOOR_WG`), sem verificação falhada |
+| `cubemap` | 8 | 0 | não precisou | — |
+| `jupitertrip` | 11 | 0 | não precisou | — |
+
+Total da parte 3 (rodada em paralelo): 196 passaram, 38 falharam; 7 trechos sem falha e 6 com falha.
+
+Sobre os cinco trechos `cube*` com falha:
+
+- Eles usam as dimensões de teste `cubetest` e `cubetest_earth`, que continuam só no world preset `earth.json` (o `cube.json` não as tem). `docs/PLANO_CUBO_ESFERA.md` (seção 15) e o `STATUS.md` registram que esses trechos rodam **só no legado** e que no preset `cube` falham por desenho. O comando desta parte força `-PshPreset=cube` em todos.
+- `cubecross` (7 de 29) e `cubecorner` (9 de 18) repetem os placares registrados na seção 15 para o preset `cube`. O `cubefly` deu 3 / 2 aqui, e a seção 15 cita 0 / 5.
+- Esta parte **não mediu** os cinco no preset legado, onde eles valem como regressão. Portanto não há resultado válido deles para o commit `27933d9`; falta rodar `cubecross`, `cubecorner`, `cubefly`, `cubetransfer` e `cubeseam` sem `-PshPreset=cube`.
+
+Conferências:
+
+- `grep -a -c PASSOU` e `grep -a -c FALHOU` batem com a tabela nos 6 trechos com falha e nos 7 verdes.
+- Os 13 trechos chegaram à linha de fim do roteiro, sem relatório de crash nem tempo esgotado no `[AUTOTEST]`; nenhum ficou com "nenhuma verificação".
+- Cada repetição foi um `./gradlew runClientTest<Trecho> -PshPreset=cube` por vez, sem outro cliente desta worktree. O `cubecross` ficou de fora porque leva cerca de 18 min e passaria do limite de 50 min da tarefa.
