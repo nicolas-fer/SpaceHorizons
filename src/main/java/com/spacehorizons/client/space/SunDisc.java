@@ -79,7 +79,7 @@ public final class SunDisc {
         }
         Matrix4f modelView = new Matrix4f().translation(center).scale(center.length() * SpaceSun.sunScale());
         GpuBufferSlice dynamicTransforms =
-                RenderSystem.getDynamicUniforms().writeTransform(modelView, new Vector4f(1.0F, 1.0F, 1.0F, rainBrightness));
+                RenderSystem.getDynamicUniforms().writeTransform(modelView, new Vector4f(1.0F, 1.0F, 1.0F, rainBrightness * SpaceSun.sunOpacity()));
         renderPass.pushDebugGroup(() -> "Sun disc");
         renderPass.setPipeline(pipeline);
         RenderSystem.bindDefaultUniforms(renderPass);

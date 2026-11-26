@@ -447,6 +447,10 @@ public final class AutoTest {
             moonsLandScenario();
             return;
         }
+        if ("eclipse".equals(ONLY)) {
+            eclipseScenario();
+            return;
+        }
         if ("ceres".equals(ONLY)) {
             ceresScenario();
             return;
@@ -7219,6 +7223,95 @@ public final class AutoTest {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    /**
+     * Eclipses de Júpiter em Io ({@code -PshOnly=eclipse}, K2 e K3): o relógio parado antes, na penumbra, na umbra e depois; ver
+     * {@link EclipseDevtest}.
+     */
+    private void eclipseScenario() {
+        step(0, mc -> EclipseDevtest.reset());
+        cmd(20, "gamerule advance_time false");
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "gamemode creative");
+        cmd(5, "time set 6000");
+        cmd(20, "spacehorizons goto io");
+        step(300, EclipseDevtest::computeTimes);
+        step(5, EclipseDevtest::gotoSunnySide);
+        step(400, mc -> { });
+        fly(1);
+        step(20, mc -> {
+            mc.player.getAbilities().flying = false;
+            mc.player.onUpdateAbilities();
+        });
+        step(5, mc -> {
+            if (!mc.gui.hud.isHidden()) {
+                mc.gui.hud.toggle();
+            }
+            EclipseDevtest.placePanel(mc);
+        });
+
+        eclipsePhase("before");
+        step(5, EclipseDevtest::checkSunBefore);
+        eclipseGround("before");
+        eclipsePanel("antes", true);
+
+        eclipsePhase("penumbra");
+        step(5, mc -> EclipseDevtest.logSunPixels(mc, "eclipse_penumbra"));
+        eclipseGround("penumbra");
+
+        // a borda da umbra: o sol do cálculo acabou de sumir, mas o disco desenhado é maior e sobraria além de Júpiter
+        eclipsePhase("edge");
+        step(5, mc -> EclipseDevtest.checkSunHidden(mc, "eclipse_edge"));
+
+        eclipsePhase("umbra");
+        step(5, mc -> EclipseDevtest.checkSunHidden(mc, "eclipse_umbra"));
+        eclipseGround("umbra");
+        step(5, EclipseDevtest::checkGround);
+        eclipsePanel("zero_na_umbra", false);
+
+        eclipsePhase("after");
+        step(5, EclipseDevtest::checkSunBack);
+        eclipsePanel("volta_depois", true);
+
+        step(40, mc -> {
+            if (mc.gui.hud.isHidden()) {
+                mc.gui.hud.toggle();
+            }
+            EclipseDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    /** Um instante do eclipse: acerta o relógio, mira o sol e salva o print {@code eclipse_<fase>}. */
+    private void eclipsePhase(String phase) {
+        step(5, mc -> EclipseDevtest.setTime(mc, phase));
+        step(40, mc -> {
+            EclipseDevtest.lookAtSun(mc);
+            EclipseDevtest.forgetShot(mc, "eclipse_" + phase);
+        });
+        step(40, mc -> {
+            EclipseDevtest.logSky(mc, phase);
+            grab(mc, "eclipse_" + phase);
+        });
+        step(40, mc -> { });
+    }
+
+    private void eclipseGround(String phase) {
+        step(0, mc -> {
+            EclipseDevtest.lookAtGround(mc);
+            EclipseDevtest.forgetShot(mc, "eclipse_chao_" + phase);
+        });
+        step(40, mc -> grab(mc, "eclipse_chao_" + phase));
+        step(40, mc -> EclipseDevtest.measureGround(mc, phase));
+    }
+
+    /** Mede o que o painel e a bateria ganham em 200 ticks (o painel já releu o rendimento desde o último "time set"). */
+    private void eclipsePanel(String phase, boolean generating) {
+        step(5, EclipseDevtest::markEnergy);
+        step(200, mc -> EclipseDevtest.checkPanel(mc, phase, generating));
     }
 
     /** O salto em Ceres: a altura máxima fica no teto (D14), com a gravidade real. */
