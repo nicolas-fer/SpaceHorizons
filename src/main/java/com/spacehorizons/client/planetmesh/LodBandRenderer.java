@@ -93,7 +93,7 @@ final class LodBandRenderer {
     private @Nullable Mesh mesh;
     private @Nullable GpuBuffer ubo;
     private @Nullable GpuBuffer indexBuffer;
-    private boolean disabled;
+    private final LodBandGuard guard = new LodBandGuard();
     private long frame;
     private long lastBuildStart;
     private int pending;
@@ -124,6 +124,7 @@ final class LodBandRenderer {
             ubo.close();
             ubo = null;
         }
+        guard.clear();
     }
 
     /** Só autoteste. */
@@ -133,13 +134,14 @@ final class LodBandRenderer {
     }
 
     void render(LevelRenderState state) {
-        if (disabled) {
+        // desligada por erro só no mundo em que ele aconteceu: outra dimensão tenta de novo
+        if (guard.blocked(Minecraft.getInstance().level)) {
             return;
         }
         try {
             renderInternal(state);
         } catch (Throwable t) {
-            disabled = true;
+            guard.trip();
             SpaceHorizons.LOGGER.error("Faixa de LOD desligada por erro de renderização", t);
         }
     }
@@ -189,6 +191,9 @@ final class LodBandRenderer {
         try {
             LodBandBuilder.Request request = built.request();
             pending = built.pending();
+            if (!LodBandGuard.hasGeometry(built.patches(), built.vertices())) {
+                return; // nada novo para desenhar: a montagem anterior, se houver, continua
+            }
             GpuBuffer vertices = RenderSystem.getDevice().createBuffer(() -> "SpaceHorizons LOD band vertices", GpuBuffer.USAGE_VERTEX, built.vertices());
             if (mesh != null) {
                 retired.add(new Retired(mesh.vertices(), frame));
