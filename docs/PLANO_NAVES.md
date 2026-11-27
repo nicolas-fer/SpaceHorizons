@@ -686,7 +686,13 @@ Nas fases com engasgo as séries "só a vista" e "só o relógio" chegam a 0,9 a
   cheias são 4.096 blocos de um mesmo tipo.
 - As caixas só ocupam ar ou bloco substituível, num raio de 6 blocos do impacto (o centro desce até o chão). O que não couber cai solto.
 - A caixa não tem receita, abre como baú duplo e, quebrada, solta o conteúdo e a própria caixa.
-- O que está dentro dos blocos do veículo (baús, máquinas, combustível dos tanques) não volta: só o item de cada bloco.
+- O que está dentro de baús e máquinas com inventário (`Items` no NBT, lido via `ContainerHelper.loadAllItems`) entra na mesma lista de
+  pilhas da batida, antes da regra das caixas (conta para o limite de 64 e vai para as caixas ou solto como o resto). Fluidos e energia
+  (tanques de combustível, mB e FE) se perdem; NBT de contêiner inválido é ignorado com log DEBUG.
+
+**Verificado em jogo** (autoteste `shipwreck`, `ShipWreckDevtest`, em 27/11/2026; 14 passaram, 0 falharam, no preset `cube`; `stages` 15/0):
+- Grande (com 60 baús, 1 barril e 1 fornalha com itens): 33 caixas, soma por item igual à dos blocos e itens dos contêineres (58.664 itens no total), nenhum item solto.
+- Pequena (com 1 baú contendo 3 diamantes): itens dos blocos e do baú saíram soltos, nenhuma caixa criada.
 
 **Verificado em jogo** (autoteste `shipwreck`, `ShipWreckDevtest`, na regressão; 14 passaram, 0 falharam, nos presets `cube` e `earth`). As
 duas batidas são pelo voo de verdade do foguete (queda até o evento de batida, sem piloto, 3,22 blocos/tick), sobre uma plataforma de grama com

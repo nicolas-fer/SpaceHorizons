@@ -16,23 +16,28 @@ import com.spacehorizons.space.flight.LandingRules;
 import com.spacehorizons.worldgen.GhostZone;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A batida do foguete: sem explosão de terreno, os blocos do retrato viram itens no ponto do impacto e o piloto toma dano
- * proporcional à velocidade ({@link LandingRules#impactDamage}), como uma queda. A entidade some. Acima do limite de {@link WreckRule}
- * (nave grande) as pilhas vão para caixas de destroços em vez de ficarem soltas.
+ * A batida do foguete: sem explosão de terreno, os blocos do retrato e os itens de dentro de baús e máquinas viram itens no ponto do
+ * impacto e o piloto toma dano proporcional à velocidade ({@link LandingRules#impactDamage}), como uma queda. A entidade some. Acima do
+ * limite de {@link WreckRule} (nave grande) as pilhas vão para caixas de destroços em vez de ficarem soltas.
  *
- * <p>O que está DENTRO dos blocos do retrato não volta: o conteúdo de baús e máquinas, o combustível dos tanques e a carga dos motores
- * se perdem (só o item de cada bloco é devolvido).
+ * <p>Fluidos e energia (tanques de combustível, mB e FE) se perdem na batida.
  */
 public final class RocketCrash {
     private RocketCrash() {
@@ -89,6 +94,12 @@ public final class RocketCrash {
                 stacks.add(new ItemStack(entry.getKey(), count));
             }
         }
+        for (CompoundTag nbt : portrait.blockEntities().values()) {
+            for (ItemStack stack : readContainerItems(nbt, level.registryAccess())) {
+                total += stack.getCount();
+                stacks.add(stack);
+            }
+        }
         int stackCount = stacks.size();
         WreckRule.Plan<ItemStack> plan = WreckRule.split(stacks);
         List<ItemStack> loose = new ArrayList<>(plan.loose());
@@ -140,5 +151,25 @@ public final class RocketCrash {
         return level.isInWorldBounds(pos) && level.getWorldBorder().isWithinBounds(pos) && level.isLoaded(pos)
                 && !GhostZone.blocks(level, pos.getX(), pos.getZ()) && level.getBlockState(pos).canBeReplaced()
                 && level.getEntitiesOfClass(LivingEntity.class, new AABB(pos)).isEmpty();
+    }
+
+    static List<ItemStack> readContainerItems(@Nullable CompoundTag nbt, HolderLookup.Provider registries) {
+        if (nbt == null || nbt.isEmpty()) {
+            return List.of();
+        }
+        NonNullList<ItemStack> items = NonNullList.withSize(256, ItemStack.EMPTY);
+        try {
+            ContainerHelper.loadAllItems(TagValueInput.create(ProblemReporter.DISCARDING, registries, nbt), items);
+        } catch (Exception e) {
+            SpaceHorizons.LOGGER.debug("Ignorando NBT de contêiner inválido na batida: {}", e.getMessage());
+            return List.of();
+        }
+        List<ItemStack> out = new ArrayList<>();
+        for (ItemStack stack : items) {
+            if (!stack.isEmpty()) {
+                out.add(stack);
+            }
+        }
+        return out;
     }
 }

@@ -20,10 +20,14 @@ import com.spacehorizons.space.flight.FrameBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.Item;
@@ -33,6 +37,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -204,7 +209,26 @@ final class ShipWreckDevtest {
 
             ShipTestRocket.Built built = ShipTestRocket.build(level.registryAccess(), ShipTestRocket.preset(c.blocks));
             c.portrait = built.portrait();
-            countExpected(c);
+            if (c == small) {
+                boolean keptOne = false;
+                for (CompoundTag nbt : c.portrait.blockEntities().values()) {
+                    if (nbt != null && nbt.contains("Items")) {
+                        if (!keptOne) {
+                            NonNullList<ItemStack> few = NonNullList.withSize(27, ItemStack.EMPTY);
+                            few.set(0, new ItemStack(Items.DIAMOND, 3));
+                            net.minecraft.world.level.storage.TagValueOutput out =
+                                    net.minecraft.world.level.storage.TagValueOutput.createWithContext(ProblemReporter.DISCARDING,
+                                            level.registryAccess());
+                            ContainerHelper.saveAllItems(out, few);
+                            nbt.put("Items", out.buildResult().get("Items"));
+                            keptOne = true;
+                        } else {
+                            nbt.remove("Items");
+                        }
+                    }
+                }
+            }
+            countExpected(level, c);
             c.before = snapshot(level, c);
             double y = c.floor + 1 + c.portrait.sizeY / 2.0 + FALL_GAP;
             c.rocket = ShipTestRocket.spawn(level, new Vec3(c.x + 0.5, y, c.z + 0.5), built);
@@ -218,7 +242,7 @@ final class ShipWreckDevtest {
         });
     }
 
-    private static void countExpected(Crash c) {
+    private static void countExpected(ServerLevel level, Crash c) {
         Map<Item, Integer> items = new java.util.LinkedHashMap<>();
         for (int y = 0; y < c.portrait.sizeY; y++) {
             for (int z = 0; z < c.portrait.sizeZ; z++) {
@@ -237,6 +261,19 @@ final class ShipWreckDevtest {
             int max = new ItemStack(item).getMaxStackSize();
             c.expectedStacks += (count + max - 1) / max;
         });
+        for (CompoundTag nbt : c.portrait.blockEntities().values()) {
+            if (nbt == null || nbt.isEmpty()) {
+                continue;
+            }
+            NonNullList<ItemStack> container = NonNullList.withSize(256, ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), nbt), container);
+            for (ItemStack stack : container) {
+                if (!stack.isEmpty()) {
+                    sum(c.expected, stack);
+                    c.expectedStacks++;
+                }
+            }
+        }
     }
 
     private static BlockState[] snapshot(ServerLevel level, Crash c) {
