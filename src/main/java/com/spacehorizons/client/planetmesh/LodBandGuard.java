@@ -14,6 +14,11 @@ final class LodBandGuard {
         return patches > 0 && vertices.hasRemaining();
     }
 
+    /** Malha sem vértices ou sem índices não vira buffer; a anterior continua. */
+    static boolean hasMesh(ByteBuffer vertices, ByteBuffer indices) {
+        return vertices.hasRemaining() && indices.hasRemaining();
+    }
+
     /** Diz se a faixa está desligada neste mundo. Um mundo ou dimensão diferente do anterior religa. */
     boolean blocked(@Nullable Object current) {
         if (current != world) {

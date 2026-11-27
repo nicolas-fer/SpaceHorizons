@@ -104,7 +104,7 @@ final class PlanetMeshRenderer {
     private @Nullable GpuBuffer indexBuffer;
     private PlanetMeshGeometry.@Nullable Layout indexLayout;
     private @Nullable Mesh mesh;
-    private boolean disabled;
+    private final LodBandGuard guard = new LodBandGuard();
     private boolean warnedPipeline;
     private boolean depthDrawn;
     private long frame;
@@ -143,17 +143,17 @@ final class PlanetMeshRenderer {
             depthTarget.destroyBuffers();
             depthTarget = null;
         }
+        guard.clear();
     }
 
     void render(LevelRenderState state) {
-        if (disabled) {
+        if (guard.blocked(Minecraft.getInstance().level)) {
             return;
         }
         try {
             renderInternal(state);
         } catch (Throwable t) {
-            // falha de render não pode derrubar o jogo: desliga a malha e avisa uma vez
-            disabled = true;
+            guard.trip();
             SpaceHorizons.LOGGER.error("Malha orbital desligada por erro de renderização", t);
         }
     }
@@ -243,9 +243,12 @@ final class PlanetMeshRenderer {
             return;
         }
         try {
-            GpuDevice device = RenderSystem.getDevice();
             PlanetMeshBuilder.Request request = built.request();
             PlanetMeshGeometry.Layout layout = request.layout();
+            if (!LodBandGuard.hasMesh(built.vertices(), built.indices())) {
+                return;
+            }
+            GpuDevice device = RenderSystem.getDevice();
             GpuBuffer vertices = device.createBuffer(() -> "SpaceHorizons planet mesh vertices", GpuBuffer.USAGE_VERTEX, built.vertices());
             GpuBuffer oldIndices = indexBuffer;
             PlanetMeshGeometry.Layout previous = indexLayout;
