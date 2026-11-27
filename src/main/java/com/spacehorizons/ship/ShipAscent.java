@@ -49,11 +49,12 @@ public final class ShipAscent {
      * foguete (ver {@link ShipFlight#attitudeFor}), então a conversão é cópia: a posição e a velocidade são as do {@link FlightState}, sem
      * mudar de referencial, e a atitude e o SAS seguem como estão.
      *
-     * <p>Decisão de produto: o acelerador NÃO passa para o voo virtual. A entidade para de queimar na troca e a nave começa com o acelerador
-     * em 0; o piloto religa se quiser. Assim a órbita que a troca entrega é a que o piloto vê, sem queima que continue em segundo plano.
+     * <p>Decisão do usuário (26/11/2026): o acelerador PASSA para o voo virtual. A nave chega ao estaleiro com o MESMO acelerador da subida e o
+     * piloto corta quando quiser (com a saída a 1.500 de altura, chegar sem empuxo deixava só ~28 s para religar antes de cair de volta).
+     * Substitui a decisão anterior, de chegar com o acelerador em 0. Sem piloto no assento vale o prazo de {@link ShipControlState}.
      */
-    public static ShipFlight.State flightState(FlightState orbit, Quaterniond attitude, V3 spin, SasMode sas) {
-        return new ShipFlight.State(orbit, attitude, spin, sas, 0.0);
+    public static ShipFlight.State flightState(FlightState orbit, Quaterniond attitude, V3 spin, SasMode sas, double throttle) {
+        return new ShipFlight.State(orbit, attitude, spin, sas, throttle);
     }
 
     /**

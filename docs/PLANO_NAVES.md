@@ -74,7 +74,7 @@ Linha do tempo de uma nave: **chão (blocos) → montagem (entidade) → subida 
    - aloca a célula (2.3) e **escreve os blocos do retrato** no `shipyard` com a mesma rotina de reposição do foguete (dois passes: sólidos, presos), sem rotacionar (a atitude inercial vira atitude do céu, ver 4.2);
    - repõe block entities com NBT (baús, tanques) e **cada** `RocketFuelTankBlockEntity` mantém seu `mB`;
    - reposiciona cada passageiro e entidade de bordo: `local = R⁻¹(rocketAttitudeLocal) · (pos − pivô)` + âncora → posição no estaleiro (`shipyardPos`); a vista do jogador mantém a mesma orientação *relativa à nave* (yaw/pitch relativos à ponte). Uma transferência por `TravelTransferPayload` (existente) sem tela de carregamento;
-   - estado orbital: o `FlightState` da entidade vira o `ShipRecord.flight`; a entidade é removida;
+   - estado orbital: o `FlightState` da entidade vira o `ShipRecord.flight`, **com o mesmo acelerador da subida** (decisão do usuário, 26/11/2026: o piloto corta quando quiser); a entidade é removida;
    - **fluidos e redstone**: fluidos em blocos (água, lava) ficam como estão (são blocos); o ticket de líquidos é agendado normalmente. Redstone: sinal permanece (blocos reais); sinais ligados no instante da conversão podem piscar um tick (aceito; o `UPDATE_SUPPRESS_DROPS` + um passe final de `markAndNotifyBlock` já usados no foguete mitigam). Tanques e baús guardam o inventário no NBT (testado com cada block entity no autoteste, como pede o plano de sobrevivência).
 3. Os jogadores **fora** da nave nesse instante (que não estavam sentados): são EVA (3.5).
 
@@ -87,7 +87,7 @@ Só o `ShipRecord.flight` muda (3.2, 2.5). Os jogadores andam normal no estaleir
 - `Zones.shouldEnter` (e `SoiTracker`) indica a atmosfera de destino. Antes de entrar: aviso "tripulação em assentos" no painel; jogadores sem assento num intervalo de ~60 ticks são **forçados a sentar** no assento livre mais próximo ou, se não houver, ficam como **passageiros "presos"** (sem movimento, sem entrada): decisão D4. Alternativa mais fácil na fase 2: recusar a descida enquanto alguém não estiver sentado/em estação.
 - `ShipYardLeave`: lê os blocos da caixa do estaleiro, monta um `RocketPortrait`/retrato esparso, recria a entidade na dimensão do planeta (`FrameBridge.toDimension`), reposiciona tripulação nos assentos, limpa a região do estaleiro (setBlock AIR sem drops, depois libera a célula). **Validar tudo antes de remover** (espaço no destino carregado, tamanho do pacote).
 - Pouso: igual ao foguete (`LandingRules.contact`, desmontagem com `RocketAssembler` invertido, pré-verificação do espaço, yaw 90°). Nave grande exige pernas/trem de pouso (`ship_landing_gear`); pouso de **barriga** só em terreno plano (decisão D6).
-- **Batida**: como no foguete (blocos viram itens), mas com limite de itens (nave grande: caixas "ShipWreck" em vez de milhares de itens; decisão D7).
+- **Batida**: como no foguete (blocos viram itens), mas com limite de itens (nave grande: caixas "ShipWreck" em vez de milhares de itens; decisão D7, decidida: ver "Resultado: caixas de destroços (D7)").
 
 ### 3.5 EVA (jogador fora da nave no espaço)
 
@@ -322,7 +322,8 @@ Autotestes (estilo `AutoTest`, cenários com `-PshOnly=`): `ship` (fase 1: cria 
   - **Decidido na fase 2e, frente 2 (26/10/2026)**: nem forçar assento nem recusar: quem está em pé desce JUNTO, em pé, na mesma posição relativa à nave (o convés andável, `ship/deck/`). A recusa (`ShipDescent.mayDescend`, `descent_refused`, a nave segurada em `ShipFlight.floor`) foi removida; ver `docs/PLANO_NAVE_ATMOSFERA.md`, "Resultado da fase 2e, frente 2".
 - **D5**: naves grandes decolam como entidade (exige retrato esparso) ou só se constroem no estaleiro e só descem?
 - **D6**: pouso de barriga permitido?
-- **D7**: batida de nave grande: o que acontece com os blocos?
+- **D7 (decidida em 26/11/2026)**: batida de nave grande: o que acontece com os blocos? Até 64 pilhas de itens, ficam soltos no chão, como no
+  foguete; acima de 64 pilhas, todas vão para caixas de destroços (`ship_wreck`, 54 espaços). Ver "Resultado: caixas de destroços (D7)".
 - **D8**: luz do sol nas janelas e `skylight` na nave.
 - **D9 (decidida em 19/10/2026)**: gravidade interna sempre ligada na fase 1; o bloco gerador de gravidade (sem ele,
   gravidade zero) entra depois como opção.
@@ -367,10 +368,18 @@ Autotestes (estilo `AutoTest`, cenários com `-PshOnly=`): `ship` (fase 1: cria 
 - **Estado de voo.** `ShipAscent.flightState` copia o `FlightState` (posição e velocidade inerciais, o mesmo referencial do voo virtual da fase 1), a atitude de estilo foguete, o spin, o SAS e o acelerador do instante da troca. `ShipFlightTicker.startWith` liga o voo virtual com esse estado e o censo do estaleiro, em vez da órbita de teste.
 - **Piloto.** Ao cruzar, o piloto da subida vai para a ponte (`ShipSpots.nearCockpit`) e senta num assento invisível (`ShipAscent.sitPilot`), que é o que `ShipPilots.pilotOf` procura. Os outros passageiros ficam em pé, como no S3.
 - **Reuso.** `RocketToYardJob` continua fazendo a conversão (blocos, NBT, mB, romaneio, perdas). O overload sem estado (`flight == null`) é o da conversão de teste do S3, sem mudança de comportamento.
-- **Testes.** `ShipAscentTest` (2 casos): o gatilho dispara uma vez só e só para nave voando; o estado de voo copia posição, velocidade, atitude, spin e acelerador sem mudar de referencial.
+- **Testes.** `ShipAscentTest`: o gatilho dispara uma vez só e só para nave voando; o estado de voo copia posição, velocidade, atitude, spin e acelerador (0, meio e cheio) sem mudar de referencial.
 
-**Acelerador e SAS na troca.** O voo virtual começa com o acelerador em 0 (decisão de produto: a subida não continua queimando sozinha no
-estaleiro; o piloto religa se quiser). Os mB dos tanques ficam iguais aos da entidade no instante da troca e continuam iguais 100 ticks depois.
+**Acelerador e SAS na troca** (decisão do usuário, 26/11/2026; substitui a anterior, de chegar com o acelerador em 0). A nave chega ao
+estaleiro com o MESMO acelerador da subida e o piloto corta (X) quando quiser: com a saída a 1.500 de altura, chegar sem empuxo deixava só
+~28 s para religar antes de cair de volta (docs/PLANO_LOD_PROPRIO.md, item 3b).
+
+- **Cliente.** A alavanca do piloto no assento novo começa no acelerador do estado da nave; se o assento chega antes do primeiro estado,
+  `ShipPilot` não manda comando até ele chegar (teto de 40 ticks, para a nave sem voo), senão o primeiro pacote zeraria o motor.
+- **Sem piloto no assento** vale a regra de `ShipControlState`: os giros caem depois de 20 ticks e o motor é cortado depois de 600 (30 s).
+- **Durante o job** (entidade → blocos) a entidade fica congelada: sem empuxo, sem gravidade, sem gasto; o voo virtual parte do estado do
+  instante da troca no mesmo tick em que o job termina. Um comando dado nessa janela se perde.
+- **Combustível.** Os mB dos tanques são iguais aos da entidade no instante da troca e baixam daí em diante enquanto o motor estiver ligado.
 
 **SAS horizontal** (`AttitudeMath.SasMode.HORIZONTAL`, no fim do enum para não mudar os números já gravados; ciclo da tecla T: desligado →
 estabilizar → prógrado → retrógrado → horizontal). O nariz vai para a horizontal local no sentido do movimento (`v − (v·û)û`, com `û` radial
@@ -379,7 +388,7 @@ nave (`ShipFlight`). É o modo de circularizar: o prógrado, numa queima longa l
 
 **Autoteste `shipascent`** (19 verificações, 0 falhas sozinho; 22 na regressão): a nave de teste tem uma coluna extra de tanques (59 blocos,
 32 tanques). A conversão começa em ~5.000 blocos; no estaleiro: blocos, baú e mB iguais, coluna formada, entidade removida, piloto sentado na
-ponte, voo virtual ligado com acelerador 0 e estado coerente com a entidade. Depois, a circularização no voo virtual, com o SAS horizontal e o
+ponte, voo virtual ligado com o acelerador da subida (desde 26/11/2026; antes, 0) e estado coerente com a entidade. Depois, a circularização no voo virtual, com o SAS horizontal e o
 acelerador cheio a partir de metade da duração estimada antes do apoastro, até a periapse passar da altitude de entrada + 300 blocos:
 
 | | apoapse (altitude) | periapse (altitude) | velocidade |
@@ -438,7 +447,7 @@ descartados, desvio máximo 0,3%. Antes, um quadro atrasado bastava para dar 30,
 
 **Limitações (ficam para depois)**
 
-- D6 (pouso de barriga ou trem de pouso) e D7 (caixas de destroços na batida) não entraram: a batida é a do foguete (blocos viram itens).
+- D6 (pouso de barriga ou trem de pouso) e D7 (caixas de destroços na batida) não entraram na fase 2b: a batida era a do foguete (blocos viram itens). *(D7 entrou depois: ver "Resultado: caixas de destroços (D7)".)*
 - O tripulante só é checado no gatilho e no tick de voo: quem entra em pé durante a leitura da caixa é levado para a entidade (`movePeople`), não recusado.
 - Enquanto faltam chunks no ponto de chegada, a nave é segurada sem andar (com ticket de carga repetido a cada tick); o tempo de espera depende da geração da dimensão do corpo.
 - O retrato da descida tem os limites do retrato do foguete depois dos multiblocos (até 8.192 blocos numa caixa de 128×256×128); naves maiores que isso não descem.
@@ -630,6 +639,7 @@ Números: `shipeva` F2 (600 ticks ligado, solto no espaço, nave andou 48.199 bl
 - **Solução** (`MissionPilot.shipBrake`, só para naves sem paraquedas): prioridade invertida. O empuxo vertical segura uma descida lenta (alvo de 0,5 a 3 b/t conforme a altura) e todo o resto freia a velocidade horizontal ao chão; abaixo de 2,5 b/t a descida no motor assume.
 - **Medido** (`shipdescent`, 55 verificações, 0 falhas): queima retrógrada 56 ticks, 3.593 mB, periastro 5.375 -> 1.005 blocos; frenagem horizontal 35 -> 2,4 b/t em ~110 ticks (altura 591 -> 298); pouso em ~218 ticks com velocidade vertical de toque -0,30 b/t, horizontal 0,00, inclinação 0,75 graus; 59 blocos de volta, cada um igual à foto, 30 itens do baú, tanques 67.949 mB iguais ao da nave, nenhum item solto, tripulante no lugar relativo certo (diferença 0,000) e sem dano.
 - **Limites**: reabastecimento em órbita só no teste (128.000 mB); a circularização fecha em e 0,0176 (critério da nave < 0,02; < 0,01 não atingido) e o erro de proa chega a 35,8 graus no giro (registrado, não falha); a frenagem horizontal gasta ~46.000 mB (a nave sem paraquedas depende do motor).
+- **Batida no pouso (26/11/2026, 46/2 na regressão)**: o chão do piloto de teste (`ShipDescentDevtest.groundY`) só olhava 9 colunas em x, na linha do z da nave, e sem folhas; o casco colide com a copa. No ponto da batida (x 34312) a pegada real era 111 (folhas de selva em z −2) e o piloto usava 99 com os chunks carregados, ou 92 pelo gerador (medido depois, no mesmo mundo; o log da falha não existe mais). Agora vale o topo de todas as colunas a ±48 em x e ±16 em z, com folhas; sem o chunk, o gerador mais 32 blocos. Só o teste mudou. O piloto pode superestimar o chão em dezenas de blocos (33 numa rodada, árvore alta ao lado) e descer esse trecho a 0,3 b/t.
 
 ## Céu do piloto: tremor ao pilotar no espaço (31/10/2026)
 
@@ -667,3 +677,35 @@ Nas fases com engasgo as séries "só a vista" e "só o relógio" chegam a 0,9 a
 **Piso na 3ª pessoa sem carga (pendência).** Na janela sem carga o tremor vai a ~0,45 px (passo 0,6), por causa do vanilla e não da linha do tempo: `Camera.setRotation(yaw, pitch, roll)` monta a rotação em `float` com `rotationYXZ(π - yaw, ...)`, e o JOML calcula o cosseno do meio ângulo por `sqrt(1 - sen²)`, que perde a precisão quando o ângulo fica perto de π (yaw da câmera perto de 0, frente para o sul). A rotação então anda em degraus de ~0,02 grau (~0,5 px a 1080p) mesmo com yaw, pitch e roll de entrada contínuos (medido: `Camera.yRot()` igual ao yaw do evento, suave, e `Camera.rotation()` parada por 7 a 23 quadros). Depende de onde a atitude está no ciclo do relógio: a janela da linha de base, 1150 ticks mais tarde, tinha o yaw em 358 graus e não mostrou os degraus. Abaixo de 1 px, não corrigido; uma saída é entregar ao evento a representação equivalente (yaw + 180, pitch e roll espelhados), mas ela passa de 90 graus de pitch e o resto do jogo lê `Camera.xRot()`.
 
 **Outras pendências.** (1) A linha do tempo atrasa o desenho em ~2 ticks (`DELAY_TICKS`), então o foguete responde ao comando do piloto ~100 ms mais tarde do que antes. (2) O salto de correção na chegada à dimensão de espaço (o céu, desenhado pelo relógio do mundo até a linha do tempo ligar, é corrigido de uma vez quando ela liga: medido 4,2 px num quadro com o servidor 87 ticks atrasado) continua; a mistura de 20 ticks cobre só a diferença entre as fontes que a linha do tempo conhece. (3) Não testado com dois clientes (outro jogador vendo o piloto): o piloto sentado agora também publica `POSE_STAMP`, e o observador (`DeckObserver`) só lê o estado dos tripulantes a pé.
+
+## Resultado: caixas de destroços (D7, 26/11/2026)
+
+**Regra** (`rocket/wreck/WreckRule`, usada por `rocket/RocketCrash`, a batida do foguete, da nave que desceu e do estágio solto):
+
+- Limite: **64 pilhas de itens**. Até o limite tudo cai solto; acima dele TODAS as pilhas vão para caixas de destroços de 54 espaços. 64 pilhas
+  cheias são 4.096 blocos de um mesmo tipo.
+- As caixas só ocupam ar ou bloco substituível, num raio de 6 blocos do impacto (o centro desce até o chão). O que não couber cai solto.
+- A caixa não tem receita, abre como baú duplo e, quebrada, solta o conteúdo e a própria caixa.
+- O que está dentro dos blocos do veículo (baús, máquinas, combustível dos tanques) não volta: só o item de cada bloco.
+
+**Verificado em jogo** (autoteste `shipwreck`, `ShipWreckDevtest`, na regressão; 14 passaram, 0 falharam, nos presets `cube` e `earth`). As
+duas batidas são pelo voo de verdade do foguete (queda até o evento de batida, sem piloto, 3,22 blocos/tick), sobre uma plataforma de grama com
+pedregulho, vidro, tochas e grama curta em volta do impacto:
+
+- Grande (37x38x37, 7.997 blocos com item, 131 pilhas): 3 caixas, nenhuma entidade de item, soma por item das caixas igual à dos blocos do
+  veículo, nenhum bloco da região (49x56x49) mudado fora das 3 caixas.
+- Menu de 6 fileiras aberto pelo uso do bloco, com o conteúdo da caixa; outra caixa quebrada em sobrevivência com picareta de ferro: caíram os
+  1.216 itens dela e a própria caixa.
+- Pequena (9x12x9, 501 blocos, 16 pilhas): 16 entidades de item somando os 501, nenhuma caixa.
+- Maior tick da batida grande: **36,8 ms** (cube) e **34,2 ms** (earth), dentro do orçamento de 50 ms; média antes 4,8 a 5,9 ms; batida pequena
+  7,1 a 12,2 ms. Uma máquina, com outros clientes possivelmente rodando.
+- Print do local conferido: as 3 caixas com textura no ponto do impacto, obstáculos intactos.
+- Regressão: `stages` 15/0; voo B (`flightb`, sem linhas CHECK, conferido pelo log) bateu e soltou 3 pilhas, sem caixa.
+
+Nenhuma falha apareceu na regra nem no bloco; nada mudou no código do jogo nesta parte.
+
+**Não verificado**: batida sobre água, lava, encosta ou vazio (com o chão mais fundo que a altura do veículo as caixas podem ficar no ar; água e
+lava contam como substituíveis); falta de espaço para as caixas (o resto cai solto, coberto só pela leitura do código); batida com piloto numa
+nave grande; descida de nave montada no estaleiro terminando em batida; zona fantasma e borda do mundo; as caixas depois de salvar e recarregar
+o mundo; dois clientes. No voo B o relatório do autoteste contou no chão só 1 dos itens soltos (o piloto cai ao lado e pode tê-los recolhido;
+não conferido).

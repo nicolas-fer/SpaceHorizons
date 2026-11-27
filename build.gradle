@@ -52,7 +52,7 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 // Trechos do AutoTest da regressão paralela (tarefa regression). -PshSuites=ship,multiblock troca a lista; nome que o
 // AutoTest não conhece rodaria o roteiro inteiro (~26 min), então ele é recusado aqui.
-def regressionSuites = (findProperty('shSuites') ?: 'ship,shipflight,shipconvert,shipground,shipascent,shipdescent,shipdeckreal,shipdeckuse,shipseam,multiblock,blueprint,tier2,mars,shipanchor,shipanchor2,shipsee,shipeva,shipsky,moonbase,story,marsorbit,venustrip,mercurytrip,overlap,skydiscs,saturnring,venusmercury,venusland,mercuryland,suitheat,pilotsky,cubecross,cubecorner,cubefly,cubetransfer,cubeseam,cubeworld,cubemap,jupitertrip,saturntrip,moonsland,jupitermoon,ceres,paineldest,planetcontent,helium3collector,rochas,stages,titanland,saturnmoon,enceladus,eclipse').toString()
+def regressionSuites = (findProperty('shSuites') ?: 'ship,shipflight,shipconvert,shipground,shipascent,shipdescent,shipdeckreal,shipdeckuse,shipseam,multiblock,blueprint,tier2,mars,shipanchor,shipanchor2,shipsee,shipeva,shipsky,moonbase,story,marsorbit,venustrip,mercurytrip,overlap,skydiscs,saturnring,venusmercury,venusland,mercuryland,suitheat,pilotsky,cubecross,cubecorner,cubefly,cubetransfer,cubeseam,cubeworld,cubemap,jupitertrip,saturntrip,moonsland,jupitermoon,ceres,paineldest,planetcontent,helium3collector,rochas,stages,shipwreck,titanland,saturnmoon,enceladus,eclipse').toString()
         .split(',')*.trim().findAll { it }
 def autoTestSource = file('src/main/java/com/spacehorizons/client/devtest/AutoTest.java').getText('UTF-8')
 regressionSuites.each { String suite ->
@@ -246,6 +246,27 @@ tasks.matching { it.name == 'runClientTest' }.configureEach { dependsOn prepareC
 // quantas verificações passaram e falharam em cada um. A tarefa falha se algum trecho falhar ou não registrar
 // nenhuma verificação (cliente que caiu, trecho que não existe).
 abstract class AutotestClientSlots implements org.gradle.api.services.BuildService<org.gradle.api.services.BuildServiceParameters.None> {}
+// Contagem das verificações de um log de autoteste, usada pelas tarefas por trecho, pela regression e pelo shipdeck2.
+// Os cenários escrevem "[AUTOTEST] CHECK <resultado> ..." ou com prefixo ("SHIPCHECK", "SHIPGROUND CHECK"); a linha RESUMO não é
+// verificação. É uma closure local (e não um método do script) para o cache de configuração aceitar a chamada nas ações das tarefas.
+def countAutotestChecks = { File log ->
+    int passed = 0
+    int checks = 0
+    if (log.isFile()) {
+        def checkLine = ~/\[AUTOTEST\].*?[A-Z0-9]*CHECK (\S+)/
+        log.eachLine('UTF-8') { String line ->
+            def m = checkLine.matcher(line)
+            if (m.find() && m.group(1) != 'RESUMO' && m.group(1) != 'RESUMO:') {
+                checks++
+                if (m.group(1) == 'PASSOU') passed++
+            }
+        }
+    }
+    return [passed: passed, failed: checks - passed, total: checks]
+}
+// Com a regression no grafo, o trecho não falha sozinho: ela roda todos e resume no fim.
+def regressionRun = [inGraph: false]
+gradle.taskGraph.whenReady { graph -> regressionRun.inGraph = graph.hasTask(':regression') }
 def clientSlots = gradle.sharedServices.registerIfAbsent('spacehorizonsAutotestClients', AutotestClientSlots) {
     maxParallelUsages = (findProperty('shParallel') ?: '3').toString().toInteger()
 }
@@ -254,8 +275,27 @@ regressionSuites.each { String suite ->
     tasks.matching { it.name == "runClientTest${suite.capitalize()}" }.configureEach {
         dependsOn prepare
         usesService(clientSlots)
-        // um cliente que cai não para os outros: o relatório da regressão acusa o trecho sem verificações
+        // um cliente que cai não para os outros: o placar abaixo (ou a regression) acusa o trecho sem verificações
         ignoreExitValue = true
+        def log = file("run-test/${suite}/logs/latest.log")
+        // marca o começo da execução: um cliente que cai antes de abrir o log deixaria o latest.log da rodada anterior
+        doFirst {
+            new File(temporaryDir, 'inicio').text = suite
+        }
+        doLast {
+            def start = new File(temporaryDir, 'inicio')
+            boolean fresh = log.isFile() && log.lastModified() >= start.lastModified()
+            def score = fresh ? countAutotestChecks(log) : [passed: 0, failed: 0, total: 0]
+            logger.lifecycle("Autoteste ${suite}: ${score.passed} passaram, ${score.failed} falharam")
+            if (!regressionRun.inGraph) {
+                if (score.total == 0) {
+                    throw new GradleException("Autoteste ${suite}: nenhuma verificação (o cliente caiu ou o trecho não existe); log em run-test/${suite}/logs/latest.log")
+                }
+                if (score.failed > 0) {
+                    throw new GradleException("Autoteste ${suite}: ${score.failed} verificação(ões) falharam; log em run-test/${suite}/logs/latest.log")
+                }
+            }
+        }
     }
 }
 // Trechos que medem quadro a quadro e precisam da máquina só para eles: rodam depois de todos os outros, sozinhos (com o servidor
@@ -275,21 +315,10 @@ tasks.register('regression') {
         def bad = []
         def lines = ['', 'Regressão dos autotestes:', String.format('  %-14s %8s %8s', 'trecho', 'passou', 'falhou')]
         logs.each { String suite, File log ->
-            int passed = 0
-            int checks = 0
-            if (log.isFile()) {
-                // os cenários escrevem "[AUTOTEST] CHECK <resultado> ..." ou com prefixo ("SHIPCHECK", "SHIPGROUND CHECK");
-                // a linha RESUMO não é verificação
-                def checkLine = ~/\[AUTOTEST\].*?[A-Z]*CHECK (\S+)/
-                log.eachLine('UTF-8') { String line ->
-                    def m = checkLine.matcher(line)
-                    if (m.find() && m.group(1) != 'RESUMO' && m.group(1) != 'RESUMO:') {
-                        checks++
-                        if (m.group(1) == 'PASSOU') passed++
-                    }
-                }
-            }
-            int failed = checks - passed
+            def score = countAutotestChecks(log)
+            int passed = score.passed
+            int checks = score.total
+            int failed = score.failed
             String note = checks == 0 ? '  <- nenhuma verificação (o cliente caiu ou o trecho não existe)' : (failed > 0 ? '  <- FALHOU' : '')
             if (checks == 0 || failed > 0) bad << suite
             lines << String.format('  %-14s %8d %8d', suite, passed, failed) + note
@@ -329,19 +358,10 @@ tasks.register('shipdeck2') {
         def bad = []
         def lines = ['', 'Autoteste de dois clientes (shipdeck2):', String.format('  %-16s %8s %8s', 'cliente', 'passou', 'falhou')]
         logs.each { String who, File log ->
-            int passed = 0
-            int checks = 0
-            if (log.isFile()) {
-                def checkLine = ~/\[AUTOTEST\].*?[A-Z0-9]*CHECK (\S+)/
-                log.eachLine('UTF-8') { String line ->
-                    def m = checkLine.matcher(line)
-                    if (m.find() && m.group(1) != 'RESUMO' && m.group(1) != 'RESUMO:') {
-                        checks++
-                        if (m.group(1) == 'PASSOU') passed++
-                    }
-                }
-            }
-            int failed = checks - passed
+            def score = countAutotestChecks(log)
+            int passed = score.passed
+            int checks = score.total
+            int failed = score.failed
             if (checks == 0 || failed > 0) bad << who
             lines << String.format('  %-16s %8d %8d', who, passed, failed) + (checks == 0 ? '  <- nenhuma verificação (o cliente caiu)' : (failed > 0 ? '  <- FALHOU' : ''))
         }

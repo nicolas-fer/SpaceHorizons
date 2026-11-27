@@ -36,16 +36,25 @@ class ShipAscentTest {
         Quaterniond attitude = new Quaterniond(0.0, 0.0, 0.0, 1.0);
         V3 spin = new V3(0.1, 0.2, 0.3);
 
-        ShipFlight.State state = ShipAscent.flightState(orbit, attitude, spin, SasMode.OFF);
+        ShipFlight.State state = ShipAscent.flightState(orbit, attitude, spin, SasMode.OFF, 0.75);
 
         assertSame(orbit, state.orbit());
-        assertEquals(0.0, state.throttle(), EPS);
+        assertEquals(0.75, state.throttle(), EPS);
         assertEquals(SasMode.OFF, state.sas());
         assertEquals(0.2, state.spin().y(), EPS);
         assertEquals(1.0, state.attitude().w, EPS);
         assertNotSame(attitude, state.attitude());
         attitude.set(0.0, 1.0, 0.0, 0.0);
         assertEquals(1.0, state.attitude().w, EPS);
+    }
+
+    @Test
+    void oAceleradorDaSubidaEhCopiado() {
+        FlightState orbit = new FlightState(SolarSystem.EARTH, new V3(1.0e6, 2.0e6, 3.0e6), new V3(-4.0, 5.0, 6.0), 1234.5, 0.0, 0.0);
+        for (double throttle : new double[] {0.0, 0.5, 1.0}) {
+            ShipFlight.State state = ShipAscent.flightState(orbit, new Quaterniond(), new V3(0.0, 0.0, 0.0), SasMode.OFF, throttle);
+            assertEquals(throttle, state.throttle(), EPS);
+        }
     }
 
     @Test

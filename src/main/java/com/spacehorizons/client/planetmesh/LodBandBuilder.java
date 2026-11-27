@@ -106,7 +106,7 @@ final class LodBandBuilder {
         }
         List<LodPlan.Key> emit = new ArrayList<>();
         List<LodPlan.Key> missing = new ArrayList<>();
-        LodPlan.select(request.camX(), request.height(), request.camZ(), request.radius(), cache::containsKey, emit, missing);
+        LodPlan.select(request.camX(), request.height(), request.camZ(), request.radius(), this::cached, emit, missing);
         // o que falta primeiro; depois, na vista, o que está velho
         List<LodPlan.Key> work = new ArrayList<>(missing.subList(0, Math.min(BATCH, missing.size())));
         for (int i = 0; i < emit.size() && work.size() < BATCH; i++) {
@@ -119,7 +119,7 @@ final class LodBandBuilder {
             stale.removeAll(work);
             emit.clear();
             missing.clear();
-            LodPlan.select(request.camX(), request.height(), request.camZ(), request.radius(), cache::containsKey, emit, missing);
+            LodPlan.select(request.camX(), request.height(), request.camZ(), request.radius(), this::cached, emit, missing);
         }
         int staleInView = 0;
         for (LodPlan.Key key : emit) {
@@ -134,6 +134,11 @@ final class LodBandBuilder {
         }
         vertexBytes.flip();
         return new Built(request, vertexBytes, emit.size(), missing.size() + staleInView);
+    }
+
+    /** Pelo {@code get}, e não pelo {@code containsKey}: renova o uso também dos pais divididos, que não são desenhados. Sem isso a raiz era o bloco mais velho do cache cheio, saía, e a vista ficava vazia. */
+    private boolean cached(LodPlan.Key key) {
+        return cache.get(key) != null;
     }
 
     private void compute(Request request, List<LodPlan.Key> keys) {

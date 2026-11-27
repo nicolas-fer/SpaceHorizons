@@ -6,6 +6,8 @@ import com.spacehorizons.client.space.RingMesh;
 import com.spacehorizons.client.space.RingRenderer;
 import com.spacehorizons.client.space.SkyObserver;
 import com.spacehorizons.planet.Planets;
+import com.spacehorizons.space.Heliocentric;
+import com.spacehorizons.space.InertialFrame;
 import com.spacehorizons.space.SolarSystem;
 import com.spacehorizons.space.SpaceClock;
 import com.spacehorizons.space.SpaceDimension;
@@ -13,8 +15,10 @@ import com.spacehorizons.space.SpaceDimension;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 import java.util.Locale;
 
@@ -46,14 +50,78 @@ public final class SaturnRingDevtest {
     }
 
     private static String gotoNearBodyCommand(Minecraft mc, SolarSystem.Body body, double distRadii, double yRadii) {
-        double clock = mc.level.getGameTime();
+        double[] d = nearBodyPoint(SpaceClock.ticks(mc.level), body, distRadii, yRadii);
+        return String.format(Locale.ROOT, "spacehorizons goto space %.1f %.1f %.1f", d[0], d[1], d[2]);
+    }
+
+    /** O ponto da dimensão de espaço a {@code distRadii} raios (+X do espaço) e {@code yRadii} raios (+Y) do centro do corpo. */
+    private static double[] nearBodyPoint(double clock, SolarSystem.Body body, double distRadii, double yRadii) {
         double[] center = new double[3];
         body.positionAt(clock, center);
         double r = body.planet().radius();
-        double x = center[0] + distRadii * r;
-        double y = center[1] + yRadii * r + SpaceDimension.Y_BIAS;
-        double z = center[2];
-        return String.format(Locale.ROOT, "spacehorizons goto space %.1f %.1f %.1f", x, y, z);
+        double[] d = new double[3];
+        SpaceDimension.fromSpace(center[0] + distRadii * r, center[1] + yRadii * r, center[2], d);
+        return d;
+    }
+
+    /**
+     * O primeiro relógio, a partir do atual, em que o ponto perto de {@code body} cabe no mundo (o y do espaço é o limite apertado) e
+     * Saturno não fica escondido atrás do corpo; -1 (e uma verificação falha, dizendo por quê) se não houver.
+     */
+    static long fittingClock(Minecraft mc, SolarSystem.Body body, double distRadii) {
+        long now = (long) SpaceClock.ticks(mc.level);
+        double[] here = new double[3];
+        double[] there = new double[3];
+        for (long clock = now; clock < now + 400_000; clock += 500) {
+            double[] d = nearBodyPoint(clock, body, distRadii, 0.5);
+            // folga no y: o ponto não pode estar na beira
+            if (!SpaceDimension.insideWorldLimit(d[0], Math.abs(d[1]) + 100_000.0, d[2])) {
+                continue;
+            }
+            double[] s = new double[3];
+            SpaceDimension.toSpace(d[0], d[1], d[2], s);
+            body.positionAt(clock, here);
+            SolarSystem.SATURN.positionAt(clock, there);
+            double[] a = {here[0] - s[0], here[1] - s[1], here[2] - s[2]};
+            double[] b = {there[0] - s[0], there[1] - s[1], there[2] - s[2]};
+            double angle = Math.acos(dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b)));
+            if (angle < Math.asin(body.planet().radius() / Math.sqrt(dot(a, a))) + 0.1) {
+                continue;
+            }
+            SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING {}: relógio {} cabe no mundo (atual {}, y={})", body.planet().id().getPath(), clock, now,
+                    Math.round(d[1]));
+            return clock;
+        }
+        double[] d = nearBodyPoint(now, body, distRadii, 0.5);
+        ShipDevtest.check("SATURNRING há um instante em que o goto space perto de " + body.planet().id().getPath() + " cabe no mundo", false,
+                String.format(Locale.ROOT, "o goto recusaria: no relógio %d o ponto é (%.0f, %.0f, %.0f), limite de |y| %.0f", now, d[0], d[1], d[2],
+                        SpaceDimension.HEIGHT_LIMIT));
+        return -1;
+    }
+
+    /** O corpo mais próximo do jogador no espaço aberto é o esperado (com os gigantes, que {@code TravelMath.nearestBody} não considera). */
+    static void checkNearest(Minecraft mc, SolarSystem.Body expected) {
+        boolean space = mc.level != null && SpaceDimension.is(mc.level);
+        String nearest = "fora do espaço";
+        double altitude = Double.MAX_VALUE;
+        if (space) {
+            double[] s = new double[3];
+            SpaceDimension.toSpace(mc.player.getX(), mc.player.getY(), mc.player.getZ(), s);
+            for (SolarSystem.Body body : SolarSystem.SKY_BODIES) {
+                double over = com.spacehorizons.space.travel.TravelMath.altitudeOver(body, SpaceClock.ticks(mc.level), s[0], s[1], s[2]);
+                if (over < altitude) {
+                    altitude = over;
+                    nearest = body.planet().id().getPath();
+                }
+            }
+        }
+        String detail = String.format(Locale.ROOT, "mais próximo=%s, altitude=%.0f", nearest, altitude);
+        SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING perto de {}: {}", expected.planet().id().getPath(), detail);
+        ShipDevtest.check("SATURNRING corpo mais próximo é " + expected.planet().id().getPath(), expected.planet().id().getPath().equals(nearest), detail);
+    }
+
+    private static double dot(double[] a, double[] b) {
+        return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     }
 
     /** Depois de um {@code goto space} além do limite do mundo: o comando é recusado e o jogador continua em Titã. */
@@ -214,11 +282,328 @@ public final class SaturnRingDevtest {
                 name, d.camera(), d.yaw(), d.pitch(), changed, String.format(Locale.ROOT, "%.2f", 100.0 * changed / n));
     }
 
-    static void checkBest() {
+    static void checkBest(String label) {
         double percent = bestTotal == 0 ? 0.0 : 100.0 * bestPixels / bestTotal;
         String detail = String.format(Locale.ROOT, "melhor: camera=%s yaw=%d pitch=%d, %d de %d pixels (%.2f%%)", best.camera(), best.yaw(), best.pitch(),
                 bestPixels, bestTotal, percent);
-        SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING perto {}", detail);
-        ShipDevtest.check("SATURNRING perto visível", percent >= 1.0, detail);
+        SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING {} {}", label, detail);
+        ShipDevtest.check("SATURNRING " + label + " visível", percent >= 1.0, detail);
+    }
+
+    static void resetSweep() {
+        best = null;
+        bestPixels = -1;
+        bestTotal = 0;
+        brightest = null;
+        brightestPixels = 0;
+    }
+
+    // ---------------------------------------------------------------- o outro lado do plano dos anéis
+
+    /** Seno da latitude da nave em relação ao plano dos anéis (o sinal diz de que lado ela está). */
+    private static double planeSide(Minecraft mc) {
+        SkyObserver observer = observer(mc);
+        double[] saturn = new double[3];
+        SolarSystem.SATURN.positionAt(observer.clock(), saturn);
+        double[] rel = {observer.pos()[0] - saturn[0], observer.pos()[1] - saturn[1], observer.pos()[2] - saturn[2]};
+        double[] n = new double[3];
+        RingRenderer.normalInSpace(observer.clock(), n);
+        return dot(rel, n) / Math.sqrt(dot(rel, rel));
+    }
+
+    private static double firstSide;
+    private static int sideWait;
+
+    static void rememberSide(Minecraft mc) {
+        firstSide = planeSide(mc);
+        sideWait = 0;
+        SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING lado do plano na primeira varredura: seno={}", String.format(Locale.ROOT, "%.3f", firstSide));
+    }
+
+    /**
+     * Espera a nave cruzar o plano dos anéis, com folga (|seno| ≥ 0,12) e sem estar fundo na noite. A órbita é coplanar com o sol, que fica
+     * ~25° de um lado do plano: o outro lado só pega luz perto do terminador, daí o cosseno mínimo negativo.
+     */
+    static boolean onOtherSide(Minecraft mc) {
+        double side = planeSide(mc);
+        boolean ready = side * firstSide < 0 && Math.abs(side) >= 0.12 && daySide(mc) >= -0.2;
+        return ready || ++sideWait >= DAY_WAIT_LIMIT;
+    }
+
+    static void checkCrossed(Minecraft mc) {
+        double side = planeSide(mc);
+        String detail = String.format(Locale.ROOT, "seno antes=%.3f, depois=%.3f, cosseno sol-nave=%.3f, %d ticks do cliente", firstSide, side,
+                daySide(mc), sideWait);
+        SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING outro lado: {}", detail);
+        ShipDevtest.check("SATURNRING a nave cruzou o plano dos anéis", side * firstSide < 0, detail);
+    }
+
+    // ---------------------------------------------------------------- limbo, frente/atrás e sombra
+
+    /** O anel desenhado tem a normal fixa em H (a de {@link RingRenderer#normalInSpace}), seja qual for a hora do dia de Saturno. */
+    static void checkPole(Minecraft mc, String name) {
+        SkyObserver observer = observer(mc);
+        Vector3f n = RingRenderer.lastRingModel().transformDirection(0.0F, 1.0F, 0.0F, new Vector3f()).normalize();
+        double[] m = observer.localToSpace();
+        double[] drawn = new double[3];
+        for (int i = 0; i < 3; i++) {
+            drawn[i] = m[i * 3] * n.x + m[i * 3 + 1] * n.y + m[i * 3 + 2] * n.z;
+        }
+        double[] expected = new double[3];
+        RingRenderer.normalInSpace(observer.clock(), expected);
+        double frame = InertialFrame.angle(observer.clock()) + Heliocentric.earthAngle(observer.clock());
+        // de volta a H: tem de dar (0, cos 26,7°, sen 26,7°)
+        String detail = String.format(Locale.ROOT, "relógio %.0f: normal desenhada em H=(%.4f, %.4f, %.4f), cosseno com a esperada=%.5f", observer.clock(),
+                Math.cos(frame) * drawn[0] - Math.sin(frame) * drawn[2], drawn[1], Math.sin(frame) * drawn[0] + Math.cos(frame) * drawn[2],
+                dot(drawn, expected));
+        SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING polo {}: {}", name, detail);
+        ShipDevtest.check("SATURNRING " + name + " polo do anel fixo em H", dot(drawn, expected) > 0.999, detail);
+    }
+
+    /** Mira o trecho do limbo de Saturno por onde o anel passa atrás do planeta (6° para dentro do disco). */
+    static void aimLimb(Minecraft mc, CameraType camera) {
+        mc.options.setCameraType(camera);
+        SkyObserver observer = observer(mc);
+        BodySky.Apparent a = observer.apparent(SolarSystem.SATURN);
+        double radius = SolarSystem.SATURN.planet().radius();
+        Vector3f center = new Vector3f((float) a.x(), (float) a.y(), (float) a.z()).normalize();
+        double[] space = new double[3];
+        RingRenderer.normalInSpace(observer.clock(), space);
+        double[] local = new double[3];
+        observer.spaceToLocal(space[0], space[1], space[2], local);
+        Vector3f n = new Vector3f((float) local[0], (float) local[1], (float) local[2]).normalize();
+        Vector3f e1 = n.orthogonalize(center, new Vector3f()).normalize();
+        Vector3f e2 = n.cross(e1, new Vector3f());
+        double alpha = Math.asin(radius / a.distance());
+        double tangent = Math.sqrt(a.distance() * a.distance() - radius * radius);
+        double bestError = Double.MAX_VALUE;
+        Vector3f target = center;
+        for (double ratio : new double[] {1.4, 1.6, 1.75, 1.9, 2.15}) {
+            for (int i = 0; i < 1440; i++) {
+                double angle = 2.0 * Math.PI * i / 1440;
+                Vector3f p = new Vector3f(center).mul((float) a.distance())
+                        .add(new Vector3f(e1).mul((float) (ratio * radius * Math.cos(angle))))
+                        .add(new Vector3f(e2).mul((float) (ratio * radius * Math.sin(angle))));
+                double theta = Math.acos(Math.max(-1.0, Math.min(1.0, p.dot(center) / p.length())));
+                double error = Math.abs(theta - (alpha - Math.toRadians(6.0)));
+                if (theta < alpha && p.length() > tangent && error < bestError) {
+                    bestError = error;
+                    target = new Vector3f(p).normalize();
+                }
+            }
+        }
+        SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING limbo: raio angular do disco={}°, erro da mira={}°", String.format(Locale.ROOT, "%.1f", Math.toDegrees(alpha)),
+                String.format(Locale.ROOT, "%.2f", Math.toDegrees(bestError)));
+        ShipSeeDevtest.aim(mc, new double[] {target.x, target.y, target.z}, 0.0, 0.0);
+    }
+
+    /** Anel B e anel A (sem a fenda de Encke), com folga das bordas: onde ele é opaco o bastante para mudar o que está atrás. */
+    private static boolean opaqueBand(double u) {
+        return u >= 0.30 && u <= 0.66 || u >= 0.78 && u <= 0.91;
+    }
+
+    /**
+     * Separa o quadro pela geometria do último desenho: em cada pixel, o raio da câmera cruza a esfera do planeta (distância ts) e o plano do
+     * anel (distância tr, raio dentro do anel). Dentro do disco (3 pixels para dentro do limbo): tr &gt; ts é anel ATRÁS, que não pode mudar
+     * nada; tr &lt; ts na parte opaca é anel na FRENTE, que tem de mudar. Fora do disco, a parte opaca confere o alinhamento da máscara. Pixels
+     * que mudam entre os dois quadros sem anéis ficam de fora (ruído).
+     */
+    static void checkRegions(String name, ShipSeeDevtest.Frame off, ShipSeeDevtest.Frame on, ShipSeeDevtest.Frame offAgain) {
+        Matrix4f inverse = RingRenderer.lastViewProjection().invert();
+        Matrix4f model = RingRenderer.lastRingModel();
+        double radius = RingRenderer.lastScaledPlanetRadius();
+        Vector3f c = model.transformPosition(0.0F, 0.0F, 0.0F, new Vector3f());
+        Vector3f n = model.transformDirection(0.0F, 1.0F, 0.0F, new Vector3f()).normalize();
+        double distance = c.length();
+        double alpha = Math.asin(radius / distance);
+        int w = off.w();
+        int h = off.h();
+        double pixel = Math.acos(Math.min(1.0, ray(inverse, 0.0, 0.0).dot(ray(inverse, 0.0, 2.0 / h))));
+        int behind = 0;
+        int behindChanged = 0;
+        int front = 0;
+        int frontChanged = 0;
+        int sky = 0;
+        int skyChanged = 0;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int i = y * w + x;
+                if (differs(off.px()[i], offAgain.px()[i])) {
+                    continue;
+                }
+                Vector3f d = ray(inverse, (x + 0.5) / w * 2.0 - 1.0, 1.0 - (y + 0.5) / h * 2.0);
+                double denominator = n.dot(d);
+                if (Math.abs(denominator) < 1e-7) {
+                    continue;
+                }
+                double tr = n.dot(c) / denominator;
+                if (tr <= 0) {
+                    continue;
+                }
+                double ringRadius = new Vector3f(d).mul((float) tr).sub(c).length() / radius;
+                double u = (ringRadius - RingMesh.INNER_RATIO) / (RingMesh.OUTER_RATIO - RingMesh.INNER_RATIO);
+                if (u < 0 || u > 1) {
+                    continue;
+                }
+                double along = d.dot(c);
+                double theta = Math.acos(Math.max(-1.0, Math.min(1.0, along / distance)));
+                boolean changed = differs(off.px()[i], on.px()[i]);
+                if (theta < alpha - 3.0 * pixel) {
+                    double ts = along - Math.sqrt(Math.max(0.0, along * along - (distance * distance - radius * radius)));
+                    if (tr > ts * 1.002) {
+                        behind++;
+                        behindChanged += changed ? 1 : 0;
+                    } else if (tr < ts * 0.998 && opaqueBand(u)) {
+                        front++;
+                        frontChanged += changed ? 1 : 0;
+                    }
+                } else if (theta > alpha + 3.0 * pixel && opaqueBand(u)) {
+                    sky++;
+                    skyChanged += changed ? 1 : 0;
+                }
+            }
+        }
+        String detail = String.format(Locale.ROOT, "atrás: %d de %d pixels mudaram; frente: %d de %d; céu (anel opaco fora do disco): %d de %d", behindChanged,
+                behind, frontChanged, front, skyChanged, sky);
+        SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING {}: {}", name, detail);
+        ShipDevtest.check("SATURNRING " + name + " anel atrás do planeta não muda pixel", behind >= 500 && behindChanged == 0, detail);
+        ShipDevtest.check("SATURNRING " + name + " anel na frente do planeta muda os pixels", front >= 500 && frontChanged >= 0.8 * front, detail);
+    }
+
+    // ---------------------------------------------------------------- um só quadro (a nave voa mesmo com os ticks congelados)
+
+    private static Matrix4f shotViewProjection;
+    private static Matrix4f shotModel;
+    private static float shotRadius;
+
+    /** Captura o quadro e guarda a geometria do anel do mesmo quadro. */
+    static void captureWithGeometry(Minecraft mc) {
+        shotViewProjection = RingRenderer.lastViewProjection();
+        shotModel = RingRenderer.lastRingModel();
+        shotRadius = RingRenderer.lastScaledPlanetRadius();
+        ShipSeeDevtest.capture(mc);
+    }
+
+    private static boolean magenta(int p) {
+        return ((p >> 16) & 0xFF) > 200 && (p & 0xFF) > 200 && ((p >> 8) & 0xFF) < 80;
+    }
+
+    /** O anel (pintado de magenta) cobre pelo menos 1% do quadro: sem ele nada no jogo tem essa cor, e a conta não depende de dois quadros. */
+    static void checkMarkerVisible(String name, ShipSeeDevtest.Frame frame) {
+        int count = 0;
+        for (int p : frame.px()) {
+            count += magenta(p) ? 1 : 0;
+        }
+        String detail = String.format(Locale.ROOT, "%d de %d pixels do anel (%.2f%%)", count, frame.px().length, 100.0 * count / frame.px().length);
+        SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING {} marcado: {}", name, detail);
+        ShipDevtest.check("SATURNRING " + name + " anel no quadro (marcado)", count >= frame.px().length / 100, detail);
+    }
+
+    /** Dentro do disco do planeta e com o anel atrás dele: quantos pixels saíram magenta; e, fora do disco, o alinhamento da máscara. */
+    static void checkMarkerBehind(String name, ShipSeeDevtest.Frame frame) {
+        Matrix4f inverse = new Matrix4f(shotViewProjection).invert();
+        Vector3f c = shotModel.transformPosition(0.0F, 0.0F, 0.0F, new Vector3f());
+        Vector3f n = shotModel.transformDirection(0.0F, 1.0F, 0.0F, new Vector3f()).normalize();
+        double distance = c.length();
+        double alpha = Math.asin(shotRadius / distance);
+        int w = frame.w();
+        int h = frame.h();
+        double pixel = Math.acos(Math.min(1.0, ray(inverse, 0.0, 0.0).dot(ray(inverse, 0.0, 2.0 / h))));
+        int behind = 0;
+        int behindDrawn = 0;
+        int sky = 0;
+        int skyDrawn = 0;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                Vector3f d = ray(inverse, (x + 0.5) / w * 2.0 - 1.0, 1.0 - (y + 0.5) / h * 2.0);
+                double tr = n.dot(c) / n.dot(d);
+                if (!(tr > 0)) {
+                    continue;
+                }
+                double u = (new Vector3f(d).mul((float) tr).sub(c).length() / shotRadius - RingMesh.INNER_RATIO)
+                        / (RingMesh.OUTER_RATIO - RingMesh.INNER_RATIO);
+                if (u < 0 || u > 1) {
+                    continue;
+                }
+                double along = d.dot(c);
+                double theta = Math.acos(Math.max(-1.0, Math.min(1.0, along / distance)));
+                boolean drawn = magenta(frame.px()[y * w + x]);
+                if (theta < alpha - 3.0 * pixel) {
+                    double ts = along - Math.sqrt(Math.max(0.0, along * along - (distance * distance - (double) shotRadius * shotRadius)));
+                    if (tr > ts * 1.002) {
+                        behind++;
+                        behindDrawn += drawn ? 1 : 0;
+                    }
+                } else if (theta > alpha + 3.0 * pixel && opaqueBand(u)) {
+                    sky++;
+                    skyDrawn += drawn ? 1 : 0;
+                }
+            }
+        }
+        String detail = String.format(Locale.ROOT, "atrás: anel desenhado em %d de %d pixels; céu (anel opaco fora do disco): %d de %d", behindDrawn, behind,
+                skyDrawn, sky);
+        SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING {}: {}", name, detail);
+        ShipDevtest.check("SATURNRING " + name + " anel atrás do planeta não é desenhado", behind >= 500 && behindDrawn == 0 && skyDrawn >= 0.8 * sky,
+                detail);
+    }
+
+    private static Vector3f ray(Matrix4f inverse, double ndcX, double ndcY) {
+        Vector4f p = inverse.transform(new Vector4f((float) ndcX, (float) ndcY, 0.5F, 1.0F));
+        return new Vector3f(p.x / p.w, p.y / p.w, p.z / p.w).normalize();
+    }
+
+    /** A sombra do planeta no anel: pixels que mudam ao ligá-la, com os anéis ligados nos dois quadros. */
+    static void checkShadow(ShipSeeDevtest.Frame off, ShipSeeDevtest.Frame on, ShipSeeDevtest.Frame offAgain) {
+        int changed = 0;
+        int darker = 0;
+        int n = off.px().length;
+        for (int i = 0; i < n; i++) {
+            if (!differs(off.px()[i], offAgain.px()[i]) && differs(off.px()[i], on.px()[i])) {
+                changed++;
+                darker += brightness(on.px()[i]) < brightness(off.px()[i]) ? 1 : 0;
+            }
+        }
+        String detail = String.format(Locale.ROOT, "%d de %d pixels mudam com a sombra (%.2f%%), %d mais escuros", changed, n, 100.0 * changed / n, darker);
+        SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING sombra: {}", detail);
+        ShipDevtest.check("SATURNRING sombra do planeta escurece o anel", changed >= n / 500 && darker >= 0.95 * changed, detail);
+    }
+
+    private static int brightness(int p) {
+        return ((p >> 16) & 0xFF) + ((p >> 8) & 0xFF) + (p & 0xFF);
+    }
+
+    /**
+     * Um relógio para olhar Saturno de Encélado: o observador pelo menos ~17° fora do plano dos anéis e com Saturno em fase parcial (o lado
+     * iluminado de frente o bastante para se ver, e a sombra do planeta caindo ao lado do disco).
+     */
+    static long enceladusClock(Minecraft mc) {
+        long now = (long) SpaceClock.ticks(mc.level);
+        double[] saturn = new double[3];
+        double[] moon = new double[3];
+        double[] normal = new double[3];
+        double[] sun = new double[3];
+        for (long clock = now; clock < now + 800_000; clock += 100) {
+            SolarSystem.SATURN.positionAt(clock, saturn);
+            SolarSystem.ENCELADUS.positionAt(clock, moon);
+            RingRenderer.normalInSpace(clock, normal);
+            double[] rel = {moon[0] - saturn[0], moon[1] - saturn[1], moon[2] - saturn[2]};
+            double side = dot(rel, normal) / Math.sqrt(dot(rel, rel));
+            if (Math.abs(side) < 0.3) {
+                continue;
+            }
+            double[] d = new double[3];
+            SpaceDimension.fromSpace(moon[0], moon[1], moon[2], d);
+            SkyObserver observer = SkyObserver.forSpace(clock, d[0], d[1], d[2]);
+            observer.sunFor(SolarSystem.SATURN, sun);
+            BodySky.Apparent a = observer.apparent(SolarSystem.SATURN);
+            double phase = -(sun[0] * a.x() + sun[1] * a.y() + sun[2] * a.z()) / Math.sqrt(a.x() * a.x() + a.y() * a.y() + a.z() * a.z());
+            if (phase < 0.35 || phase > 0.7) {
+                continue;
+            }
+            SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING Encélado: relógio {}, seno da latitude no anel={}, cosseno da fase={}", clock,
+                    String.format(Locale.ROOT, "%.3f", side), String.format(Locale.ROOT, "%.3f", phase));
+            return clock;
+        }
+        throw new AssertionError("saturnring: nenhum relógio bom para olhar Saturno de Encélado");
     }
 }

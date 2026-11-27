@@ -94,6 +94,8 @@
   "block.spacehorizons.rocket_landing_leg": "Landing Leg",
   "block.spacehorizons.rocket_hull": "Rocket Hull",
   "block.spacehorizons.rocket_decoupler": "Rocket Decoupler",
+  "block.spacehorizons.ship_wreck": "Ship Wreckage Crate",
+  "container.spacehorizons.ship_wreck": "Ship Wreckage",
   "block.spacehorizons.ship_bridge": "Ship Bridge",
   "block.spacehorizons.ship_impulse_engine": "Impulse Engine",
   "block.spacehorizons.ship_window": "Ship Window",

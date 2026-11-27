@@ -220,6 +220,10 @@ public final class AutoTest {
             stagesScenario();
             return;
         }
+        if ("shipwreck".equals(ONLY)) {
+            shipWreckScenario();
+            return;
+        }
         if ("shipmany".equals(ONLY)) {
             shipManyScenario();
             return;
@@ -5057,6 +5061,59 @@ public final class AutoTest {
         });
     }
 
+    /**
+     * Batida de nave (D7): {@code -PshOnly=shipwreck}. Uma batida grande deixa caixas de destroços e uma pequena solta itens; as caixas
+     * são abertas e quebradas, com o tempo do tick e prints do local. Roteiro e conferências em {@link ShipWreckDevtest}.
+     */
+    private void shipWreckScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        // o preâmbulo congela o relógio; o voo converte a velocidade ao chão com a rotação do planeta, que precisa do relógio andando
+        cmd(5, "gamerule advance_time true");
+        step(20, mc -> ShipWreckDevtest.watch(mc, true));
+        wreckWait(0);
+        step(200, mc -> ShipWreckDevtest.drop(mc, true));
+        wreckWait(0);
+        step(20, ShipWreckDevtest::viewBoxes);
+        wreckWait(0);
+        shot(80, "wreck_1_boxes");
+        step(10, ShipWreckDevtest::open);
+        wreckWait(0);
+        shot(30, "wreck_2_open");
+        step(10, mc -> mc.gui.setScreen(null));
+        step(10, ShipWreckDevtest::breakBox);
+        wreckWait(0);
+        step(20, mc -> ShipWreckDevtest.watch(mc, false));
+        wreckWait(0);
+        step(200, mc -> ShipWreckDevtest.drop(mc, false));
+        wreckWait(0);
+        shot(40, "wreck_3_small");
+        cmd(5, "gamerule send_command_feedback true");
+        cmd(5, "gamerule show_advancement_messages true");
+        step(20, mc -> {
+            ShipWreckDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void wreckWait(int wait) {
+        tickerStep(wait, new Ticker() {
+            int n;
+
+            @Override
+            public boolean tick(Minecraft mc) {
+                if (++n > 1200) {
+                    ShipWreckDevtest.check("shipwreck: passo terminou a tempo", false, "ticks=" + n);
+                    return true;
+                }
+                return ShipWreckDevtest.done();
+            }
+        });
+    }
+
     private void shipManyScenario() {
         cmd(5, "gamerule send_command_feedback false");
         cmd(5, "gamerule show_advancement_messages false");
@@ -7135,20 +7192,15 @@ public final class AutoTest {
                     FlightDevtest.forget(marker);
                 }
             });
-            // plataforma na face voltada para Júpiter, para o planeta aparecer no céu. TravelMath.facingPoint não serve aqui (compara
-            // poses de referência de referenciais diferentes e dá sempre (0,5; 0,5)): o ponto sai da pose real no relógio do "time set" abaixo.
+            // plataforma sob Júpiter (TravelMath.facingPoint no relógio do "time set" abaixo), para o planeta aparecer no céu.
             // A conta roda dentro do passo porque na montagem do cenário o WorldShape do mundo ainda não vale (sairia no mapeamento do cilindro)
             final int[] pad = new int[2];
             step(20, mc -> {
-                SolarSystem.Pose jupiter = SolarSystem.JUPITER.poseAt(6000);
-                double[] point = new double[3];
-                com.spacehorizons.space.SpaceFrame.fromSpace(body, 6000.0, jupiter.x(), jupiter.y(), jupiter.z(), point);
-                pad[0] = (int) Math.round(point[0]);
-                pad[1] = (int) Math.round(point[2]);
                 double[] facing = new double[2];
-                TravelMath.facingPoint(body, facing);
-                SpaceHorizons.LOGGER.info("[AutoTest] MOONSLAND {}: ponto sob Júpiter x={} z={} (facingPoint daria {} {})", name, pad[0], pad[1],
-                        f(facing[0]), f(facing[1]));
+                TravelMath.facingPoint(body, 6000.0, facing);
+                pad[0] = (int) Math.floor(facing[0]);
+                pad[1] = (int) Math.floor(facing[1]);
+                SpaceHorizons.LOGGER.info("[AutoTest] MOONSLAND {}: ponto sob Júpiter x={} z={}", name, pad[0], pad[1]);
                 mc.player.connection.sendCommand("spacehorizons goto " + name + " " + pad[0] + " " + pad[1]);
             });
             cmd(200, "time set 6000");
@@ -7883,35 +7935,133 @@ public final class AutoTest {
         cmd(2, "tick rate 20");
         cmd(60, "tick freeze");
         step(20, SaturnRingDevtest::logWhere);
-        for (SaturnRingDevtest.Direction d : SaturnRingDevtest.sweepDirections()) {
-            step(0, mc -> {
-                com.spacehorizons.client.space.RingRenderer.setEnabled(false);
-                SaturnRingDevtest.aim(mc, d);
-            });
-            step(4, ShipSeeDevtest::capture);
-            tickerStep(0, mc -> ShipSeeDevtest.captured());
-            step(0, mc -> {
-                ringOff = ShipSeeDevtest.take();
-                com.spacehorizons.client.space.RingRenderer.setEnabled(true);
-            });
-            step(4, ShipSeeDevtest::capture);
-            tickerStep(0, mc -> ShipSeeDevtest.captured());
-            step(0, mc -> {
-                ringOn = ShipSeeDevtest.take();
-                com.spacehorizons.client.space.RingRenderer.setEnabled(false);
-            });
-            step(4, ShipSeeDevtest::capture);
-            tickerStep(0, mc -> ShipSeeDevtest.captured());
-            step(0, mc -> SaturnRingDevtest.record(mc, d, ringOff, ringOn, ShipSeeDevtest.take()));
-        }
-        step(0, mc -> SaturnRingDevtest.checkBest());
+        saturnRingsSweep();
+        step(0, mc -> SaturnRingDevtest.checkBest("perto"));
+        saturnRingsMarked(mc -> SaturnRingDevtest.aim(mc, SaturnRingDevtest.best()),
+                mc -> SaturnRingDevtest.checkMarkerVisible("primeiro lado", ringOn));
         saturnRingsPrint(p + "_11_rings_close", SaturnRingDevtest::best);
         saturnRingsPrint(p + "_12_rings_close_lit", SaturnRingDevtest::brightest);
+        // o limbo onde o anel passa atrás do planeta, ainda do mesmo ponto da órbita
+        step(0, SaturnRingDevtest::rememberSide);
+        java.util.function.Consumer<Minecraft> limb = mc -> SaturnRingDevtest.aimLimb(mc, SaturnRingDevtest.brightest().camera());
+        saturnRingsMarked(limb, mc -> {
+            SaturnRingDevtest.checkPole(mc, p + "_14_rings_limb");
+            SaturnRingDevtest.checkMarkerBehind(p + "_14_rings_limb", ringOn);
+        });
+        step(0, mc -> {
+            com.spacehorizons.client.space.RingRenderer.setEnabled(false);
+            limb.accept(mc);
+        });
+        shot(20, p + "_14_rings_limb_off");
+        step(0, mc -> {
+            com.spacehorizons.client.space.RingRenderer.setEnabled(true);
+            limb.accept(mc);
+        });
+        shot(20, p + "_14_rings_limb");
+        // o outro lado do plano dos anéis
+        cmd(5, "tick unfreeze");
+        cmd(2, "tick rate 300");
+        tickerStep(0, SaturnRingDevtest::onOtherSide);
+        cmd(2, "tick rate 20");
+        cmd(60, "tick freeze");
+        step(20, SaturnRingDevtest::logWhere);
+        step(0, mc -> {
+            SaturnRingDevtest.checkCrossed(mc);
+            SaturnRingDevtest.resetSweep();
+        });
+        saturnRingsSweep();
+        saturnRingsMarked(mc -> SaturnRingDevtest.aim(mc, SaturnRingDevtest.best()),
+                mc -> SaturnRingDevtest.checkMarkerVisible("outro lado do plano", ringOn));
+        saturnRingsPrint(p + "_13_rings_other_side", SaturnRingDevtest::best);
+        cmd(5, "tick unfreeze");
+        // de Encélado, fora do disco dos anéis: o anel na frente e atrás do planeta no mesmo quadro, e a sombra do planeta
+        cmd(5, "gamerule advance_time false");
+        step(5, mc -> mc.player.connection.sendCommand("time set " + SaturnRingDevtest.enceladusClock(mc)));
+        cmd(100, "spacehorizons goto enceladus");
+        step(100, mc -> {
+            logSpace(mc, "saturntrip enceladus");
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+        });
+        cmd(60, "tick freeze");
+        saturnRingsLimb(p + "_15_rings_front", mc -> SkyDiscDevtest.aim(mc, SolarSystem.SATURN));
+        ringCompare(mc -> SkyDiscDevtest.aim(mc, SolarSystem.SATURN), com.spacehorizons.client.space.RingRenderer::setShadowEnabled);
+        step(0, mc -> SaturnRingDevtest.checkShadow(ringOff, ringOn, ringAgain));
+        step(0, mc -> com.spacehorizons.client.space.RingRenderer.setShadowEnabled(false));
+        shot(20, p + "_16_rings_shadow_off");
+        step(0, mc -> com.spacehorizons.client.space.RingRenderer.setShadowEnabled(true));
+        shot(20, p + "_16_rings_shadow");
         step(0, mc -> {
             com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
             ShipDevtest.summary();
         });
         cmd(5, "tick unfreeze");
+    }
+
+    /** Varre as visadas medindo, em cada uma, o que muda com os anéis. */
+    private void saturnRingsSweep() {
+        for (SaturnRingDevtest.Direction d : SaturnRingDevtest.sweepDirections()) {
+            ringCompare(mc -> SaturnRingDevtest.aim(mc, d), com.spacehorizons.client.space.RingRenderer::setEnabled);
+            step(0, mc -> SaturnRingDevtest.record(mc, d, ringOff, ringOn, ringAgain));
+        }
+    }
+
+    private ShipSeeDevtest.Frame ringAgain;
+
+    /** Um quadro com o anel marcado (magenta) na visada {@code aim}; {@code then} o recebe em {@link #ringOn}. */
+    private void saturnRingsMarked(java.util.function.Consumer<Minecraft> aim, java.util.function.Consumer<Minecraft> then) {
+        step(0, mc -> {
+            com.spacehorizons.client.space.RingRenderer.setMarker(true);
+            aim.accept(mc);
+        });
+        step(10, aim::accept);
+        step(4, SaturnRingDevtest::captureWithGeometry);
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(0, mc -> {
+            ringOn = ShipSeeDevtest.take();
+            com.spacehorizons.client.space.RingRenderer.setMarker(false);
+            then.accept(mc);
+        });
+    }
+
+    /** Três quadros da mesma visada: sem, com e de novo sem o que {@code toggle} liga ({@link #ringOff}, {@link #ringOn}, {@link #ringAgain}). */
+    private void ringCompare(java.util.function.Consumer<Minecraft> aim, java.util.function.Consumer<Boolean> toggle) {
+        step(0, mc -> {
+            toggle.accept(false);
+            aim.accept(mc);
+        });
+        step(4, ShipSeeDevtest::capture);
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(0, mc -> {
+            ringOff = ShipSeeDevtest.take();
+            toggle.accept(true);
+        });
+        step(4, ShipSeeDevtest::capture);
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(0, mc -> {
+            ringOn = ShipSeeDevtest.take();
+            toggle.accept(false);
+        });
+        step(4, ShipSeeDevtest::capture);
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(0, mc -> {
+            ringAgain = ShipSeeDevtest.take();
+            toggle.accept(true);
+        });
+    }
+
+    /** Uma visada com verificação por região (atrás e na frente do planeta), o polo do anel e os prints com e sem anéis. */
+    private void saturnRingsLimb(String name, java.util.function.Consumer<Minecraft> aim) {
+        step(20, aim::accept);
+        ringCompare(aim, com.spacehorizons.client.space.RingRenderer::setEnabled);
+        step(0, mc -> {
+            SaturnRingDevtest.checkPole(mc, name);
+            SaturnRingDevtest.checkRegions(name, ringOff, ringOn, ringAgain);
+            com.spacehorizons.client.space.RingRenderer.setEnabled(false);
+        });
+        shot(20, name + "_off");
+        step(0, mc -> com.spacehorizons.client.space.RingRenderer.setEnabled(true));
+        shot(20, name);
     }
 
     /** Os prints {@code name_off} (sem anéis) e {@code name} (com eles, como ficam ao fim) da mesma visada. */
@@ -8394,9 +8544,18 @@ public final class AutoTest {
         cmd(10, String.format(java.util.Locale.ROOT, "spacehorizons goto space 0 %.1f 0", Planets.EARTH.radius() + 30_000.0 + SpaceDimension.Y_BIAS));
         step(100, mc -> logSpace(mc, "saturnring terra"));
         saturnRingView("terra");
-        // 2. Espaço perto de Júpiter
-        step(5, mc -> mc.player.connection.sendCommand(SaturnRingDevtest.gotoNearBodyCommand(mc, SolarSystem.JUPITER, 4.0)));
-        step(100, mc -> logSpace(mc, "saturnring jupiter"));
+        // 2. Espaço perto de Júpiter, num instante em que o ponto cabe no mundo
+        step(5, mc -> {
+            long clock = SaturnRingDevtest.fittingClock(mc, SolarSystem.JUPITER, 4.0);
+            if (clock >= 0) {
+                mc.player.connection.sendCommand("time set " + clock);
+            }
+        });
+        step(40, mc -> mc.player.connection.sendCommand(SaturnRingDevtest.gotoNearBodyCommand(mc, SolarSystem.JUPITER, 4.0)));
+        step(100, mc -> {
+            logSpace(mc, "saturnring jupiter");
+            SaturnRingDevtest.checkNearest(mc, SolarSystem.JUPITER);
+        });
         saturnRingView("jupiter");
         // 3. De Titã (Saturno grande no céu com anéis, modo esfera + custo por quadro)
         cmd(100, "spacehorizons goto titan latlon 0 0");
@@ -8422,6 +8581,9 @@ public final class AutoTest {
         step(60, mc -> SaturnRingDevtest.checkStillOnTitan(mc, "goto space"));
         cmd(5, "spacehorizons goto space 38148000 0 0");
         step(60, mc -> SaturnRingDevtest.checkStillOnTitan(mc, "goto space 38148000 0 0"));
+        // x e z dentro do limite e só o y além do que o vanilla aceita (±20.000.000)
+        cmd(5, "spacehorizons goto space 0 25000000 0");
+        step(60, mc -> SaturnRingDevtest.checkStillOnTitan(mc, "goto space 0 25000000 0"));
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
@@ -8501,9 +8663,26 @@ public final class AutoTest {
             long offset = Math.round(view * SolarSystem.JUPITER_DAY_TICKS / 3.0);
             discView("c" + (view + 1) + "_jupiter_de_io", SolarSystem.JUPITER, () -> skyJupiterClock + offset);
         }
+        // o goto sem coordenadas cai sob o planeta pai (TravelMath.facingPoint no relógio atual, parado aqui)
+        parentOverheadCheck("io", SolarSystem.IO);
+        parentOverheadCheck("callisto", SolarSystem.CALLISTO);
+        parentOverheadCheck("titan", SolarSystem.TITAN);
+        parentOverheadCheck("enceladus", SolarSystem.ENCELADUS);
         step(40, mc -> {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
+        });
+    }
+
+    /** Vai à lua por {@code goto} sem coordenadas e confere que o planeta pai está quase no zênite (parte do {@code skydiscs}). */
+    private void parentOverheadCheck(String moon, SolarSystem.Body body) {
+        // o teleporte leva alguns ticks: medir antes lê a altura no ponto anterior
+        cmd(5, "spacehorizons goto " + moon);
+        step(200, mc -> {
+            double altitude = SkyDiscDevtest.altitude(mc, body.parent());
+            ShipDevtest.check("SKYDISC goto " + moon + " cai sob o planeta pai", VenusMercuryDevtest.on(mc, body) && altitude > 80.0,
+                    String.format(java.util.Locale.ROOT, "dim %s, %s a %.2f graus de altura (mínimo 80), x=%.1f z=%.1f", mc.level.dimension().identifier(),
+                            body.parent().planet().id().getPath(), altitude, mc.player.getX(), mc.player.getZ()));
         });
     }
 
