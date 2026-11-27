@@ -102,3 +102,9 @@ As três primeiras foram seguidas. Os placares das rodadas, menos o da forçada 
 2. **`Planner`:** recusar trajetória que entra na esfera de outro corpo antes do destino, e o painel avisar o jogador.
 3. A proteção contra Vênus do piloto e a causa do toque a 1,21 b/t não foram reproduzidas; o `mercuryland` passar não prova que as duas perdas não voltam.
 4. A conferência de ±1% só vale para Mercúrio; não foi medida em outros destinos.
+
+## F3.M1.T1: Tempo de voo real e aviso de esfera no caminho (27/11/2026)
+
+- **Tempo de voo no painel:** em `Planner.plan`, quando `burnNow` está ativo, `transferTicks` passa a usar `arrival.ticksToEntry()` da trajetória pós-injeção (em vez da tabela) quando disponível dentro do limite. Depois da injeção (`s.body() == SUN`), `RocketTelemetryBuilder` preenche `marsTransferTicks` com `arrival.ticksToEntry()` até a esfera do destino.
+- **Aviso de esfera no caminho (`RouteHazard`):** detecta se a trajetória entra na esfera de qualquer outro planeta antes do destino (antes e depois da injeção). O painel exibe o aviso com o nome do corpo (`pt_br` e `en_us`), e `Planner.injectionDeltaV` recusa trajetórias que cruzam outra esfera.
+- **`MissionPilot`:** `crossesVenus` agora delega para `RouteHazard.firstHazard`.

@@ -224,7 +224,16 @@ public final class RocketPanelModel {
      */
     public static List<Row> marsPlannerRows(@Nullable RocketTelemetryPayload t) {
         List<Row> rows = new ArrayList<>();
-        if (t == null || t.marsStatus() < 0 || t.marsStatus() >= Planner.Status.values().length) {
+        if (t == null) {
+            return rows;
+        }
+        if (t.marsStatus() < 0 || t.marsStatus() >= Planner.Status.values().length) {
+            if (!Float.isNaN(t.marsTransferTicks())) {
+                rows.add(new Row("hud.spacehorizons.rocket.mars.flight", time(t.marsTransferTicks()), Tone.NORMAL));
+            }
+            if (!t.marsHazardBody().isEmpty()) {
+                rows.add(new Row("hud.spacehorizons.rocket.mars.hazard", t.marsHazardBody(), Tone.WARN));
+            }
             return rows;
         }
         switch (Planner.Status.values()[t.marsStatus()]) {
@@ -238,6 +247,9 @@ public final class RocketPanelModel {
                 if (Planner.routeAt(t.marsDestination()).viaPlanet()) {
                     // a missão encadeia Terra → Júpiter → lua: o plano acima é o do primeiro trecho
                     rows.add(new Row("hud.spacehorizons.rocket.mars.via_jupiter", "", Tone.NORMAL));
+                }
+                if (!t.marsHazardBody().isEmpty()) {
+                    rows.add(new Row("hud.spacehorizons.rocket.mars.hazard", t.marsHazardBody(), Tone.WARN));
                 }
             }
             case WRONG_DIRECTION -> rows.add(new Row("hud.spacehorizons.rocket.planner.wrong_direction", "", Tone.WARN));

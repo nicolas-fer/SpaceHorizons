@@ -124,11 +124,16 @@ public final class RocketPanel {
         g.text(font, Component.translatable("hud.spacehorizons.rocket.planner.title"), x + 5, y + 4, burn && blink(tick) ? COLOR_GOOD : COLOR_TITLE);
         int ry = y + 16;
         for (RocketPanelModel.Row row : rows) {
-            Component label = Component.translatable(row.labelKey());
-            if (row.value().isEmpty()) {
+            if ("hud.spacehorizons.rocket.mars.hazard".equals(row.labelKey())) {
+                Component label = Component.translatable(row.labelKey(), Component.translatable("hud.spacehorizons.rocket.body." + row.value()));
                 g.text(font, label, x + 5, ry, toneColor(row.tone()));
             } else {
-                row(g, font, x, ry, width, label, row.value(), toneColor(row.tone()));
+                Component label = Component.translatable(row.labelKey());
+                if (row.value().isEmpty()) {
+                    g.text(font, label, x + 5, ry, toneColor(row.tone()));
+                } else {
+                    row(g, font, x, ry, width, label, row.value(), toneColor(row.tone()));
+                }
             }
             ry += ROW;
         }
@@ -149,11 +154,16 @@ public final class RocketPanel {
                 y + 4, burn && blink(tick) ? COLOR_GOOD : COLOR_TITLE);
         int ry = y + 16;
         for (RocketPanelModel.Row row : rows) {
-            Component label = Component.translatable(row.labelKey());
-            if (row.value().isEmpty()) {
+            if ("hud.spacehorizons.rocket.mars.hazard".equals(row.labelKey())) {
+                Component label = Component.translatable(row.labelKey(), Component.translatable("hud.spacehorizons.rocket.body." + row.value()));
                 g.text(font, label, x + 5, ry, toneColor(row.tone()));
             } else {
-                row(g, font, x, ry, width, label, row.value(), toneColor(row.tone()));
+                Component label = Component.translatable(row.labelKey());
+                if (row.value().isEmpty()) {
+                    g.text(font, label, x + 5, ry, toneColor(row.tone()));
+                } else {
+                    row(g, font, x, ry, width, label, row.value(), toneColor(row.tone()));
+                }
             }
             ry += ROW;
         }
@@ -171,7 +181,12 @@ public final class RocketPanel {
             width = Math.max(width, needed(font, Component.translatable(row.labelKey()), row.value()));
         }
         for (RocketPanelModel.Row row : RocketPanelModel.marsPlannerRows(t)) {
-            width = Math.max(width, needed(font, Component.translatable(row.labelKey()), row.value()));
+            if ("hud.spacehorizons.rocket.mars.hazard".equals(row.labelKey())) {
+                width = Math.max(width, font.width(Component.translatable(row.labelKey(),
+                        Component.translatable("hud.spacehorizons.rocket.body." + row.value()))) + 12);
+            } else {
+                width = Math.max(width, needed(font, Component.translatable(row.labelKey()), row.value()));
+            }
         }
         width = Math.max(width, font.width(Component.translatable("hud.spacehorizons.rocket.mars.hint", RocketKeys.NEXT_DESTINATION.getTranslatedKeyMessage())) + 12);
         width = Math.max(width, font.width(Component.translatable("hud.spacehorizons.rocket.mars.title",

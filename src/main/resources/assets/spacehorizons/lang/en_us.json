@@ -256,6 +256,7 @@
   "hud.spacehorizons.rocket.mars.phase": "Target phase now / ideal",
   "hud.spacehorizons.rocket.mars.dv": "Injection Δv",
   "hud.spacehorizons.rocket.mars.flight": "Flight time",
+  "hud.spacehorizons.rocket.mars.hazard": "Warning: crosses %s SOI",
   "hud.spacehorizons.rocket.mars.next": "Next burn in",
   "hud.spacehorizons.rocket.mars.hint": "%s: switch destination",
 "hud.spacehorizons.rocket.mars.via_jupiter": "First leg: Jupiter (then the moon cruise)",

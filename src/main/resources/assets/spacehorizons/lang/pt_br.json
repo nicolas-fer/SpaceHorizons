@@ -256,6 +256,7 @@
   "hud.spacehorizons.rocket.mars.phase": "Fase do destino atual / ideal",
   "hud.spacehorizons.rocket.mars.dv": "Δv da injeção",
   "hud.spacehorizons.rocket.mars.flight": "Tempo de voo",
+  "hud.spacehorizons.rocket.mars.hazard": "Aviso: cruza esfera de %s",
   "hud.spacehorizons.rocket.mars.next": "Próxima queima em",
   "hud.spacehorizons.rocket.mars.hint": "%s: trocar destino",
 "hud.spacehorizons.rocket.mars.via_jupiter": "Primeiro trecho: Júpiter (depois o cruzeiro à lua)",
