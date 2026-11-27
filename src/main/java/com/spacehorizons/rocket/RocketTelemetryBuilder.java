@@ -6,6 +6,7 @@ import com.spacehorizons.space.flight.BodyPhysics;
 import com.spacehorizons.space.flight.FlightState;
 import com.spacehorizons.space.flight.FrameBridge;
 import com.spacehorizons.space.flight.Planner;
+import com.spacehorizons.space.flight.RouteHazard;
 import com.spacehorizons.space.flight.Orbit;
 import com.spacehorizons.space.flight.RocketStats;
 import com.spacehorizons.space.flight.TransferPlanner;
@@ -164,9 +165,11 @@ public final class RocketTelemetryBuilder {
         boolean marsBurnNow = false;
         float marsTimeToBurn = Float.NaN;
         float marsTransferTicks = Float.NaN;
+        String marsHazardBody = "";
         byte destinationIndex = (byte) Math.floorMod(destination, Planner.DESTINATIONS.size());
+        Planner marsPlanner = Planner.destinationAt(destination);
         if (s.body() == SolarSystem.EARTH) {
-            Planner.Plan mars = PLAN_CACHE.get(Planner.destinationAt(destination), s, clock, clockRate);
+            Planner.Plan mars = PLAN_CACHE.get(marsPlanner, s, clock, clockRate);
             marsStatus = (byte) mars.status().ordinal();
             if (mars.usable()) {
                 marsPhaseNow = (float) mars.currentPhaseDeg();
@@ -175,6 +178,22 @@ public final class RocketTelemetryBuilder {
                 marsBurnNow = mars.burnNow();
                 marsTimeToBurn = (float) mars.timeToWindowTicks();
                 marsTransferTicks = (float) mars.transferTicks();
+                if (mars.burnNow()) {
+                    FlightState postBurn = s.withRV(s.r(), s.v().plus(s.v().unit().times(mars.injectionDeltaV())));
+                    RouteHazard.Hazard hazard = RouteHazard.firstHazard(marsPlanner, postBurn, clock, mars.transferTicks(), true);
+                    if (hazard != null) {
+                        marsHazardBody = hazard.body().planet().id().getPath();
+                    }
+                }
+            }
+        } else if (s.body() == SolarSystem.SUN) {
+            Planner.Arrival arrival = marsPlanner.arrival(s, clock, marsPlanner.horizon());
+            if (arrival != null) {
+                marsTransferTicks = (float) arrival.ticksToEntry();
+                RouteHazard.Hazard hazard = RouteHazard.firstHazard(marsPlanner, s, clock, arrival.ticksToEntry(), true);
+                if (hazard != null) {
+                    marsHazardBody = hazard.body().planet().id().getPath();
+                }
             }
         }
         // o foguete químico (Tier 1) com a conta de sempre; com motores do Tier 2, a carga por combustível (o painel mostra o total com massa)
@@ -187,6 +206,6 @@ public final class RocketTelemetryBuilder {
                 stats.fuelCapacityMb(), deltaV, twr, (float) throttle,
                 (byte) sas.ordinal(), (byte) mode.ordinal(), (float) s.heat(), (float) s.chute(), plannerStatus, phaseNow, phaseIdeal,
                 tliDeltaV, burnNow, held, landingState, landingPercent, marsStatus, marsPhaseNow, marsPhaseIdeal, marsDeltaV, marsBurnNow, marsTimeToBurn,
-                destinationIndex, marsTransferTicks);
+                destinationIndex, marsTransferTicks, marsHazardBody);
     }
 }

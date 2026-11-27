@@ -54,7 +54,19 @@ public record RocketTelemetryPayload(String body, boolean inSpace, double altitu
         double fuelMb, double fuelCapacityMb, double deltaV, double twr, float throttle, byte sasMode, byte flightMode, float heat,
         float chute, byte plannerStatus, float phaseNow, float phaseIdeal, float tliDeltaV, boolean burnNow, boolean heldForChunks,
         byte landingState, byte landingPercent, byte marsStatus, float marsPhaseNow, float marsPhaseIdeal, float marsDeltaV, boolean marsBurnNow,
-        float marsTimeToBurn, byte marsDestination, float marsTransferTicks) implements CustomPacketPayload {
+        float marsTimeToBurn, byte marsDestination, float marsTransferTicks, String marsHazardBody) implements CustomPacketPayload {
+    /** Sem o aviso de esfera no caminho (compatibilidade). */
+    public RocketTelemetryPayload(String body, boolean inSpace, double altitude, double verticalSpeed, double horizontalSpeed, double orbitalSpeed,
+            double apoapsisAltitude, double periapsisAltitude, double inclination, double timeToApoapsis, double fuelMb, double fuelCapacityMb,
+            double deltaV, double twr, float throttle, byte sasMode, byte flightMode, float heat, float chute, byte plannerStatus, float phaseNow,
+            float phaseIdeal, float tliDeltaV, boolean burnNow, boolean heldForChunks, byte landingState, byte landingPercent, byte marsStatus,
+            float marsPhaseNow, float marsPhaseIdeal, float marsDeltaV, boolean marsBurnNow, float marsTimeToBurn, byte marsDestination,
+            float marsTransferTicks) {
+        this(body, inSpace, altitude, verticalSpeed, horizontalSpeed, orbitalSpeed, apoapsisAltitude, periapsisAltitude, inclination, timeToApoapsis,
+                fuelMb, fuelCapacityMb, deltaV, twr, throttle, sasMode, flightMode, heat, chute, plannerStatus, phaseNow, phaseIdeal, tliDeltaV, burnNow,
+                heldForChunks, landingState, landingPercent, marsStatus, marsPhaseNow, marsPhaseIdeal, marsDeltaV, marsBurnNow, marsTimeToBurn,
+                marsDestination, marsTransferTicks, "");
+    }
     /** Sem o destino escolhido nem o tempo de voo (Marte, como antes da F1). */
     public RocketTelemetryPayload(String body, boolean inSpace, double altitude, double verticalSpeed, double horizontalSpeed, double orbitalSpeed,
             double apoapsisAltitude, double periapsisAltitude, double inclination, double timeToApoapsis, double fuelMb, double fuelCapacityMb,
@@ -64,7 +76,7 @@ public record RocketTelemetryPayload(String body, boolean inSpace, double altitu
         this(body, inSpace, altitude, verticalSpeed, horizontalSpeed, orbitalSpeed, apoapsisAltitude, periapsisAltitude, inclination, timeToApoapsis,
                 fuelMb, fuelCapacityMb, deltaV, twr, throttle, sasMode, flightMode, heat, chute, plannerStatus, phaseNow, phaseIdeal, tliDeltaV, burnNow,
                 heldForChunks, landingState, landingPercent, marsStatus, marsPhaseNow, marsPhaseIdeal, marsDeltaV, marsBurnNow, marsTimeToBurn, (byte) 0,
-                Float.NaN);
+                Float.NaN, "");
     }
 
     /** Sem o plano de Marte (o que a telemetria do Tier 1 sempre foi). */
@@ -74,7 +86,7 @@ public record RocketTelemetryPayload(String body, boolean inSpace, double altitu
             float phaseIdeal, float tliDeltaV, boolean burnNow, boolean heldForChunks, byte landingState, byte landingPercent) {
         this(body, inSpace, altitude, verticalSpeed, horizontalSpeed, orbitalSpeed, apoapsisAltitude, periapsisAltitude, inclination, timeToApoapsis,
                 fuelMb, fuelCapacityMb, deltaV, twr, throttle, sasMode, flightMode, heat, chute, plannerStatus, phaseNow, phaseIdeal, tliDeltaV, burnNow,
-                heldForChunks, landingState, landingPercent, (byte) -1, 0.0F, Float.NaN, 0.0F, false, Float.NaN, (byte) 0, Float.NaN);
+                heldForChunks, landingState, landingPercent, (byte) -1, 0.0F, Float.NaN, 0.0F, false, Float.NaN, (byte) 0, Float.NaN, "");
     }
 
     public static final Type<RocketTelemetryPayload> TYPE =
@@ -119,6 +131,7 @@ public record RocketTelemetryPayload(String body, boolean inSpace, double altitu
         buf.writeFloat(marsTimeToBurn);
         buf.writeByte(marsDestination);
         buf.writeFloat(marsTransferTicks);
+        buf.writeUtf(marsHazardBody, 32);
     }
 
     private static RocketTelemetryPayload read(FriendlyByteBuf buf) {
@@ -126,7 +139,8 @@ public record RocketTelemetryPayload(String body, boolean inSpace, double altitu
                 buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
                 buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readFloat(), buf.readByte(), buf.readByte(), buf.readFloat(),
                 buf.readFloat(), buf.readByte(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readBoolean(), buf.readByte(),
-                buf.readByte(), buf.readByte(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readFloat(), buf.readByte(), buf.readFloat());
+                buf.readByte(), buf.readByte(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readFloat(), buf.readByte(),
+                buf.readFloat(), buf.readUtf(32));
     }
 
     @Override

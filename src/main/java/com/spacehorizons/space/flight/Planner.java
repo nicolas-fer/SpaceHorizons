@@ -771,7 +771,8 @@ public final class Planner {
             if (a == null) {
                 return Double.NaN;
             }
-            if (pass > 0 && aimed(a, targetPeriapsisAltitude, prograde, maxEntry)) {
+            if (pass > 0 && aimed(a, targetPeriapsisAltitude, prograde, maxEntry)
+                    && RouteHazard.firstHazard(this, s.withRV(s.r(), s.v().plus(along.times(dv))), clock, a.ticksToEntry(), true) == null) {
                 return dv;
             }
             double vInf = Math.sqrt(Math.max(1.0, a.relativeSpeed() * a.relativeSpeed() - 2.0 * to.mu() / to.soiEnterRadius()));
@@ -786,7 +787,10 @@ public final class Planner {
             dv = next;
         }
         Arrival last = arrival(s.withRV(s.r(), s.v().plus(along.times(dv))), clock, horizon);
-        return last != null && aimed(last, targetPeriapsisAltitude, prograde, maxEntry) ? dv : Double.NaN;
+        return last != null && aimed(last, targetPeriapsisAltitude, prograde, maxEntry)
+                && RouteHazard.firstHazard(this, s.withRV(s.r(), s.v().plus(along.times(dv))), clock, last.ticksToEntry(), true) == null
+                        ? dv
+                        : Double.NaN;
     }
 
     /**
@@ -916,6 +920,13 @@ public final class Planner {
             }
         }
         double transfer = table.transferTicks(burnNow ? psi : burnAngle);
+        if (burnNow) {
+            FlightState postBurn = s.withRV(s.r(), s.v().plus(s.v().unit().times(dv)));
+            Arrival a = arrival(postBurn, clock, this.horizon);
+            if (a != null && a.ticksToEntry() <= maxEntryTicks(s)) {
+                transfer = a.ticksToEntry();
+            }
+        }
         return new Plan(Status.OK, true, Math.toDegrees(phase), Double.isNaN(ideal) ? Double.NaN : Math.toDegrees(ideal),
                 Double.isNaN(error) ? Double.NaN : Math.toDegrees(error), dv, transfer, wait,
                 burnNow, Double.isNaN(burnAngle) ? Double.NaN : Math.toDegrees(wrap2Pi(burnAngle)));
