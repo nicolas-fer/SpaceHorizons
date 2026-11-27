@@ -14,6 +14,12 @@ class LodBandGuardTest {
         assertFalse(LodBandGuard.hasGeometry(0, ByteBuffer.allocate(20)));
         assertFalse(LodBandGuard.hasGeometry(1, ByteBuffer.allocate(0)));
         assertTrue(LodBandGuard.hasGeometry(1, ByteBuffer.allocate(20)));
+        assertFalse(LodBandGuard.hasMesh(ByteBuffer.allocate(0), ByteBuffer.allocate(20)));
+        assertFalse(LodBandGuard.hasMesh(ByteBuffer.allocate(20), ByteBuffer.allocate(0)));
+        ByteBuffer spent = ByteBuffer.allocate(20);
+        spent.position(spent.limit());
+        assertFalse(LodBandGuard.hasMesh(spent, ByteBuffer.allocate(20)));
+        assertTrue(LodBandGuard.hasMesh(ByteBuffer.allocate(20), ByteBuffer.allocate(12)));
     }
 
     @Test
