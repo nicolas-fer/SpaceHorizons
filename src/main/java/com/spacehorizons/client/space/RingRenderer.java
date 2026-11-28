@@ -113,6 +113,7 @@ public final class RingRenderer {
         LAST_VIEW_PROJECTION.set(projection).mul(FrameBob.matrix()).mul(viewRotationMatrix);
         LAST_RING_MODEL.set(ringModel);
         lastScaledPlanetRadius = scaledPlanetR;
+        PlanetDisc.clearLastSaturnRing();
         if (!enabled) {
             return;
         }

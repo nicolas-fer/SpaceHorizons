@@ -8557,6 +8557,7 @@ public final class AutoTest {
             SaturnRingDevtest.checkNearest(mc, SolarSystem.JUPITER);
         });
         saturnRingView("jupiter");
+        step(1, SaturnRingDevtest::checkTransitionAtThreshold);
         // 3. De Titã (Saturno grande no céu com anéis, modo esfera + custo por quadro)
         cmd(100, "spacehorizons goto titan latlon 0 0");
         step(100, mc -> logSpace(mc, "saturnring titan"));
@@ -8600,6 +8601,7 @@ public final class AutoTest {
         tickerStep(0, mc -> ShipSeeDevtest.captured());
         step(1, mc -> {
             seeBase = ShipSeeDevtest.take();
+            com.spacehorizons.client.space.PlanetDisc.clearLastSaturnRing();
             com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
         });
         step(8, mc -> {
@@ -8608,7 +8610,10 @@ public final class AutoTest {
             grab(mc, "saturnring_" + name);
         });
         tickerStep(0, mc -> ShipSeeDevtest.captured());
-        step(1, mc -> SaturnRingDevtest.evaluateView(name, seeBase, ShipSeeDevtest.take()));
+        step(1, mc -> {
+            SaturnRingDevtest.evaluateView(name, seeBase, ShipSeeDevtest.take());
+            SaturnRingDevtest.checkRingOrientation(mc, name);
+        });
     }
 
     private void skyDiscsScenario() {
@@ -8987,6 +8992,7 @@ public final class AutoTest {
         tickerStep(0, mc -> ShipSeeDevtest.captured());
         step(1, mc -> {
             seeBase = ShipSeeDevtest.take();
+            com.spacehorizons.client.space.PlanetDisc.clearLastSaturnRing();
             com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
         });
         step(8, mc -> {
