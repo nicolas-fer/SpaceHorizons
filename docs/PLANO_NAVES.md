@@ -534,6 +534,7 @@ shipascent 23/0, shipdescent 40/0, multiblock 169/0.
 | A4 girada mais -50: nordeste | 0,18 / 0,45 | 85,1 x 103,4 | 84 x 103 | (-0,4; -3,2) |
 
 Também verificados: cada observador recebe só os OUTROS (o piloto do foguete só a nave, a nave só o foguete, o livre os dois); casco da nave (6.680 células, caixa 32x20x56) com 189 bytes, varredura de 27 ms; 27 pacotes de estado em 111 ticks (5 Hz). A posição relativa vem dos eixos da nave: com o foguete posto a (0, 60, -300) no estaleiro e a nave girada de 90 graus, ele aparece no lado leste e a caixa na tela bate. `ship` 30/0, `shipflight` 30/0, `shipconvert` 151/0.
+- Em 27/11/2026 (`F3.M1.T10`), `shipsee` rodado 2x sozinho deu `24/0` nas duas (C1 largura `82.0` contra `71.0` px e `82.0` contra `74.5` px), sem reproduzir a falha de `87.0` contra `70.3` px.
 
 **Decisões e limites**
 
