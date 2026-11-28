@@ -57,6 +57,12 @@ public final class PlanetDisc {
         enabled = on;
     }
 
+    private static volatile boolean ringMarker;
+
+    public static void setRingMarker(boolean on) {
+        ringMarker = on;
+    }
+
     public static boolean enabled() {
         return enabled;
     }
@@ -234,7 +240,8 @@ public final class PlanetDisc {
     private static void drawSaturnRingDisc(RenderTarget main, CompiledRenderPipeline pipeline, CommandEncoder encoder, Matrix4f modelView,
             float fade, int firstVertex, int vertexCount) {
         GpuBuffer vertices = ringVertices();
-        GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(modelView, new Vector4f(1.0F, 1.0F, 1.0F, fade));
+        Vector4f colorModulator = ringMarker ? new Vector4f(2.0F, 0.0F, 2.0F, 2.0F) : new Vector4f(1.0F, 1.0F, 1.0F, fade);
+        GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(modelView, colorModulator);
         try (RenderPass pass = encoder.createRenderPass(() -> "SpaceHorizons saturn ring disc",
                 main.getColorTextureView(), Optional.empty())) {
             pass.pushDebugGroup(() -> "Saturn ring disc");
