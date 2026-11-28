@@ -492,19 +492,16 @@ final class MissionDevtest {
                 String.format(Locale.ROOT, "gasto %.3f, estimativa %.3f (%.0f%%)", r.captureSpentDv(), r.plannedCaptureDv(),
                         100.0 * r.captureSpentDv() / r.plannedCaptureDv()));
         double flight = r.captureTick() - r.injectionTick();
-        // Mercúrio tem dois encontros possíveis (~82 mil e ~107 mil ticks nas medidas) e o plano do painel (79,5 a 89,7 mil no trecho de ψ do cenário)
-        // não diz qual o solver vai pegar: o teto sobe para +36% (107.591 sobre 79.499) e, em troca, a entrada na esfera tem de sair na hora que o
-        // solver previu para a trajetória em voo (±1%). Medidas e causa em docs/MERCURYLAND_TEMPO_20261126.md
         boolean mercury = dest == SolarSystem.MERCURY;
         double upper = mercury ? 0.36 : 0.25;
         double planned = r.plannedTransferTicks();
         double coast = r.entryTick() - r.injectionTick();
         double predictedCoast = r.predictedEntryTick() > 0 ? r.predictedEntryTick() - r.injectionTick() : Double.NaN;
-        boolean onTime = !mercury || near(coast, predictedCoast, 0.01);
-        check(flight >= 0.75 * planned && flight <= (1.0 + upper) * planned && onTime,
-                name + "tempo da injeção à captura contra o Planner (" + (mercury ? "-25% a +36%, entrada na hora que o solver previu ±1%" : "±25%") + ")",
-                String.format(Locale.ROOT, "real %.0f ticks, plano %.0f (%+.1f%%); entrada em %.0f ticks, solver previa %.0f", flight, planned,
-                        100.0 * (flight / planned - 1.0), coast, predictedCoast));
+        boolean onTime = near(coast, predictedCoast, 0.01);
+        check(coast >= 0.75 * planned && coast <= (1.0 + upper) * planned && onTime,
+                name + "tempo da injeção à entrada na esfera contra o Planner (" + (mercury ? "-25% a +36%, " : "±25%, ") + "entrada na hora que o solver previu ±1%)",
+                String.format(Locale.ROOT, "real %.0f ticks, plano %.0f (%+.1f%%); entrada em %.0f ticks, solver previa %.0f", coast, planned,
+                        100.0 * (coast / planned - 1.0), coast, predictedCoast));
         if (cruise) {
             // critério da F3, parte 2 (plano, seção 2.2): Δv de saída da órbita baixa de Júpiter Io 32,2; Europa 37,6; Ganimedes 41,4; Calisto 44,4 b/t, ±3
             double planDv = dest == SolarSystem.IO ? 32.2 : dest == SolarSystem.EUROPA ? 37.6 : dest == SolarSystem.GANYMEDE ? 41.4 : 44.4;
