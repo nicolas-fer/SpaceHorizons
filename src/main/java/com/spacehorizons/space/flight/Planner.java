@@ -872,6 +872,11 @@ public final class Planner {
         }
     }
 
+    private record PreBurnTransferCache(double clockBurn, double r1, double burnAngle, double transferTicks) {
+    }
+
+    private volatile PreBurnTransferCache preBurnCache;
+
     /** {@link #plan(FlightState, double, double)} com o relógio a taxa 1. */
     public Plan plan(FlightState s, double clock) {
         return plan(s, clock, 1.0);
@@ -929,6 +934,26 @@ public final class Planner {
             Arrival a = arrival(postBurn, clock, this.horizon);
             if (a != null && a.ticksToEntry() <= maxEntryTicks(s)) {
                 transfer = a.ticksToEntry();
+            }
+        } else if (Double.isFinite(wait) && wait > 0.0) {
+            double clockBurn = clock + clockRate * wait;
+            PreBurnTransferCache cached = this.preBurnCache;
+            if (cached != null && Math.abs(clockBurn - cached.clockBurn()) <= 200.0
+                    && Math.abs(r1 - cached.r1()) <= 100.0
+                    && Math.abs(wrapPi(burnAngle - cached.burnAngle())) <= 0.05) {
+                transfer = cached.transferTicks();
+            } else {
+                Kepler.State prop = Kepler.propagate(from.mu(), s.r(), s.v(), wait);
+                FlightState sBurn = s.withRV(prop.r(), prop.v());
+                double burnDv = injectionDeltaV(sBurn, clockBurn, 3_400.0, true);
+                if (!Double.isNaN(burnDv)) {
+                    FlightState postBurn = sBurn.withRV(sBurn.r(), sBurn.v().plus(sBurn.v().unit().times(burnDv)));
+                    Arrival a = arrival(postBurn, clockBurn, this.horizon);
+                    if (a != null && a.ticksToEntry() <= maxEntryTicks(sBurn)) {
+                        transfer = a.ticksToEntry();
+                    }
+                }
+                this.preBurnCache = new PreBurnTransferCache(clockBurn, r1, burnAngle, transfer);
             }
         }
         return new Plan(Status.OK, true, Math.toDegrees(phase), Double.isNaN(ideal) ? Double.NaN : Math.toDegrees(ideal),
