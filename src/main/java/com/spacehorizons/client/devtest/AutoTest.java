@@ -8984,6 +8984,7 @@ public final class AutoTest {
     private void discView(String name, SolarSystem.Body planet, java.util.function.LongSupplier clock) {
         step(2, mc -> mc.player.connection.sendCommand("time set " + clock.getAsLong()));
         step(20, mc -> SkyDiscDevtest.aim(mc, planet));
+        cmd(2, "tick freeze");
         step(2, mc -> com.spacehorizons.client.space.PlanetDisc.setEnabled(false));
         step(8, mc -> {
             SkyDiscDevtest.aim(mc, planet);
@@ -9002,6 +9003,7 @@ public final class AutoTest {
         });
         tickerStep(0, mc -> ShipSeeDevtest.captured());
         step(1, mc -> SkyDiscDevtest.evaluate(mc, name, planet, seeBase, ShipSeeDevtest.take()));
+        cmd(2, "tick unfreeze");
     }
 
     /**
