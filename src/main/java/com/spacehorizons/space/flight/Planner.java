@@ -279,6 +279,10 @@ public final class Planner {
         return horizon;
     }
 
+    public SolarSystem.Body origin() {
+        return origin;
+    }
+
     public SolarSystem.Body destination() {
         return destination;
     }

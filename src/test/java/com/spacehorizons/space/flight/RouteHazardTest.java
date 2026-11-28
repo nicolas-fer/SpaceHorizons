@@ -51,4 +51,17 @@ class RouteHazardTest {
             }
         }
     }
+
+    @Test
+    void plannerOriginIsNotFlaggedAsHazard() {
+        Planner mars = Planner.EARTH_TO_MARS;
+        double clock = 10_000.0;
+        V3 earthPos = SoiTracker.position(mars.origin(), clock + 1_000.0);
+        V3 r0 = earthPos.plus(new V3(BodyPhysics.of(mars.origin()).soiEnterRadius() * 1.5, 0.0, 0.0));
+        V3 vTowardOrigin = earthPos.minus(r0).times(1.0 / 1_000.0);
+        FlightState towardOrigin = new FlightState(SolarSystem.SUN, r0, vTowardOrigin, FuelLoad.EMPTY, 0.0, 0.0);
+
+        RouteHazard.Hazard h = RouteHazard.firstHazard(mars, towardOrigin, clock, 5_000.0, false);
+        assertNull(h, "A origem do Planner não deve ser apontada como perigo");
+    }
 }

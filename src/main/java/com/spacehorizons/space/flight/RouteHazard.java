@@ -29,7 +29,7 @@ public final class RouteHazard {
         if (limitTicks <= 0.0 || Double.isNaN(limitTicks)) {
             return null;
         }
-        SolarSystem.Body origin = SolarSystem.EARTH;
+        SolarSystem.Body origin = planner.origin();
         SolarSystem.Body destination = planner.destination();
         double horizon = Math.min(limitTicks, planner.horizon());
         double sunMu = BodyPhysics.of(SolarSystem.SUN).mu();
