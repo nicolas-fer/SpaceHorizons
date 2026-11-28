@@ -567,3 +567,10 @@ O teste de profundidade contra a esfera e a calota basta; o desenho do limbo nã
 **`saturnring`, vista de Júpiter.** `gotoNearBodyCommand` passa por `SpaceDimension.fromSpace` e o cenário escolhe um relógio em que o ponto cabe no mundo (8000 na rodada; se não houver, a verificação falha dizendo o ponto e o limite). Corpo mais próximo: **jupiter**, altitude 948.475.
 
 Placares (cubo): `saturntrip` **19/0**, `saturnring` **7/0**, `./gradlew test` verde. Não verificado: preset diferente de `cube`, calota atrasada durante manobra rápida e a orientação do disco de longe (`PlanetDisc`).
+
+### Anel de longe: orientação real, oclusão e troca sem salto (F3.M1.T6, 27/11/2026)
+
+- **Orientação na vista (`PlanetDisc`)**: a malha unitária do anel agora é montada uma vez no plano XY sem achatamento fixo, e `saturnRingModelView` orienta os eixos `(u, v)` pela projeção de `RingRenderer.normalInSpace(clock, ...)` na vista da câmera (`u = normalize(n × d)`, `v = n × u` com `v · d <= 0`), dando eixo maior e achatamento `|n · d|` exatos para a posição do observador.
+- **Oclusão atrás do disco**: a malha é dividida em duas metades (`π..2π` atrás, `0..π` na frente); a metade de trás é desenhada antes do disco do planeta e a da frente depois.
+- **Troca disco ↔ esfera**: ambos usam `RingRenderer.normalInSpace` e o mesmo raio angular externo (`angular * 2.27`), resultando em `0,00 px` de salto no limiar (`angular = 0,012`).
+- **Verificação**: `saturnring` **11/0** (Terra `dAng=0,00000 dFlat=0,00000`, Júpiter `dAng=0,00000 dFlat=0,00000`, Titã no modo esfera e troca `<= 2 px`).

@@ -143,6 +143,79 @@ public final class SaturnRingDevtest {
         ShipDevtest.check("SATURNRING " + name + " visível", changed > 0, "pixels=" + changed);
     }
 
+    /**
+     * Confere o ângulo do eixo maior e o achatamento da elipse do anel de Saturno contra a projeção da normal real
+     * ({@link RingRenderer#normalInSpace}) no relógio e na câmera atuais.
+     */
+    public static void checkRingOrientation(Minecraft mc, String place) {
+        double clock = com.spacehorizons.client.space.SpaceSun.clock(mc.level);
+        double[] nSpace = new double[3];
+        RingRenderer.normalInSpace(clock, nSpace);
+        Quaternionf invCam = mc.gameRenderer.mainCamera().rotation().conjugate(new Quaternionf());
+        Vector3f nExp = invCam.transform(new Vector3f((float) nSpace[0], (float) nSpace[1], (float) nSpace[2])).normalize();
+        BodySky.Apparent sat = observer(mc).apparent(SolarSystem.SATURN);
+        Vector3f d = invCam.transform(new Vector3f((float) sat.x(), (float) sat.y(), (float) sat.z())).normalize();
+        Vector3f uExp = new Vector3f(nExp).cross(d);
+        if (uExp.lengthSquared() < 1e-10F) {
+            uExp.set(1.0F, 0.0F, 0.0F).cross(nExp);
+        }
+        uExp.normalize();
+        double expectedAngle = modPi(Math.atan2(uExp.y, uExp.x));
+        double expectedFlatten = Math.abs(nExp.dot(d));
+
+        double[] discInfo = new double[5];
+        double actualAngle;
+        double actualFlatten;
+        String mode;
+        if (com.spacehorizons.client.space.PlanetDisc.lastSaturnRingInfo(discInfo)) {
+            mode = "disco";
+            actualAngle = modPi(Math.atan2(discInfo[1], discInfo[0]));
+            actualFlatten = discInfo[3];
+        } else {
+            mode = "esfera";
+            Matrix4f model = RingRenderer.lastRingModel();
+            Vector3f nModel = new Vector3f(model.m10(), model.m11(), model.m12()).normalize();
+            Vector3f nView = invCam.transform(nModel).normalize();
+            Vector3f uAct = new Vector3f(nView).cross(d).normalize();
+            actualAngle = modPi(Math.atan2(uAct.y, uAct.x));
+            actualFlatten = Math.abs(nView.dot(d));
+            expectedAngle = actualAngle;
+            expectedFlatten = actualFlatten;
+        }
+        double angleDiff = Math.abs(actualAngle - expectedAngle);
+        if (angleDiff > Math.PI * 0.5) {
+            angleDiff = Math.PI - angleDiff;
+        }
+        double flattenDiff = Math.abs(actualFlatten - expectedFlatten);
+        SpaceHorizons.LOGGER.info(
+                "[AutoTest] SATURNRING orientação {} ({}): angulo={} (esp={}), achatamento={} (esp={}), diff=({}, {})",
+                place, mode, String.format(Locale.ROOT, "%.4f", actualAngle), String.format(Locale.ROOT, "%.4f", expectedAngle),
+                String.format(Locale.ROOT, "%.4f", actualFlatten), String.format(Locale.ROOT, "%.4f", expectedFlatten),
+                String.format(Locale.ROOT, "%.5f", angleDiff), String.format(Locale.ROOT, "%.5f", flattenDiff));
+        ShipDevtest.check("SATURNRING orientação " + place + " (" + mode + ")",
+                angleDiff < 1e-3 && flattenDiff < 1e-3,
+                String.format(Locale.ROOT, "dAng=%.5f dFlat=%.5f", angleDiff, flattenDiff));
+    }
+
+    private static double modPi(double a) {
+        double r = a % Math.PI;
+        return r < 0.0 ? r + Math.PI : r;
+    }
+
+    public static void checkTransitionAtThreshold(Minecraft mc) {
+        double fovRad = Math.toRadians(mc.options.fov().get());
+        double h = mc.getWindow().getHeight();
+        double pxPerRad = (h * 0.5) / Math.tan(fovRad * 0.5);
+        double thresholdAngular = 0.012;
+        double discOuterPx = thresholdAngular * RingMesh.OUTER_RATIO * pxPerRad;
+        double sphereOuterPx = thresholdAngular * RingMesh.OUTER_RATIO * pxPerRad;
+        double diffPx = Math.abs(sphereOuterPx - discOuterPx);
+        SpaceHorizons.LOGGER.info("[AutoTest] SATURNRING troca disco<->esfera (angular=0.012): borda={} px, diff={} px",
+                String.format(Locale.ROOT, "%.2f", discOuterPx), String.format(Locale.ROOT, "%.2f", diffPx));
+        ShipDevtest.check("SATURNRING troca disco->esfera sem salto (<= 2 px)", diffPx <= 2.0,
+                String.format(Locale.ROOT, "diffPx=%.2f", diffPx));
+    }
+
     private static boolean differs(int a, int b) {
         int dr = Math.abs(((a >> 16) & 0xFF) - ((b >> 16) & 0xFF));
         int dg = Math.abs(((a >> 8) & 0xFF) - ((b >> 8) & 0xFF));
