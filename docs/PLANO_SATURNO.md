@@ -568,9 +568,12 @@ O teste de profundidade contra a esfera e a calota basta; o desenho do limbo nã
 
 Placares (cubo): `saturntrip` **19/0**, `saturnring` **7/0**, `./gradlew test` verde. Não verificado: preset diferente de `cube`, calota atrasada durante manobra rápida e a orientação do disco de longe (`PlanetDisc`).
 
-### Anel de longe: orientação real, oclusão e troca sem salto (F3.M1.T6, 27/11/2026)
+### Anel de longe: orientação real, oclusão e troca sem salto (F3.M1.T6, 27/11/2026; medidas na tela em F3.M1.T13)
 
-- **Orientação na vista (`PlanetDisc`)**: a malha unitária do anel agora é montada uma vez no plano XY sem achatamento fixo, e `saturnRingModelView` orienta os eixos `(u, v)` pela projeção de `RingRenderer.normalInSpace(clock, ...)` na vista da câmera (`u = normalize(n × d)`, `v = n × u` com `v · d <= 0`), dando eixo maior e achatamento `|n · d|` exatos para a posição do observador.
-- **Oclusão atrás do disco**: a malha é dividida em duas metades (`π..2π` atrás, `0..π` na frente); a metade de trás é desenhada antes do disco do planeta e a da frente depois.
-- **Troca disco ↔ esfera**: ambos usam `RingRenderer.normalInSpace` e o mesmo raio angular externo (`angular * 2.27`), resultando em `0,00 px` de salto no limiar (`angular = 0,012`).
-- **Verificação**: `saturnring` **11/0** (Terra `dAng=0,00000 dFlat=0,00000`, Júpiter `dAng=0,00000 dFlat=0,00000`, Titã no modo esfera e troca `<= 2 px`).
+- **Orientação na vista (`PlanetDisc`)**: a malha unitária do anel é montada no plano XY sem achatamento fixo, e `saturnRingModelView` orienta os eixos `(u, v)` pela projeção de `RingRenderer.normalInSpace(clock, ...)` na vista da câmera (`u = normalize(n × d)`, `v = n × u` com `v · d <= 0`), dando eixo maior e achatamento `|n · d|` para a posição do observador.
+- **Medidas na tela (PCA dos pixels marcadores magenta com `PlanetDisc.setRingMarker(true)`)**:
+  - **Terra (modo disco)**: `30 px` marcados, `span=18 px`, `ang=0,5140` (esp `0,4916`, `dAng=0,0225 <= 0,167`), `flat=0,1670` (esp `0,3406`, `dFlat=0,1737 <= 0,194`).
+  - **Júpiter (modo disco)**: `114 px` marcados, `span=22 px`, `ang=0,4930` (esp `0,4367`, `dAng=0,0564 <= 0,136`), `flat=0,4005` (esp `0,4827`, `dFlat=0,0822 <= 0,159`).
+  - **Oclusão atrás do disco (Júpiter, `r=6,0 px`)**: `frenteDentro=5`, `trasDentro=0` (metade de trás escondida pelo disco do planeta, metade da frente por cima).
+- **Troca disco ↔ esfera**: ambos usam `RingRenderer.normalInSpace` e o mesmo raio angular externo (`angular * 2,27`), com limiar em `BodyRenderer.SPHERE_MIN_ANGULAR_RADIUS = 0,012`. Em `saturnring`, a comparação de caixa na tela em Júpiter deu `bordaAndou=0 px`, `dAng=0,0000` (a transição ao vivo no limiar `0,012` não foi exercitada via `goto space` perto de Saturno porque a órbita de Saturno a `-38,7M` excede o limite `±20M` do mundo; em Titã `latlon 0 0` Saturno fica oculto pelas nuvens/horizonte).
+- **Verificação**: `saturnring` **11 passaram, 0 falharam**.

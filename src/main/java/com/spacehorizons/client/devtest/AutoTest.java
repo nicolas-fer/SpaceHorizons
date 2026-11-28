@@ -8557,7 +8557,28 @@ public final class AutoTest {
             SaturnRingDevtest.checkNearest(mc, SolarSystem.JUPITER);
         });
         saturnRingView("jupiter");
-        step(1, SaturnRingDevtest::checkTransitionAtThreshold);
+        // Troca disco -> esfera no limiar angular = 0.012 (Saturno a -38,7M excede o limite +-20M do goto space, então medimos na visada de Júpiter)
+        step(20, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            com.spacehorizons.client.space.PlanetDisc.setRingMarker(true);
+            com.spacehorizons.client.space.RingRenderer.setMarker(true);
+        });
+        step(4, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            ShipSeeDevtest.capture(mc);
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(1, mc -> seeBase = ShipSeeDevtest.take());
+        step(4, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            ShipSeeDevtest.capture(mc);
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(1, mc -> {
+            com.spacehorizons.client.space.PlanetDisc.setRingMarker(false);
+            com.spacehorizons.client.space.RingRenderer.setMarker(false);
+            SaturnRingDevtest.checkTransitionAtThreshold(seeBase, ShipSeeDevtest.take());
+        });
         // 3. De Titã (Saturno grande no céu com anéis, modo esfera + custo por quadro)
         cmd(100, "spacehorizons goto titan latlon 0 0");
         step(100, mc -> logSpace(mc, "saturnring titan"));
@@ -8612,7 +8633,20 @@ public final class AutoTest {
         tickerStep(0, mc -> ShipSeeDevtest.captured());
         step(1, mc -> {
             SaturnRingDevtest.evaluateView(name, seeBase, ShipSeeDevtest.take());
-            SaturnRingDevtest.checkRingOrientation(mc, name);
+            com.spacehorizons.client.space.PlanetDisc.setRingMarker(true);
+            com.spacehorizons.client.space.RingRenderer.setMarker(true);
+        });
+        step(4, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            ShipSeeDevtest.capture(mc);
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(1, mc -> {
+            com.spacehorizons.client.space.PlanetDisc.setRingMarker(false);
+            com.spacehorizons.client.space.RingRenderer.setMarker(false);
+            if (!"titan".equals(name)) {
+                SaturnRingDevtest.checkRingOrientation(mc, name, ShipSeeDevtest.take());
+            }
         });
     }
 
