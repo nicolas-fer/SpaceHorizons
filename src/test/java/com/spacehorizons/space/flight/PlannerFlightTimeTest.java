@@ -116,6 +116,7 @@ class PlannerFlightTimeTest {
         }
         assertTrue(measured > 0, "Nenhuma amostra pré-injeção válida encontrada para Mercúrio");
         System.out.printf(Locale.ROOT, "MEDIDA preinjecao=%.2f%%%n", maxDiffPct);
+        assertTrue(maxDiffPct <= 10.0, String.format(Locale.ROOT, "Desvio pré-injeção em Mercúrio: %.2f%% (> 10%%)", maxDiffPct));
     }
 
     @Test
@@ -124,25 +125,45 @@ class PlannerFlightTimeTest {
         BurnWindow w = findBurnNow(planner, leo(0.0), 0.0, 200);
         FlightState s = w.state();
         double clock = w.clock();
+        V3 vBurn = s.v().times(1.0 + w.plan().injectionDeltaV() / s.v().length());
+        FlightState postBurnEarth = new FlightState(SolarSystem.EARTH, s.r(), vBurn, 0.0, 0.0);
+
+        double halfTicks = w.plan().transferTicks() * 0.5;
+        double[] earthPos = new double[3];
+        double[] earthVel = new double[3];
+        SolarSystem.EARTH.positionAt(clock, earthPos);
+        SolarSystem.EARTH.velocityAt(clock, earthVel);
+        V3 rSun = new V3(earthPos[0], earthPos[1], earthPos[2]).plus(s.r());
+        V3 vSun = new V3(earthVel[0], earthVel[1], earthVel[2]).plus(vBurn);
+        Kepler.State sunHalf = Kepler.propagate(BodyPhysics.of(SolarSystem.SUN).mu(), rSun, vSun, halfTicks);
+        FlightState postBurnSun = new FlightState(SolarSystem.SUN, sunHalf.r(), sunHalf.v(), 0.0, 0.0);
+        double clockSun = clock + halfTicks;
 
         for (int i = 0; i < 10; i++) {
-            RouteHazard.firstHazard(planner, s, clock, planner.horizon());
+            RouteHazard.firstHazard(planner, postBurnEarth, clock, w.plan().transferTicks(), true);
+            RouteHazard.firstHazard(planner, postBurnSun, clockSun, halfTicks, true);
             planner.injectionDeltaV(s, clock, PERIAPSIS_ALT, true);
         }
 
         int runs = 50;
         long t0 = System.nanoTime();
         for (int i = 0; i < runs; i++) {
-            RouteHazard.firstHazard(planner, s, clock, planner.horizon());
+            RouteHazard.firstHazard(planner, postBurnEarth, clock, w.plan().transferTicks(), true);
         }
         long t1 = System.nanoTime();
         for (int i = 0; i < runs; i++) {
-            planner.injectionDeltaV(s, clock, PERIAPSIS_ALT, true);
+            RouteHazard.firstHazard(planner, postBurnSun, clockSun, halfTicks, true);
         }
         long t2 = System.nanoTime();
+        for (int i = 0; i < runs; i++) {
+            planner.injectionDeltaV(s, clock, PERIAPSIS_ALT, true);
+        }
+        long t3 = System.nanoTime();
 
-        double avgHazardMs = (t1 - t0) / (runs * 1_000_000.0);
-        double avgDvMs = (t2 - t1) / (runs * 1_000_000.0);
-        System.out.printf(Locale.ROOT, "MEDIDA firstHazard=%.3f ms injectionDeltaV=%.3f ms%n", avgHazardMs, avgDvMs);
+        double avgEarthMs = (t1 - t0) / (runs * 1_000_000.0);
+        double avgSunMs = (t2 - t1) / (runs * 1_000_000.0);
+        double avgDvMs = (t3 - t2) / (runs * 1_000_000.0);
+        System.out.printf(Locale.ROOT, "MEDIDA firstHazard terra=%.3f ms sol=%.3f ms%n", avgEarthMs, avgSunMs);
+        System.out.printf(Locale.ROOT, "MEDIDA injectionDeltaV=%.3f ms%n", avgDvMs);
     }
 }
