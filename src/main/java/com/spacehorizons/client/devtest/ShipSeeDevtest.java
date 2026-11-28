@@ -338,7 +338,7 @@ final class ShipSeeDevtest {
         Quaternionf camera = new Quaternionf(capturedCamera);
         Box expected = expectedBox(s, camera, m00, m11, with.w(), with.h());
         Box region = expected == null ? null : new Box(expected.minX() - 8.0, expected.minY() - 8.0, expected.maxX() + 8.0, expected.maxY() + 8.0, 0, 0, 0);
-        Box measured = diff(base, with, 40, region);
+        Box measured = diffLargest(base, with, 40, region);
         double[] c = centerVector(s);
         double distance = Math.sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
         Vector3f forward = new Quaternionf(camera).transform(0.0F, 0.0F, -1.0F, new Vector3f());
