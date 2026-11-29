@@ -75,11 +75,8 @@ textura: a cor é a média da superfície do próprio corpo (`BodyMeshCache.mean
 
 ## Id novo da D12 (21/11/2026): coletor de hélio-3
 
-| Id | Tipo | Descrição visual curta | Referência (hoje, provisória) |
+| Id | Tipo | Descrição visual curta | Texturas finais (28/11/2026) |
 |---|---|---|---|
-| `helium3_collector` | bloco (máquina, sem menu) | caixa de metal com uma grade larga de captação no topo e um funil afunilando para o tanque; estado `lit` (aceso) com o lado brilhando | `block/helium3_extractor_side`, `_side_on` e `_top` (do mod) e `block/machine_casing` no fundo |
+| `helium3_collector` | bloco (máquina, sem menu) | caixa de metal com uma grade larga de captação no topo e um funil afunilando para o tanque; estado `lit` (aceso) com o lado brilhando | `block/helium3_collector_side`, `_side_on` e `_top` e `block/machine_casing` no fundo |
 
-A arte do coletor é **provisória**: o modelo (`models/block/helium3_collector.json` e `helium3_collector_on.json`) aponta para as texturas do extrator de hélio-3 e para o
-`machine_casing`; **nenhum PNG novo foi criado**. A arte final (skill `minecraft-entity`, com escolha do usuário) grava `textures/block/helium3_collector_side.png`,
-`helium3_collector_side_on.png` e `helium3_collector_top.png` e troca o `side`/`top` dos dois modelos JSON. Isto soma **3 texturas de bloco** ao pedido da F5 (fora da
-contagem de 22 acima). Números e regra em `docs/PLANO_PLANETAS_DISTANTES.md` ("F5: resultado").
+A arte final do coletor foi aplicada em **28/11/2026**: `textures/block/helium3_collector_side.png`, `helium3_collector_side_on.png` e `helium3_collector_top.png`, com `models/block/helium3_collector.json` e `helium3_collector_on.json` apontando para elas (mantendo `machine_casing` no `bottom`).
