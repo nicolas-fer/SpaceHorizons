@@ -2,6 +2,6 @@
   "parent": "minecraft:block/cube_column",
   "textures": {
     "end": "spacehorizons:block/rocket_fuel_tank_frame_end",
-    "side": "spacehorizons:block/rocket_hull"
+    "side": "spacehorizons:block/rocket_decoupler_side"
   }
 }
