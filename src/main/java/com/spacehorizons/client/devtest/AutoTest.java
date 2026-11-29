@@ -8557,6 +8557,28 @@ public final class AutoTest {
             SaturnRingDevtest.checkNearest(mc, SolarSystem.JUPITER);
         });
         saturnRingView("jupiter");
+        // Troca disco -> esfera no limiar angular = 0.012 (Saturno a -38,7M excede o limite +-20M do goto space, então medimos na visada de Júpiter)
+        step(20, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            com.spacehorizons.client.space.PlanetDisc.setRingMarker(true);
+            com.spacehorizons.client.space.RingRenderer.setMarker(true);
+        });
+        step(4, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            ShipSeeDevtest.capture(mc);
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(1, mc -> seeBase = ShipSeeDevtest.take());
+        step(4, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            ShipSeeDevtest.capture(mc);
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(1, mc -> {
+            com.spacehorizons.client.space.PlanetDisc.setRingMarker(false);
+            com.spacehorizons.client.space.RingRenderer.setMarker(false);
+            SaturnRingDevtest.checkTransitionAtThreshold(seeBase, ShipSeeDevtest.take());
+        });
         // 3. De Titã (Saturno grande no céu com anéis, modo esfera + custo por quadro)
         cmd(100, "spacehorizons goto titan latlon 0 0");
         step(100, mc -> logSpace(mc, "saturnring titan"));
@@ -8600,6 +8622,7 @@ public final class AutoTest {
         tickerStep(0, mc -> ShipSeeDevtest.captured());
         step(1, mc -> {
             seeBase = ShipSeeDevtest.take();
+            com.spacehorizons.client.space.PlanetDisc.clearLastSaturnRing();
             com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
         });
         step(8, mc -> {
@@ -8608,7 +8631,23 @@ public final class AutoTest {
             grab(mc, "saturnring_" + name);
         });
         tickerStep(0, mc -> ShipSeeDevtest.captured());
-        step(1, mc -> SaturnRingDevtest.evaluateView(name, seeBase, ShipSeeDevtest.take()));
+        step(1, mc -> {
+            SaturnRingDevtest.evaluateView(name, seeBase, ShipSeeDevtest.take());
+            com.spacehorizons.client.space.PlanetDisc.setRingMarker(true);
+            com.spacehorizons.client.space.RingRenderer.setMarker(true);
+        });
+        step(4, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            ShipSeeDevtest.capture(mc);
+        });
+        tickerStep(0, mc -> ShipSeeDevtest.captured());
+        step(1, mc -> {
+            com.spacehorizons.client.space.PlanetDisc.setRingMarker(false);
+            com.spacehorizons.client.space.RingRenderer.setMarker(false);
+            if (!"titan".equals(name)) {
+                SaturnRingDevtest.checkRingOrientation(mc, name, ShipSeeDevtest.take());
+            }
+        });
     }
 
     private void skyDiscsScenario() {
@@ -8979,6 +9018,7 @@ public final class AutoTest {
     private void discView(String name, SolarSystem.Body planet, java.util.function.LongSupplier clock) {
         step(2, mc -> mc.player.connection.sendCommand("time set " + clock.getAsLong()));
         step(20, mc -> SkyDiscDevtest.aim(mc, planet));
+        cmd(2, "tick freeze");
         step(2, mc -> com.spacehorizons.client.space.PlanetDisc.setEnabled(false));
         step(8, mc -> {
             SkyDiscDevtest.aim(mc, planet);
@@ -8987,6 +9027,7 @@ public final class AutoTest {
         tickerStep(0, mc -> ShipSeeDevtest.captured());
         step(1, mc -> {
             seeBase = ShipSeeDevtest.take();
+            com.spacehorizons.client.space.PlanetDisc.clearLastSaturnRing();
             com.spacehorizons.client.space.PlanetDisc.setEnabled(true);
         });
         step(8, mc -> {
@@ -8996,6 +9037,7 @@ public final class AutoTest {
         });
         tickerStep(0, mc -> ShipSeeDevtest.captured());
         step(1, mc -> SkyDiscDevtest.evaluate(mc, name, planet, seeBase, ShipSeeDevtest.take()));
+        cmd(2, "tick unfreeze");
     }
 
     /**

@@ -534,6 +534,8 @@ shipascent 23/0, shipdescent 40/0, multiblock 169/0.
 | A4 girada mais -50: nordeste | 0,18 / 0,45 | 85,1 x 103,4 | 84 x 103 | (-0,4; -3,2) |
 
 Também verificados: cada observador recebe só os OUTROS (o piloto do foguete só a nave, a nave só o foguete, o livre os dois); casco da nave (6.680 células, caixa 32x20x56) com 189 bytes, varredura de 27 ms; 27 pacotes de estado em 111 ticks (5 Hz). A posição relativa vem dos eixos da nave: com o foguete posto a (0, 60, -300) no estaleiro e a nave girada de 90 graus, ele aparece no lado leste e a caixa na tela bate. `ship` 30/0, `shipflight` 30/0, `shipconvert` 151/0.
+- Em 27/11/2026 (`F3.M1.T10`), `shipsee` rodado 2x sozinho deu `24/0` nas duas (C1 largura `82.0` contra `71.0` px e `82.0` contra `74.5` px), sem reproduzir a falha de `87.0` contra `70.3` px.
+- Em 27/11/2026 (`F3.M1.T12`), na ponta atual o `shipsee` falhou `23/1` (C1 largura `83.0` contra `71.8` px, limite `82.98` px) e em `dba32e2` deu `24/0` (`80.0` contra `72.6` px). Causa: `ShipSeeDevtest.evaluate` usava `diff(...)` em vez de `diffLargest(...)`, incluindo pixels isolados (estrelas que tremem/andam entre o quadro base e o quadro com a nave dentro da margem de 8 px). Trocado para `diffLargest(...)` (maior componente conexo); `shipsee` deu `24/0` 3x seguidas (C1 largura `74.0` vs `74.5`, `69.0` vs `70.2`, `75.0` vs `74.5` px).
 
 **Decisões e limites**
 
@@ -686,7 +688,13 @@ Nas fases com engasgo as séries "só a vista" e "só o relógio" chegam a 0,9 a
   cheias são 4.096 blocos de um mesmo tipo.
 - As caixas só ocupam ar ou bloco substituível, num raio de 6 blocos do impacto (o centro desce até o chão). O que não couber cai solto.
 - A caixa não tem receita, abre como baú duplo e, quebrada, solta o conteúdo e a própria caixa.
-- O que está dentro dos blocos do veículo (baús, máquinas, combustível dos tanques) não volta: só o item de cada bloco.
+- O que está dentro de baús e máquinas com inventário (`Items` no NBT, lido via `ContainerHelper.loadAllItems`) entra na mesma lista de
+  pilhas da batida, antes da regra das caixas (conta para o limite de 64 e vai para as caixas ou solto como o resto). Fluidos e energia
+  (tanques de combustível, mB e FE) se perdem; NBT de contêiner inválido é ignorado com log DEBUG.
+
+**Verificado em jogo** (autoteste `shipwreck`, `ShipWreckDevtest`, em 27/11/2026; 14 passaram, 0 falharam, no preset `cube`; `stages` 15/0):
+- Grande (com 60 baús, 1 barril e 1 fornalha com itens): 33 caixas, soma por item igual à dos blocos e itens dos contêineres (58.664 itens no total), nenhum item solto.
+- Pequena (com 1 baú contendo 3 diamantes): itens dos blocos e do baú saíram soltos, nenhuma caixa criada.
 
 **Verificado em jogo** (autoteste `shipwreck`, `ShipWreckDevtest`, na regressão; 14 passaram, 0 falharam, nos presets `cube` e `earth`). As
 duas batidas são pelo voo de verdade do foguete (queda até o evento de batida, sem piloto, 3,22 blocos/tick), sobre uma plataforma de grama com

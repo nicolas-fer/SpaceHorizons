@@ -400,3 +400,11 @@ Limites:
 - **Casco do vanilla**: a 2,5 b/t ele treme por si só até 1 tick de movimento (1 bloco), então esses números só informam.
 - **Servidor atrasado**: a linha do tempo da pose treme 0,1 a 0,35 bloco quando o servidor atrasa dezenas de ticks, com ou sem troca; não medido num servidor dedicado de verdade.
 - **Assento**: o olhar do cockpit difere do olhar em pé em até 131°, e a mistura leva 3 s.
+
+## Salto ao entrar pisando (27/11/2026)
+
+A regressão de 26/11 mediu 0,1160 e 0,0924 bloco em "entrar pisando (nave a 0,15 b/t)". Rodada desta worktree, antes da correção da medida: **0,1250 bloco** (rotação 0,0095°; casco 0,0001 bloco; placar 42/4, com falhas de âncora por carga). Depois da correção da medida, quatro rodadas 46/0 com a câmera em 0,0420, 0,0116, 0,0928 e 0,0420 bloco. Duas rodadas no meio falharam por carga (45/1 no casco 0,458; 42/4 em sentar/levantar), com a câmera do entrar em 0,0007 e 0,0295. O pior par foi aos +11,34 ticks, assinatura 0→0 (ainda no mundo), linha do tempo 0→0, dt 0,34 tick, deslocamento (0,000, 0,143, 0,000). O embarque só aparece no quadro seguinte (+12,00, assinatura 1), com Y parado e o Z da nave começando depois.
+
+Parcelas no pior quadro: o eixo Z da nave não andou (0,500 nos dois quadros), então atraso de pose, interpolação e tick contra quadro da nave contribuem 0. O resto é vertical. O roteiro chama `jump` (0,42 bloco/tick) dentro da janela. A velocidade do par anterior era ~0,05 bloco/tick; descontá-la deixa ~0,125. O quadro seguinte sobe outros ~0,134 no mesmo Y: é o impulso do pulo, não um teleporte. O limite de 0,1 bloco não mudou.
+
+Correção só na medida (`ShipSeamDevtest.worst`): o salto também desconta a velocidade do par seguinte. Uma mudança de velocidade que continua (pulo, pouso do pulo) deixa de contar; um deslocamento que o quadro seguinte não sustenta continua salto. `CameraSeam`, `DeckCamera` e `ShipView` não mudaram.

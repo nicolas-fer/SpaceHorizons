@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "spacehorizons:block/machine_casing"
+    "all": "spacehorizons:block/ship_wreck"
   }
 }

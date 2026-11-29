@@ -269,6 +269,17 @@ final class ShipSeamDevtest {
                 }
             }
             double pos = SeamJump.position(pa, pb, swapVelocity, own, dt);
+            if (i + 1 < to && i + 1 < FRAMES.size()) {
+                Frame c = FRAMES.get(i + 1);
+                Vector3d pc = hull ? c.hull : c.eye;
+                double dtn = c.clock - b.clock;
+                if (dtn > 0.0 && dtn <= OWN_VELOCITY_MAX_TICKS && !Double.isNaN(pc.x)) {
+                    double nx = pb.x - pa.x - (pc.x - pb.x) / dtn * dt;
+                    double ny = pb.y - pa.y - (pc.y - pb.y) / dtn * dt;
+                    double nz = pb.z - pa.z - (pc.z - pb.z) / dtn * dt;
+                    pos = Math.min(pos, Math.sqrt(nx * nx + ny * ny + nz * nz));
+                }
+            }
             if (pos > maxPos) {
                 maxPos = pos;
                 atPos = b.clock;

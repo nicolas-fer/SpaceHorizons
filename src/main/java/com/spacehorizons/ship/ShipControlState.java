@@ -10,14 +10,14 @@ import com.spacehorizons.rocket.RocketControlPayload;
  *   <li>Passados {@link #CONTROL_TIMEOUT_TICKS} ticks sem pacote, os giros voltam a zero (o manche solto), mas o ACELERADOR fica onde o piloto o
  *       deixou: ele é uma alavanca, não um manche (a mesma correção do foguete).</li>
  *   <li>Sem piloto no assento por mais de {@link #PILOT_GRACE_TICKS} ticks, o comando de giro é descartado, e o acelerador continua
- *       por mais {@link #UNATTENDED_THROTTLE_TICKS} ticks (30 s), para quem se levanta andar pela nave durante uma queima; depois a nave corta o motor sozinha.</li>
+ *       por mais {@link #UNATTENDED_THROTTLE_TICKS} ticks (5 s, decisão de 27/11/2026), para quem se levanta andar pela nave durante uma queima; depois a nave corta o motor sozinha.</li>
  * </ul>
  */
 public final class ShipControlState {
     public static final int CONTROL_TIMEOUT_TICKS = 10;
     public static final int PILOT_GRACE_TICKS = 20;
     /** Quanto tempo o acelerador segue ligado sem piloto (depois o motor é cortado). */
-    public static final int UNATTENDED_THROTTLE_TICKS = 600;
+    public static final int UNATTENDED_THROTTLE_TICKS = 100;
 
     private RocketControlPayload control = RocketControlPayload.NEUTRAL;
     private long controlTick = Long.MIN_VALUE / 2;

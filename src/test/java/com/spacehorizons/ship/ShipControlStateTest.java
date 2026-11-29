@@ -43,7 +43,7 @@ class ShipControlStateTest {
     }
 
     @Test
-    void semPilotoOGiroCaiMasOAceleradorSegueTrintaSegundosEDepoisCorta() {
+    void semPilotoOGiroCaiMasOAceleradorSegueCincoSegundosEDepoisCorta() {
         ShipControlState s = new ShipControlState();
         s.apply(cmd(1.0F, 0.8F, 0), 1);
         for (int i = 0; i < ShipControlState.PILOT_GRACE_TICKS + 1; i++) {

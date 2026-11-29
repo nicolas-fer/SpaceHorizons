@@ -8,7 +8,7 @@ Fixado em 22/10/2026 para o código e a arte andarem em paralelo. O código regi
 
 | Id | Tipo | Notas de arte |
 |---|---|---|
-| `ship_wreck` | bloco | **textura pendente**: provisoriamente o modelo usa `block/machine_casing`. Arte final: chapa amassada e queimada, caixa de carga de destroços |
+| `ship_wreck` | bloco | **textura final (28/11/2026)**: `block/ship_wreck` (chapa amassada e queimada, caixa de carga de destroços) |
 
 ## Materiais de Marte (existem como blocos/itens; o planeta Marte vem depois)
 

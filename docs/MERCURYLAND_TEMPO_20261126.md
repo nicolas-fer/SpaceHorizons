@@ -102,3 +102,14 @@ As três primeiras foram seguidas. Os placares das rodadas, menos o da forçada 
 2. **`Planner`:** recusar trajetória que entra na esfera de outro corpo antes do destino, e o painel avisar o jogador.
 3. A proteção contra Vênus do piloto e a causa do toque a 1,21 b/t não foram reproduzidas; o `mercuryland` passar não prova que as duas perdas não voltam.
 4. A conferência de ±1% só vale para Mercúrio; não foi medida em outros destinos.
+
+## F3.M1.T1: Tempo de voo real e aviso de esfera no caminho (27/11/2026)
+
+- **Tempo de voo no painel:** em `Planner.plan`, quando `burnNow` está ativo, `transferTicks` passa a usar `arrival.ticksToEntry()` da trajetória pós-injeção (em vez da tabela) quando disponível dentro do limite. Depois da injeção (`s.body() == SUN`), `RocketTelemetryBuilder` preenche `marsTransferTicks` com `arrival.ticksToEntry()` até a esfera do destino.
+- **Aviso de esfera no caminho (`RouteHazard`):** detecta se a trajetória entra na esfera de qualquer outro planeta antes do destino (antes e depois da injeção). O painel exibe o aviso com o nome do corpo (`pt_br` e `en_us`), e `Planner.injectionDeltaV` recusa trajetórias que cruzam outra esfera.
+- **`MissionPilot`:** `crossesVenus` agora delega para `RouteHazard.firstHazard`.
+
+## F3.M1.T14: `saturntrip` e comparação de tempo até a entrada na esfera (28/11/2026)
+
+- **Causa:** após a F3.M1.T1, `Planner.plan` com `burnNow` passou a preencher `transferTicks` com `Arrival.ticksToEntry()` (tempo até a **entrada na esfera** do destino, que é também o número mostrado ao jogador como "tempo de voo" no painel — não até a captura). `MissionDevtest` ainda comparava `captureTick - injectionTick` (até a captura) contra `plannedTransferTicks`, falhando em Saturno onde da entrada à captura passam ~190 mil ticks.
+- **Mudança:** `MissionDevtest` agora compara `entryTick - injectionTick` (injeção à entrada na esfera) contra `plannedTransferTicks` (com a mesma tolerância: -25% a +36% em Mercúrio, ±25% nos demais) e aplica a conferência de entrada em ±1% da prevista pelo solver a todos os destinos. `Planner` não foi alterado.

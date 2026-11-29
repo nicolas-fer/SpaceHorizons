@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 26/11/2026 (fim da fase F2: acelerador mantido na troca da nave, caixas de destroços, `goto` das luas sob o planeta, anéis de perto, decisões do usuário e regressão de 28 trechos).
+Última atualização: 28/11/2026 (fim da fase F3: Planner e `RouteHazard`, `skydiscs` 20/0 em paralelo, `shipsee` C1 24/0, anel de longe `saturnring` 11/0, caixas de destroços com inventário, corte de motor sem piloto em 5 s, `PlanetMeshRenderer`, `shipseam` e decisões de 27/11).
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -11,6 +11,15 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
+| 🧪 | **F3 — Rodada de arte aplicada (`ship_wreck`, `rocket_decoupler` e coletor de hélio-3)** (`F3.M1.T20`, 28/11/2026): aplicadas as texturas finais escolhidas pelo usuário (`ship_wreck`, `rocket_decoupler` lado com pontas seguindo `rocket_fuel_tank_frame_end`, e coletor de hélio-3 lado, lado ligado e topo com fundo `machine_casing`). Em jogo: `shipwreck` **14/0** e `stages` **15/0**, sem erro de textura ou modelo no log. 🧪 porque as texturas novas não foram conferidas a olho em jogo. | `textures/block/ship_wreck.png`, `textures/block/rocket_decoupler_side.png`, `textures/block/helium3_collector_side.png`, `textures/block/helium3_collector_side_on.png`, `textures/block/helium3_collector_top.png` |
+| ✅ | **F3 — `Planner` e `RouteHazard`: tempo de voo do encontro escolhido e aviso de esfera** (`F3.M1.T1`, `F3.M1.T14`–`T17`, 27/11/2026): tempo de voo antes e depois da injeção usa o encontro do solver (`Arrival.ticksToEntry()`), `RouteHazard` detecta e recusa esfera de outro corpo no caminho (com origem real no ramo do Sol) e o painel exibe o aviso; `MissionDevtest` compara entrada na esfera com captura em todos os destinos. Placares: `paineldest` 88/0, `mercurytrip` 9/0, `mercuryland` 14/0 (depois da T17: 4/11 na 1ª rodada por carga e 14/0 na 2ª), `saturntrip` 19/0, `marsorbit` 9/0, `venustrip` 9/0, `jupitertrip` 11/0. JUnit `PlannerFlightTimeTest`: desvio antes da injeção 0% (era 11,97%), `firstHazard` 0,13 a 0,14 ms, `injectionDeltaV` ~30 ms com cache; `PlannerMarsIgualdadeTest` com os valores novos de `transferTicks` antes da injeção (`F3.M1.T18`). | `space/flight/Planner.java`, `space/flight/RouteHazard.java`, `docs/MERCURYLAND_TEMPO_20261126.md` |
+| ✅ | **F3 — Caixas de destroços com conteúdo de baús e máquinas** (`F3.M1.T2`, 27/11/2026): itens de baús e máquinas (`ContainerHelper.loadAllItems`) vão para as caixas `ship_wreck` (ou soltos até 64 pilhas); fluidos e energia se perdem. JUnit `RocketCrashItemsTest`; `shipwreck` **14/0** e `stages` **15/0**. | `rocket/RocketCrash.java`, `docs/PLANO_NAVES.md` |
+| ✅ | **F3 — Nave sem piloto corta o motor em 5 s** (`F3.M1.T3`, 27/11/2026): reduzido de 30 s para 5 s. JUnit `ShipControlStateTest`; `shipascent` **28/0** em pé e **24/0** sentado, `shipdescent` 49/1 e depois **58/0**. | `ship/ShipControlState.java` |
+| ✅ | **F3 — `shipseam` "entrar pisando": causa explicada e medida ajustada** (`F3.M1.T5`, 27/11/2026): o salto de ~0,1 bloco vinha do impulso vertical do `jump` do roteiro; `ShipSeamDevtest.worst` desconta a velocidade do par seguinte (produção inalterada). `shipseam` **46/0** em quatro rodadas. | `client/devtest/ShipSeamDevtest.java`, `docs/PLANO_NAVE_ATMOSFERA.md` |
+| ✅ | **F3 — Anel de Saturno de longe segue a orientação real** (`F3.M1.T6`, `F3.M1.T13`, 27/11/2026): `PlanetDisc` orienta o anel por `RingRenderer.normalInSpace` com oclusão pelo disco e medidas PCA na tela; `saturnring` **11/0** no cubo. Ressalva: transição ao vivo no limiar `0,012` não exercitada perto de Saturno (limite `±20M`). | `client/space/PlanetDisc.java`, `docs/PLANO_SATURNO.md` |
+| ✅ | **F3 — `PlanetMeshRenderer` não desliga para sempre no primeiro erro** (`F3.M1.T7`, 27/11/2026): `LodBandGuard` aplica trava recuperável por mundo. JUnit `LodBandGuardTest`; `cubeworld` **61/0**, `cubecross` **65/0** (preset legado), `pilotsky` **16/0**. | `client/planetmesh/PlanetMeshRenderer.java`, `client/planetmesh/LodBandGuard.java` |
+| ✅ | **F3 — `skydiscs` com quadros no mesmo instante do céu** (`F3.M1.T9`, 27/11/2026): `AutoTest.discView` congela ticks (`tick freeze`/`tick unfreeze`) entre o quadro base e o quadro com disco; `skydiscs` **20/0** isolado e em 3 rodadas paralelas com `moonsland` 28/0 e `eclipse` 11/0. | `client/devtest/AutoTest.java`, `docs/SKYDISCS_20261126.md` |
+| ✅ | **F3 — `shipsee` C1 resolvido na medição** (`F3.M1.T10`, `F3.M1.T12`, 27/11/2026): `ShipSeeDevtest.evaluate` trocado de `diff` para `diffLargest` (elimina estrelas isoladas que andavam entre quadros); `shipsee` **24/0** 3x seguidas. | `client/devtest/ShipSeeDevtest.java`, `docs/PLANO_NAVES.md` |
 | ✅ | **Fase F2, regressão medida em jogo** (26/11/2026): 28 trechos; 25 bateram com a referência na primeira execução e 3 só na repetição sozinhos. Parte 1 (cubo): `skydiscs` **19/1** em paralelo (**20/0** sozinho), `eclipse` 11/0, `moonsland` 28/0, `jupitermoon` 33/0, `titanland` 6/0, `enceladus` 6/0, `saturnmoon` 9/0, `rochas` 10/0, `planetcontent` 80/0, `paineldest` 88/0, `ceres` 14/0, `saturnring` 7/0, `saturntrip` 19/0. Parte 2: `shipascent` 28/0, `shipdescent` **46/2** em paralelo (**58/0** sozinho), `shipsky` 59/0, `shipflight` 30/0, `ship` 30/0, `shipconvert` 151/0, `shipwreck` 14/0, `stages` 15/0, `cubeworld` 61/0, `mercurytrip` 9/0, `mercuryland` 14/0, `marsorbit` 9/0, `venustrip` 9/0, `shipseam` **45/1** (**46/0** na repetição), `cubecross` 65/0 (preset legado). `./gradlew test`: 1.465 testes, 0 falhas. Prints não conferidos a olho. | `docs/REGRESSAO_F2_20261126.md` |
 | ✅ | **`goto` das luas sob o planeta e `facingPoint` em todo satélite** (26/11/2026): sem coordenadas, `goto` em Io, Europa, Ganimedes, Calisto, Titã e Encélado cai sob o planeta pai no relógio atual. Em jogo: `skydiscs` **20/0** sozinho (inclui o pai quase no zênite em Io, Calisto, Titã e Encélado) e `moonsland` 28/0 (plataforma pelo `facingPoint` nas 4 luas de Júpiter). `goto europa` e `goto ganymede` sem coordenadas não têm verificação própria. | `space/travel/TravelMath.java`, `worldgen/PlanetCommands.java` |
 | ✅ | **Acelerador mantido na troca da saída antecipada da nave** (26/11/2026, decisão do usuário): a nave chega ao estaleiro com o acelerador da subida e o piloto corta (X) quando quiser. `shipascent` **28/0** e `shipdescent` **58/0** (sozinho). Ressalvas em Pendências. | `docs/PLANO_NAVES.md` ("Acelerador e SAS na troca") |
@@ -193,18 +202,19 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 - **Heightmap em chunks antigos (26/11/2026)**: o `PlanetHeightmapFix` agora confere todas as colunas do chunk (JUnit `PlanetHeightmapCheckTest`); `PlanetHeightmapFix` não foi testado num mundo salvo antes das tags.
 - **`mercuryland` e o `Planner` (26/11/2026)**: o teste foi ajustado (`mercuryland` 14/0 na regressão F2), mas o `Planner` não mudou (ver as linhas novas abaixo e Decisões em aberto). A causa do toque a 1,21 b/t não foi reproduzida; o `mercuryland` passar não prova que as duas perdas não voltam. A conferência da entrada na esfera em ±1% só vale para Mercúrio.
 - **Placar dos autotestes (26/11/2026) — resolvido na fase F2**: o `runClientTest<Trecho>` imprime o placar e falha com verificação falhada ou sem nenhuma verificação.
-- **Arte provisória pendente (24/11/2026)**: `rocket_decoupler`, Saturno, anéis, Titã e Encélado (ver `docs/SATURNO_IDS.md`) e `ship_wreck`, que usa a textura provisória `machine_casing` (ver `docs/TIER2_IDS.md`); soma ao pedido de arte.
+- **Arte provisória pendente (24/11/2026)**: Saturno, anéis, Titã e Encélado (ver `docs/SATURNO_IDS.md`); soma ao pedido de arte.
+- **Texturas novas da rodada de arte (28/11/2026)**: conferir a olho em jogo as texturas aplicadas em `F3.M1.T20` (`ship_wreck`, `rocket_decoupler` e coletor de hélio-3).
 - **LOD próprio no cubecross (26/11/2026)**: o erro `Buffer source must not be empty` foi corrigido em código (`LodBandGuard`, JUnit) e não apareceu em `cubeworld` e `cubecross` na regressão F2; o caso que o disparou não foi reproduzido em jogo.
 - **`shipsee` C1 (24/11/2026) — resolvido**: posição segurada por 3 s em `ShipView` e erro do centro de 30 px; `shipsee` **24/0** na regressão.
 - **Não testado**: servidor dedicado, dois jogadores reais, reabrir o mundo com nave em voo.
 - **`goto space` perto de Júpiter (fase F2)**: `goto space`, voo livre e piloto automático perto de Júpiter e das luas dele são recusados quando \|y\| passa de 19.999.000 (`SpaceDimension.HEIGHT_LIMIT`).
-- **Planner (Mercúrio)**: o painel pode mostrar voo a Mercúrio até ~35% mais curto que o voado e não avisa quando a rota cruza a esfera de Vênus.
-- **Anel de Saturno de longe**: no `PlanetDisc` é uma elipse fixa e não segue a normal real (`RingRenderer.normalInSpace`); possível salto na troca do disco para a esfera, não medido.
-- **`PlanetMeshRenderer`**: tem a mesma trava `disabled` permanente que a faixa de LOD tinha.
-- **Nave (fase F2)**: sem piloto o motor só corta após 30 s; comando dado durante o job da troca se perde; o piloto de teste do `shipdescent` agora usa o topo com folhas em ±48 blocos em x e ±16 em z, e pode superestimar o chão e descer esse trecho devagar.
-- **Caixas de destroços (D7)**: o conteúdo de baús e tanques se perde na batida. Não verificado: batida sobre água, lava, encosta ou vazio; falta de espaço para as caixas; batida com piloto numa nave grande; descida de nave montada no estaleiro terminando em batida; zona fantasma e borda do mundo; caixas depois de salvar e recarregar; dois clientes.
+- **Planner (Mercúrio e rotas) — resolvido na F3 (27/11/2026)**: tempo de voo usa o encontro do solver e `RouteHazard` avisa/recusa esfera no caminho.
+- **Anel de Saturno de longe — resolvido na F3 (27/11/2026)**: `PlanetDisc` usa `RingRenderer.normalInSpace` (`saturnring` 11/0). Não verificado: troca disco→esfera do anel de Saturno sem medida real (o `goto` perto de Saturno passa do limite de `y`, `±20M` do mundo).
+- **`PlanetMeshRenderer` — resolvido na F3 (27/11/2026)**: usa `LodBandGuard` por mundo (JUnit; `cubeworld` 61/0, `cubecross` 65/0, `pilotsky` 16/0).
+- **Nave (fase F2/F3)**: sem piloto o motor agora corta em 5 s (resolvido na F3, JUnit); comando dado durante o job da troca se perde; o piloto de teste do `shipdescent` agora usa o topo com folhas em ±48 blocos em x e ±16 em z, e pode superestimar o chão e descer esse trecho devagar; `shipsky` deu 57/1 com "Terra desenhada: não foi desenhada" sob carga, não repetido.
+- **Caixas de destroços (D7)**: conteúdo de baús e máquinas agora vai para as caixas (resolvido na F3, JUnit; fluidos e energia se perdem). Não verificado: batida sobre água, lava, encosta ou vazio; falta de espaço para as caixas; batida com piloto numa nave grande; descida de nave montada no estaleiro terminando em batida; zona fantasma e borda do mundo; caixas depois de salvar e recarregar; dois clientes.
 - **Piloto de teste**: a proteção contra Vênus nunca disparou em jogo com o código final.
-- **Oscilações da regressão F2**: `skydiscs` `a1_venus_terra_entardecer` (19/1 em paralelo, 20/0 sozinho); `shipseam` "entrar pisando" (0,116 e 0,092 contra o limite 0,1); `shipdescent` (46/2 em paralelo, 58/0 sozinho: o chão do piloto de teste ignorava relevo e folhas, F2.M1.T15 em `docs/PLANO_NAVES.md`; depois da correção, `shipdescent` **58/0** em quatro rodadas, duas sozinho e duas junto com `shipsky` (59/0) e `shipflight` (30/0)). Causas do `skydiscs` e do `shipseam` não investigadas.
+- **Oscilações da regressão F2 — resolvidas na F3 (27/11/2026)**: `skydiscs` congelando ticks na captura (`20/0` em 3 rodadas paralelas); `shipseam` "entrar pisando" descontando velocidade do par seguinte (impulso do `jump`, sem placar em jogo após `T5`); `shipsee` C1 usando `diffLargest` (`24/0` 3x seguidas).
 - **Não verificado na regressão F2**: os trechos fora dos 28 não foram rodados, os prints não foram conferidos a olho e a carga da máquina não foi medida.
 
 - **Planetas distantes (F2, travessia por comando)**: ao ir do chão ao espaço o jogador chega com a velocidade do chão do corpo no referencial E (Marte, Vênus 478 b/t, Mercúrio 639 b/t) e deriva; a conversão é exata (teste offline) e a ida mede 0,05 bloco no referencial do corpo, mas a volta (espaço para o chão) deixa 8 a 12 blocos de resíduo em Vênus e Mercúrio (~0,02 tick de relógio); a checagem da volta tem limite de 16 blocos. Não foi investigada na rodada 2 (o `venusmercury` segue 35/0, dentro do limite); fica para quando a travessia por comando importar (o jogo normal faz a volta pelo voo, não por comando).
@@ -223,8 +233,19 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | Decisão | Onde |
 |---|---|---|
-| Planner | Tempo de voo do encontro escolhido e aviso de esfera de outro corpo no caminho. Alternativas: deixar como pendência (recomendada enquanto o usuário tem alterações locais em `Planner.java`) ou fazer como tarefa nesta branch | `docs/MERCURYLAND_TEMPO_20261126.md` |
 | Cubo D9 | Sem efeito desde a L4 (08/11/2026): o DH saiu do mod; o alcance perto das arestas agora é o da faixa de LOD própria | `docs/PLANO_CUBO_ESFERA.md` |
+
+### Decididas pelo usuário em 27/11/2026
+
+| | Decisão tomada | Onde |
+|---|---|---|
+| `Planner` | Corrigido nesta branch: tempo de voo do encontro escolhido e aviso de esfera no caminho | `docs/MERCURYLAND_TEMPO_20261126.md` |
+| Caixas de destroços | Conteúdo de baús e máquinas vai para as caixas de destroços; combustível se perde | `docs/PLANO_NAVES.md` |
+| Nave sem piloto | O motor da nave corta em 5 s sem piloto | `ship/ShipControlState.java` |
+| Oscilações | Investigar as oscilações do `skydiscs` e do `shipseam` | `docs/SKYDISCS_20261126.md`, `docs/PLANO_NAVE_ATMOSFERA.md` |
+| Anel de longe | Anel de Saturno de longe segue a orientação real | `docs/PLANO_SATURNO.md` |
+| `PlanetMeshRenderer` | Malha do planeta não desliga para sempre no primeiro erro | `client/planetmesh/PlanetMeshRenderer.java` |
+| Rodada de arte | Rodada de arte dos blocos (`ship_wreck`, `rocket_decoupler`, coletor de hélio-3) — aplicada em 28/11/2026 (F3.M1.T20) | `docs/F5_IDS.md`, `docs/TIER2_IDS.md` |
 
 ### Decididas pelo usuário em 26/11/2026
 

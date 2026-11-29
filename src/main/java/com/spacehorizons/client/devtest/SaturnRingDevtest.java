@@ -143,6 +143,176 @@ public final class SaturnRingDevtest {
         ShipDevtest.check("SATURNRING " + name + " visível", changed > 0, "pixels=" + changed);
     }
 
+    public record RingScreenMetrics(int count, int minX, int maxX, int minY, int maxY,
+            double cx, double cy, double angle, double flatten, int spanPx) {
+    }
+
+    public static RingScreenMetrics measureRingOnScreen(ShipSeeDevtest.Frame frame) {
+        int w = frame.w();
+        int h = frame.h();
+        int[] px = frame.px();
+        int count = 0;
+        int minX = w;
+        int maxX = -1;
+        int minY = h;
+        int maxY = -1;
+        double sumX = 0.0;
+        double sumY = 0.0;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if (magenta(px[y * w + x])) {
+                    count++;
+                    sumX += x;
+                    sumY += y;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+        if (count == 0) {
+            return new RingScreenMetrics(0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0);
+        }
+        double cx = sumX / count;
+        double cy = sumY / count;
+        double cxx = 0.0;
+        double cyy = 0.0;
+        double cxy = 0.0;
+        for (int y = minY; y <= maxY; y++) {
+            for (int x = minX; x <= maxX; x++) {
+                if (magenta(px[y * w + x])) {
+                    double dx = x - cx;
+                    double dy = y - cy;
+                    cxx += dx * dx;
+                    cyy += dy * dy;
+                    cxy += dx * dy;
+                }
+            }
+        }
+        cxx /= count;
+        cyy /= count;
+        cxy /= count;
+        double trace = cxx + cyy;
+        double diff = cxx - cyy;
+        double disc = Math.sqrt(diff * diff + 4.0 * cxy * cxy);
+        double lambda1 = 0.5 * (trace + disc);
+        double lambda2 = 0.5 * (trace - disc);
+        double angle = modPi(0.5 * Math.atan2(2.0 * cxy, cxx - cyy));
+        double flatten = lambda1 > 1e-9 ? Math.sqrt(Math.max(0.0, lambda2) / lambda1) : 0.0;
+        int spanPx = Math.max(maxX - minX + 1, maxY - minY + 1);
+        return new RingScreenMetrics(count, minX, maxX, minY, maxY, cx, cy, angle, flatten, spanPx);
+    }
+
+    /**
+     * Confere o ângulo do eixo maior, o achatamento e a oclusão do anel de Saturno medidos na tela (pixels marcadores)
+     * contra a projeção de {@link RingRenderer#normalInSpace} na câmera atual.
+     */
+    public static void checkRingOrientation(Minecraft mc, String place, ShipSeeDevtest.Frame markedFrame) {
+        double clock = com.spacehorizons.client.space.SpaceSun.clock(mc.level);
+        double[] nSpace = new double[3];
+        RingRenderer.normalInSpace(clock, nSpace);
+        Quaternionf invCam = mc.gameRenderer.mainCamera().rotation().conjugate(new Quaternionf());
+        Vector3f nExp = invCam.transform(new Vector3f((float) nSpace[0], (float) nSpace[1], (float) nSpace[2])).normalize();
+        BodySky.Apparent sat = observer(mc).apparent(SolarSystem.SATURN);
+        Vector3f d = invCam.transform(new Vector3f((float) sat.x(), (float) sat.y(), (float) sat.z())).normalize();
+        Vector3f uExp = new Vector3f(nExp).cross(d);
+        if (uExp.lengthSquared() < 1e-10F) {
+            uExp.set(1.0F, 0.0F, 0.0F).cross(nExp);
+        }
+        uExp.normalize();
+        Vector3f vExp = new Vector3f(nExp).cross(uExp).normalize();
+        if (vExp.dot(d) > 0.0F) {
+            vExp.negate();
+        }
+        double expectedAngle = modPi(Math.atan2(-uExp.y, uExp.x));
+        double expectedFlatten = Math.abs(nExp.dot(d));
+
+        RingScreenMetrics m = measureRingOnScreen(markedFrame);
+        String mode = sat.angularRadius() >= 0.012 ? "esfera" : "disco";
+        double angleDiff = Math.abs(m.angle() - expectedAngle);
+        if (angleDiff > Math.PI * 0.5) {
+            angleDiff = Math.PI - angleDiff;
+        }
+        double flattenDiff = Math.abs(m.flatten() - expectedFlatten);
+        double angTol = Math.max(0.08, 3.0 / Math.max(1, m.spanPx()));
+        double flatTol = Math.max(0.08, 3.5 / Math.max(1, m.spanPx()));
+        SpaceHorizons.LOGGER.info(
+                "[AutoTest] SATURNRING orientação tela {} ({}): px={}, span={}px, ang={} (esp={}, tol={}), flat={} (esp={}, tol={})",
+                place, mode, m.count(), m.spanPx(),
+                String.format(Locale.ROOT, "%.4f", m.angle()), String.format(Locale.ROOT, "%.4f", expectedAngle),
+                String.format(Locale.ROOT, "%.3f", angTol),
+                String.format(Locale.ROOT, "%.4f", m.flatten()), String.format(Locale.ROOT, "%.4f", expectedFlatten),
+                String.format(Locale.ROOT, "%.3f", flatTol));
+        ShipDevtest.check("SATURNRING orientação tela " + place + " (" + mode + ")",
+                m.count() > 0 && angleDiff <= angTol && flattenDiff <= flatTol,
+                String.format(Locale.ROOT, "px=%d dAng=%.4f(<=%.3f) dFlat=%.4f(<=%.3f)",
+                        m.count(), angleDiff, angTol, flattenDiff, flatTol));
+
+        double fovRad = Math.toRadians(mc.options.fov().get());
+        int w = markedFrame.w();
+        int h = markedFrame.h();
+        double pxPerRad = (h * 0.5) / Math.tan(fovRad * 0.5);
+        double satCx = w * 0.5 + (d.x / -d.z) * pxPerRad;
+        double satCy = h * 0.5 + (-d.y / -d.z) * pxPerRad;
+        double planetR = Math.tan(sat.angularRadius()) * pxPerRad;
+        if (planetR >= 5.5) {
+            int frontInside = 0;
+            int backInside = 0;
+            int[] px = markedFrame.px();
+            double vx = vExp.x;
+            double vy = -vExp.y;
+            for (int y = m.minY(); y <= m.maxY(); y++) {
+                for (int x = m.minX(); x <= m.maxX(); x++) {
+                    if (!magenta(px[y * w + x])) {
+                        continue;
+                    }
+                    double dx = x - satCx;
+                    double dy = y - satCy;
+                    if (dx * dx + dy * dy < (planetR - 1.5) * (planetR - 1.5)) {
+                        double proj = dx * vx + dy * vy;
+                        if (proj > 1.0) {
+                            frontInside++;
+                        } else if (proj < -1.0) {
+                            backInside++;
+                        }
+                    }
+                }
+            }
+            SpaceHorizons.LOGGER.info(
+                    "[AutoTest] SATURNRING oclusão {} ({}): r={}px, frenteDentro={}, trasDentro={}",
+                    place, mode, String.format(Locale.ROOT, "%.1f", planetR), frontInside, backInside);
+            ShipDevtest.check("SATURNRING oclusão " + place + " (" + mode + ")",
+                    backInside == 0 && (expectedFlatten < 0.1 || frontInside > 0),
+                    String.format(Locale.ROOT, "frente=%d tras=%d", frontInside, backInside));
+        }
+    }
+
+    private static double modPi(double a) {
+        double r = a % Math.PI;
+        return r < 0.0 ? r + Math.PI : r;
+    }
+
+    public static void checkTransitionAtThreshold(ShipSeeDevtest.Frame belowFrame, ShipSeeDevtest.Frame aboveFrame) {
+        RingScreenMetrics below = measureRingOnScreen(belowFrame);
+        RingScreenMetrics above = measureRingOnScreen(aboveFrame);
+        int borderShiftPx = Math.max(
+                Math.max(Math.abs(below.minX() - above.minX()), Math.abs(below.maxX() - above.maxX())),
+                Math.max(Math.abs(below.minY() - above.minY()), Math.abs(below.maxY() - above.maxY())));
+        double angleDiff = Math.abs(below.angle() - above.angle());
+        if (angleDiff > Math.PI * 0.5) {
+            angleDiff = Math.PI - angleDiff;
+        }
+        SpaceHorizons.LOGGER.info(
+                "[AutoTest] SATURNRING troca disco->esfera na tela: disco[{}..{},{}..{}]px ({}px) vs esfera[{}..{},{}..{}]px ({}px), bordaAndou={}px, dAng={}",
+                below.minX(), below.maxX(), below.minY(), below.maxY(), below.count(),
+                above.minX(), above.maxX(), above.minY(), above.maxY(), above.count(),
+                borderShiftPx, String.format(Locale.ROOT, "%.4f", angleDiff));
+        ShipDevtest.check("SATURNRING troca disco->esfera na tela (<= 4 px)",
+                below.count() > 0 && above.count() > 0 && borderShiftPx <= 4 && angleDiff < 0.08,
+                String.format(Locale.ROOT, "borda=%dpx dAng=%.4f", borderShiftPx, angleDiff));
+    }
+
     private static boolean differs(int a, int b) {
         int dr = Math.abs(((a >> 16) & 0xFF) - ((b >> 16) & 0xFF));
         int dg = Math.abs(((a >> 8) & 0xFF) - ((b >> 8) & 0xFF));

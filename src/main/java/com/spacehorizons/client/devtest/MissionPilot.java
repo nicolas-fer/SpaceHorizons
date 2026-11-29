@@ -1361,18 +1361,7 @@ final class MissionPilot {
         if (this.planner.destination() != SolarSystem.MERCURY || !AVOID_VENUS) {
             return false;
         }
-        Planner.Arrival venus = Planner.EARTH_TO_VENUS.arrival(st, clock, this.planner.horizon());
-        if (venus == null) {
-            return false;
-        }
-        Planner.Arrival dest = this.planner.arrival(st, clock, this.planner.horizon());
-        if (dest != null) {
-            return venus.ticksToEntry() < dest.ticksToEntry();
-        }
-        // sem chegada ao destino (a correção ainda vem): só conta o Vênus dentro do voo previsto, não o de uma volta adiante
-        double flight = this.phase == Phase.MARS_COAST ? this.repPlannedTransfer - this.phaseTicks
-                : this.marsPlan != null ? this.marsPlan.transferTicks() : 0.0;
-        return venus.ticksToEntry() < flight;
+        return com.spacehorizons.space.flight.RouteHazard.firstHazard(this.planner, st, clock, this.planner.horizon()) != null;
     }
 
     /**

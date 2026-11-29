@@ -1,9 +1,9 @@
 {
   "parent": "minecraft:block/cube_bottom_top",
   "textures": {
-    "side": "spacehorizons:block/helium3_extractor_side_on",
-    "top": "spacehorizons:block/helium3_extractor_top",
+    "side": "spacehorizons:block/helium3_collector_side_on",
+    "top": "spacehorizons:block/helium3_collector_top",
     "bottom": "spacehorizons:block/machine_casing",
-    "particle": "spacehorizons:block/helium3_extractor_side_on"
+    "particle": "spacehorizons:block/helium3_collector_side_on"
   }
 }

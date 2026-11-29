@@ -116,8 +116,8 @@ final class ShipAscentDevtest {
     private static MissionPilot pilot;
     /** Acelerador máximo da subida: a nave de teste tem que chegar à altitude de saída em órbita ligada, não em fuga. */
     static final double ASCENT_THROTTLE = 0.5;
-    /** Ticks depois da troca em que a conferência de estabilidade (mB dos tanques e acelerador) roda. */
-    static final int SETTLE_TICKS = 100;
+    /** Ticks depois da troca em que a conferência de estabilidade (mB dos tanques e acelerador) roda (após os 100 ticks sem piloto). */
+    static final int SETTLE_TICKS = 102;
     private static boolean tradeDone;
     private static int settleTicks;
     private static boolean settled;
@@ -421,9 +421,15 @@ final class ShipAscentDevtest {
                 live != null && spent > 0.0 && now[1] < tradeTankMb && Math.abs(now[1] - fuel) <= 0.15 * spent + 1.0,
                 "agora " + now[1] + " mB em " + now[0] + " tanques, no voo " + f(fuel) + " mB");
         int packets = live == null ? 0 : live.control().packets();
-        check("acelerador igual ao da subida no voo virtual " + SETTLE_TICKS + " ticks depois da troca",
-                live != null && sameThrottle(live.state().throttle()) && (STANDING || packets > 0),
-                live == null ? "sem voo" : "acelerador " + f(live.state().throttle()) + ", na subida " + f(freezeThrottle) + ", pacotes do piloto " + packets);
+        if (STANDING) {
+            check("motor cortado depois de 5 s sem piloto",
+                    live != null && live.state().throttle() == 0.0,
+                    live == null ? "sem voo" : "acelerador " + f(live.state().throttle()) + ", pacotes do piloto " + packets);
+        } else {
+            check("acelerador igual ao da subida no voo virtual " + SETTLE_TICKS + " ticks depois da troca",
+                    live != null && sameThrottle(live.state().throttle()) && packets > 0,
+                    live == null ? "sem voo" : "acelerador " + f(live.state().throttle()) + ", na subida " + f(freezeThrottle) + ", pacotes do piloto " + packets);
+        }
         // o assento do piloto na ponte não tem bloco de assento embaixo: antes ele sumia em 5 ticks e o piloto ficava em pé (a descida recusava)
         var players = server.getPlayerList().getPlayers();
         if (STANDING) {
