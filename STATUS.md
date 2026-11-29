@@ -10,7 +10,8 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 ## Agora
 
 | | O quê | Onde |
-|---|---|---|
+|---|---|
+| 🧪 | **F3 — Rodada de arte aplicada (`ship_wreck`, `rocket_decoupler` e coletor de hélio-3)** (`F3.M1.T20`, 28/11/2026): aplicadas as texturas finais escolhidas pelo usuário (`ship_wreck`, `rocket_decoupler` lado com pontas seguindo `rocket_fuel_tank_frame_end`, e coletor de hélio-3 lado, lado ligado e topo com fundo `machine_casing`). Em jogo: `shipwreck` **14/0** e `stages` **15/0**, sem erro de textura ou modelo no log. 🧪 porque as texturas novas não foram conferidas a olho em jogo. | `textures/block/ship_wreck.png`, `textures/block/rocket_decoupler_side.png`, `textures/block/helium3_collector_side.png`, `textures/block/helium3_collector_side_on.png`, `textures/block/helium3_collector_top.png` |---|
 | ✅ | **F3 — `Planner` e `RouteHazard`: tempo de voo do encontro escolhido e aviso de esfera** (`F3.M1.T1`, `F3.M1.T14`–`T17`, 27/11/2026): tempo de voo antes e depois da injeção usa o encontro do solver (`Arrival.ticksToEntry()`), `RouteHazard` detecta e recusa esfera de outro corpo no caminho (com origem real no ramo do Sol) e o painel exibe o aviso; `MissionDevtest` compara entrada na esfera com captura em todos os destinos. Placares: `paineldest` 88/0, `mercurytrip` 9/0, `mercuryland` 14/0 (depois da T17: 4/11 na 1ª rodada por carga e 14/0 na 2ª), `saturntrip` 19/0, `marsorbit` 9/0, `venustrip` 9/0, `jupitertrip` 11/0. JUnit `PlannerFlightTimeTest`: desvio antes da injeção 0% (era 11,97%), `firstHazard` 0,13 a 0,14 ms, `injectionDeltaV` ~30 ms com cache; `PlannerMarsIgualdadeTest` com os valores novos de `transferTicks` antes da injeção (`F3.M1.T18`). | `space/flight/Planner.java`, `space/flight/RouteHazard.java`, `docs/MERCURYLAND_TEMPO_20261126.md` |
 | ✅ | **F3 — Caixas de destroços com conteúdo de baús e máquinas** (`F3.M1.T2`, 27/11/2026): itens de baús e máquinas (`ContainerHelper.loadAllItems`) vão para as caixas `ship_wreck` (ou soltos até 64 pilhas); fluidos e energia se perdem. JUnit `RocketCrashItemsTest`; `shipwreck` **14/0** e `stages` **15/0**. | `rocket/RocketCrash.java`, `docs/PLANO_NAVES.md` |
 | ✅ | **F3 — Nave sem piloto corta o motor em 5 s** (`F3.M1.T3`, 27/11/2026): reduzido de 30 s para 5 s. JUnit `ShipControlStateTest`; `shipascent` **28/0** em pé e **24/0** sentado, `shipdescent` 49/1 e depois **58/0**. | `ship/ShipControlState.java` |
@@ -201,8 +202,8 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 - **Heightmap em chunks antigos (26/11/2026)**: o `PlanetHeightmapFix` agora confere todas as colunas do chunk (JUnit `PlanetHeightmapCheckTest`); `PlanetHeightmapFix` não foi testado num mundo salvo antes das tags.
 - **`mercuryland` e o `Planner` (26/11/2026)**: o teste foi ajustado (`mercuryland` 14/0 na regressão F2), mas o `Planner` não mudou (ver as linhas novas abaixo e Decisões em aberto). A causa do toque a 1,21 b/t não foi reproduzida; o `mercuryland` passar não prova que as duas perdas não voltam. A conferência da entrada na esfera em ±1% só vale para Mercúrio.
 - **Placar dos autotestes (26/11/2026) — resolvido na fase F2**: o `runClientTest<Trecho>` imprime o placar e falha com verificação falhada ou sem nenhuma verificação.
-- **Arte provisória pendente (24/11/2026)**: `rocket_decoupler`, Saturno, anéis, Titã e Encélado (ver `docs/SATURNO_IDS.md`) e `ship_wreck`, que usa a textura provisória `machine_casing` (ver `docs/TIER2_IDS.md`); soma ao pedido de arte.
-- **Rodada de arte (decisão de 27/11/2026)**: escolhidas as texturas de `ship_wreck`, `rocket_decoupler` (lado) e coletor de hélio-3 (lado e topo); falta escolher o lado ligado do coletor e aplicar as texturas.
+- **Arte provisória pendente (24/11/2026)**: Saturno, anéis, Titã e Encélado (ver `docs/SATURNO_IDS.md`); soma ao pedido de arte.
+- **Texturas novas da rodada de arte (28/11/2026)**: conferir a olho em jogo as texturas aplicadas em `F3.M1.T20` (`ship_wreck`, `rocket_decoupler` e coletor de hélio-3).
 - **LOD próprio no cubecross (26/11/2026)**: o erro `Buffer source must not be empty` foi corrigido em código (`LodBandGuard`, JUnit) e não apareceu em `cubeworld` e `cubecross` na regressão F2; o caso que o disparou não foi reproduzido em jogo.
 - **`shipsee` C1 (24/11/2026) — resolvido**: posição segurada por 3 s em `ShipView` e erro do centro de 30 px; `shipsee` **24/0** na regressão.
 - **Não testado**: servidor dedicado, dois jogadores reais, reabrir o mundo com nave em voo.
@@ -244,7 +245,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | Oscilações | Investigar as oscilações do `skydiscs` e do `shipseam` | `docs/SKYDISCS_20261126.md`, `docs/PLANO_NAVE_ATMOSFERA.md` |
 | Anel de longe | Anel de Saturno de longe segue a orientação real | `docs/PLANO_SATURNO.md` |
 | `PlanetMeshRenderer` | Malha do planeta não desliga para sempre no primeiro erro | `client/planetmesh/PlanetMeshRenderer.java` |
-| Rodada de arte | Rodada de arte dos blocos (`ship_wreck`, `rocket_decoupler`, coletor de hélio-3) — pendente aplicar texturas | `docs/F5_IDS.md`, `docs/SATURNO_IDS.md` |
+| Rodada de arte | Rodada de arte dos blocos (`ship_wreck`, `rocket_decoupler`, coletor de hélio-3) — aplicada em 28/11/2026 (F3.M1.T20) | `docs/F5_IDS.md`, `docs/TIER2_IDS.md` |
 
 ### Decididas pelo usuário em 26/11/2026
 
