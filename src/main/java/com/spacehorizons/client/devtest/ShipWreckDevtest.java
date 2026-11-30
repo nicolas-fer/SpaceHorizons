@@ -624,7 +624,9 @@ final class ShipWreckDevtest {
         Map<String, Integer> got = collectAll(level, boxes, area);
         SpaceHorizons.LOGGER.info("{}caso {}: caixas={} em {}, firme={}, foraLiquido={}, itens={}/{}", TAG, label, boxes.size(), boxes,
                 allFirm, noneInLiquid, total(got), total(expected));
-        check(label + ": caixas colocadas e nenhum item sumiu", !boxes.isEmpty() && got.equals(expected),
+        boolean okLiquid = !liquid.is(Blocks.LAVA) || noneInLiquid;
+        check(label + ": caixas colocadas, apoiadas, fora da lava e nenhum item sumiu",
+                !boxes.isEmpty() && allFirm && okLiquid && got.equals(expected),
                 "caixas=" + boxes.size() + " firme=" + allFirm + " foraLiquido=" + noneInLiquid
                         + " obtido=" + total(got) + " esperado=" + total(expected));
     }
@@ -656,7 +658,8 @@ final class ShipWreckDevtest {
         Map<String, Integer> got = collectAll(level, boxes, area);
         SpaceHorizons.LOGGER.info("{}caso encosta: caixas={} em {}, apoiadas={}, itens={}/{}", TAG, boxes.size(), boxes, allSupported,
                 total(got), total(expected));
-        check("encosta: caixas colocadas e nenhum item sumiu", !boxes.isEmpty() && got.equals(expected),
+        check("encosta: caixas colocadas, todas apoiadas e nenhum item sumiu",
+                !boxes.isEmpty() && allSupported && got.equals(expected),
                 "caixas=" + boxes.size() + " apoiadas=" + allSupported
                         + " obtido=" + total(got) + " esperado=" + total(expected));
     }

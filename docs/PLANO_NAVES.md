@@ -712,10 +712,10 @@ pedregulho, vidro, tochas e grama curta em volta do impacto:
 
 Nenhuma falha apareceu na regra nem no bloco; nada mudou no código do jogo nesta parte.
 
-**Casos difíceis verificados em jogo** (`ShipWreckDevtest`, `shipwreck` 20/0 no preset `cube`):
-- **Água e lava**: nenhum item sumiu (33 caixas, 58.664/58.664 itens), mas `RocketCrash.takesWreck` aceita `canBeReplaced()` sem filtrar líquidos nem exigir apoio sólido abaixo, então as caixas podem ficar dentro da água/lava ou flutuando (`RocketCrash.java` fora do escopo de alteração desta tarefa).
-- **Encosta**: nenhum item sumiu (33 caixas, 58.664/58.664 itens), mas caixas em camadas superiores de `WreckSpots` ficam sem bloco sólido imediatamente abaixo.
-- **Vazio** (sem chão até `getMinY()`): não trava nem quebra o servidor; sem chão em `maxDrop`, `WreckSpots` mantém o centro no ponto de impacto, cria as 33 caixas no ar e preserva todos os 58.664 itens.
+**Casos difíceis verificados em jogo** (`ShipWreckDevtest`, `shipwreck` no preset `cube`):
+- **Água e lava**: água pode ser substituída pela caixa apoiada no fundo firme; lava é recusada por `RocketCrash.takesWreck`. Sem chão firme fora da lava no raio de `WreckSpots`, a caixa fica sobre a lava trocando o bloco de lava logo abaixo por basalto; nenhuma caixa fica dentro de lava e nenhum item some.
+- **Encosta**: `WreckSpots.find` desce cada caixa até o primeiro apoio firme (ou outra caixa já colocada) dentro de `maxDrop`; se passar do limite, procura outra coluna. Todas as caixas ficam apoiadas e nenhum item some.
+- **Vazio** (sem chão até `getMinY()`): não trava nem quebra o servidor; sem chão nem lava no raio de busca, `RocketCrash` mantém o fallback de `WreckSpots` no ponto de impacto, criando as caixas no ar e preservando todos os itens.
 - **Pouco espaço** (cercado de pedra no raio completo, apenas 1 bloco livre): `WreckSpots` coloca 1 caixa no espaço livre e o restante cai como `ItemEntity` solto; nada some (58.664/58.664).
 - **Salvar e recarregar**: `server.saveEverything` + serialização/desserialização NBT da `ShipWreckBlockEntity` preserva todo o conteúdo (1.731/1.731 itens). (Não foi feito fechamento/reabertura completa do mundo no autoteste.)
 
