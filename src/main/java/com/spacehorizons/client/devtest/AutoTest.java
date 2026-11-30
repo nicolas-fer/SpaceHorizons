@@ -5916,25 +5916,25 @@ public final class AutoTest {
             String tag = type == net.minecraft.client.CameraType.FIRST_PERSON ? "1P" : "3P";
             step(20, mc -> mc.options.setCameraType(type));
             step(20, mc -> ShipSkyDevtest.aimAtEarth(mc, 0f));
-            step(10, mc -> ShipSkyDevtest.measure(mc, tag + " órbita giro 0"));
+            measureEarthAfterDraw(tag + " órbita giro 0");
             for (float off : new float[] {20f, 40f}) {
                 step(20, mc -> ShipSkyDevtest.aimAtEarth(mc, off));
-                step(10, mc -> ShipSkyDevtest.measure(mc, tag + " órbita giro yaw +" + (int) off));
+                measureEarthAfterDraw(tag + " órbita giro yaw +" + (int) off);
             }
             step(10, mc -> {
                 ShipSkyDevtest.aimAtEarth(mc, 0f);
                 mc.player.setXRot(mc.player.getXRot() + 15f);
             });
-            step(10, mc -> ShipSkyDevtest.measure(mc, tag + " órbita giro pitch +15"));
+            measureEarthAfterDraw(tag + " órbita giro pitch +15");
             // paralaxe: anda de lado (o olhar não gira) com o limbo da Terra no centro da tela; a cada tick o desvio entre a vista dos corpos
             // (Terra, Lua) e a do estágio do vanilla (estrelas, halo) tem de ser nulo, e o disco fica onde o olhar real manda
             step(20, ShipSkyDevtest::aimAtLimb);
             step(1, mc -> ShipSkyDevtest.startWalk(mc, true, false));
             tickerStep(0, mc -> ShipSkyDevtest.walked(mc, 14));
-            step(40, mc -> ShipSkyDevtest.measure(mc, tag + " órbita andou de lado"));
+            measureEarthAfterDraw(tag + " órbita andou de lado");
             step(1, mc -> ShipSkyDevtest.startWalk(mc, false, true));
             tickerStep(0, mc -> ShipSkyDevtest.walked(mc, 14));
-            step(40, mc -> ShipSkyDevtest.measure(mc, tag + " órbita voltou de lado"));
+            measureEarthAfterDraw(tag + " órbita voltou de lado");
             // giro contínuo do olhar (o bug do vídeo: a camada do halo atrasada durante o giro), medido a cada quadro
             step(20, ShipSkyDevtest::aimAtLimb);
             step(1, ShipSkyDevtest::startSpin);
@@ -5952,6 +5952,11 @@ public final class AutoTest {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    private void measureEarthAfterDraw(String label) {
+        tickerStep(0, waitUntil(label + ": Terra desenhada", 200, mc -> ShipSkyDevtest.diagReady()));
+        step(0, mc -> ShipSkyDevtest.measure(mc, label));
     }
 
     private void shipDeckScenario() {

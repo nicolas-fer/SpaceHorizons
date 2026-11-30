@@ -106,6 +106,12 @@ final class ShipSkyDevtest {
         return Math.toDegrees(viewDiff(body, stage));
     }
 
+    static boolean diagReady() {
+        return BodyClient.diagEarthNdc() != null
+            && BodyClient.diagView() != null
+            && BodyClient.diagStageView() != null;
+    }
+
     /** Uma medida: disco desenhado contra o esperado pela vista do estágio (a que o vanilla usa no céu e no terreno). */
     static void measure(Minecraft mc, String label) {
         double[] ndc = BodyClient.diagEarthNdc();
