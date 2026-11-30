@@ -156,7 +156,8 @@ public final class PlanetDisc {
      * para a frente), {@code sun} a do sol vista do corpo (nos mesmos eixos), {@code angular} o raio angular (rad), {@code rgb} a cor
      * (0xRRGGBB) e {@code fade} a opacidade geral (o céu claro de dia apaga o corpo visto de dentro de uma atmosfera).
      */
-    public static void draw(RenderTarget main, SolarSystem.Body body, double[] center, double[] sun, double angular, int rgb, float fade) {
+    public static void draw(RenderTarget main, SolarSystem.Body body, SkyObserver observer, org.joml.Matrix4fc viewRotationMatrix,
+            double[] center, double[] sun, double angular, int rgb, float fade) {
         PlanetDisc disc = of(body);
         if (disc == null || center[2] >= 0.0) {
             return;
@@ -171,7 +172,7 @@ public final class PlanetDisc {
                 (float) (center[2] / len * distance)).scale((float) distance);
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         GpuBuffer vertices = disc.upload(encoder, angular, sun, rgb);
-        Matrix4f ringModelView = saturnRingModelView(body, center, len, distance, angular);
+        Matrix4f ringModelView = saturnRingModelView(body, observer, viewRotationMatrix, center, len, distance, angular);
         if (ringModelView != null) {
             drawSaturnRingDisc(main, pipeline, encoder, ringModelView, fade, RING_VERTEX_COUNT / 2, RING_VERTEX_COUNT / 2);
         }
@@ -191,8 +192,8 @@ public final class PlanetDisc {
         }
     }
 
-    private static @Nullable Matrix4f saturnRingModelView(SolarSystem.Body body, double[] center, double len, double distance,
-            double angular) {
+    private static @Nullable Matrix4f saturnRingModelView(SolarSystem.Body body, SkyObserver observer,
+            org.joml.Matrix4fc viewRotationMatrix, double[] center, double len, double distance, double angular) {
         if (body != SolarSystem.SATURN || angular * RingMesh.OUTER_RATIO < 0.004) {
             return null;
         }
@@ -202,9 +203,11 @@ public final class PlanetDisc {
         }
         double clock = SpaceSun.clock(mc.level);
         double[] normalSpace = new double[3];
+        double[] normalLocal = new double[3];
         RingRenderer.normalInSpace(clock, normalSpace);
-        org.joml.Quaternionf invCam = mc.gameRenderer.mainCamera().rotation().conjugate(new org.joml.Quaternionf());
-        org.joml.Vector3f n = invCam.transform(new org.joml.Vector3f((float) normalSpace[0], (float) normalSpace[1], (float) normalSpace[2]))
+        observer.spaceToLocal(normalSpace[0], normalSpace[1], normalSpace[2], normalLocal);
+        org.joml.Vector3f n = viewRotationMatrix
+                .transformDirection(new org.joml.Vector3f((float) normalLocal[0], (float) normalLocal[1], (float) normalLocal[2]))
                 .normalize();
         org.joml.Vector3f d = new org.joml.Vector3f((float) (center[0] / len), (float) (center[1] / len), (float) (center[2] / len));
         org.joml.Vector3f u = new org.joml.Vector3f(n).cross(d);

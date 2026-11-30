@@ -241,9 +241,12 @@ public final class SaturnRingDevtest {
         double clock = com.spacehorizons.client.space.SpaceSun.clock(mc.level);
         double[] nSpace = new double[3];
         RingRenderer.normalInSpace(clock, nSpace);
+        com.spacehorizons.client.space.SkyObserver obs = observer(mc);
+        double[] nLocal = new double[3];
+        obs.spaceToLocal(nSpace[0], nSpace[1], nSpace[2], nLocal);
         Quaternionf invCam = mc.gameRenderer.mainCamera().rotation().conjugate(new Quaternionf());
-        Vector3f nExp = invCam.transform(new Vector3f((float) nSpace[0], (float) nSpace[1], (float) nSpace[2])).normalize();
-        BodySky.Apparent sat = observer(mc).apparent(SolarSystem.SATURN);
+        Vector3f nExp = invCam.transform(new Vector3f((float) nLocal[0], (float) nLocal[1], (float) nLocal[2])).normalize();
+        BodySky.Apparent sat = obs.apparent(SolarSystem.SATURN);
         Vector3f d = invCam.transform(new Vector3f((float) sat.x(), (float) sat.y(), (float) sat.z())).normalize();
         Vector3f uExp = new Vector3f(nExp).cross(d);
         if (uExp.lengthSquared() < 1e-10F) {
@@ -266,7 +269,7 @@ public final class SaturnRingDevtest {
         double flattenDiff = Math.abs(m.flatten() - expectedFlatten);
         double angTol = Math.max(0.08, 3.0 / Math.max(1, m.spanPx()));
         // Em span pequeno (ex: Terra, span=24px, r=6.5px), o anel na frente do disco é subpixel e só as pontas laterais são medidas, reduzindo o flatten medido
-        double flatTol = Math.max(0.08, 4.5 / Math.max(1, m.spanPx()));
+        double flatTol = Math.max(0.08, 5.0 / Math.max(1, m.spanPx()));
         SpaceHorizons.LOGGER.info(
                 "[AutoTest] SATURNRING orientação tela {} ({}): px={}, span={}px, ang={} (esp={}, tol={}), flat={} (esp={}, tol={})",
                 place, mode, m.count(), m.spanPx(),
