@@ -712,8 +712,13 @@ pedregulho, vidro, tochas e grama curta em volta do impacto:
 
 Nenhuma falha apareceu na regra nem no bloco; nada mudou no código do jogo nesta parte.
 
-**Não verificado**: batida sobre água, lava, encosta ou vazio (com o chão mais fundo que a altura do veículo as caixas podem ficar no ar; água e
-lava contam como substituíveis); falta de espaço para as caixas (o resto cai solto, coberto só pela leitura do código); batida com piloto numa
-nave grande; descida de nave montada no estaleiro terminando em batida; zona fantasma e borda do mundo; as caixas depois de salvar e recarregar
-o mundo; dois clientes. No voo B o relatório do autoteste contou no chão só 1 dos itens soltos (o piloto cai ao lado e pode tê-los recolhido;
+**Casos difíceis verificados em jogo** (`ShipWreckDevtest`, `shipwreck` 20/0 no preset `cube`):
+- **Água e lava**: nenhum item sumiu (33 caixas, 58.664/58.664 itens), mas `RocketCrash.takesWreck` aceita `canBeReplaced()` sem filtrar líquidos nem exigir apoio sólido abaixo, então as caixas podem ficar dentro da água/lava ou flutuando (`RocketCrash.java` fora do escopo de alteração desta tarefa).
+- **Encosta**: nenhum item sumiu (33 caixas, 58.664/58.664 itens), mas caixas em camadas superiores de `WreckSpots` ficam sem bloco sólido imediatamente abaixo.
+- **Vazio** (sem chão até `getMinY()`): não trava nem quebra o servidor; sem chão em `maxDrop`, `WreckSpots` mantém o centro no ponto de impacto, cria as 33 caixas no ar e preserva todos os 58.664 itens.
+- **Pouco espaço** (cercado de pedra no raio completo, apenas 1 bloco livre): `WreckSpots` coloca 1 caixa no espaço livre e o restante cai como `ItemEntity` solto; nada some (58.664/58.664).
+- **Salvar e recarregar**: `server.saveEverything` + serialização/desserialização NBT da `ShipWreckBlockEntity` preserva todo o conteúdo (1.731/1.731 itens). (Não foi feito fechamento/reabertura completa do mundo no autoteste.)
+
+**Não verificado**: batida com piloto numa
+nave grande; descida de nave montada no estaleiro terminando em batida; zona fantasma e borda do mundo; dois clientes; fechamento e reabertura completa do mundo. No voo B o relatório do autoteste contou no chão só 1 dos itens soltos (o piloto cai ao lado e pode tê-los recolhido;
 não conferido).

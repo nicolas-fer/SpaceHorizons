@@ -8,6 +8,7 @@ import java.util.TreeMap;
 
 import com.spacehorizons.SpaceHorizons;
 import com.spacehorizons.content.ModBlocks;
+import com.spacehorizons.rocket.RocketCrash;
 import com.spacehorizons.rocket.RocketEntity;
 import com.spacehorizons.rocket.RocketPortrait;
 import com.spacehorizons.rocket.wreck.ShipWreckBlockEntity;
@@ -497,7 +498,239 @@ final class ShipWreckDevtest {
             check("quebrar: o conteúdo sai inteiro, mais a própria caixa", broke && content > 0 && got.equals(wanted),
                     "quebrou=" + broke + " conteúdo=" + content + " caiu=" + total(got) + " " + got + " esperado=" + wanted);
             discardItems(level, big);
+            runEdgeCases(server);
             done = true;
         });
+    }
+
+    // ---------------------------------------------------------------- casos difíceis
+
+    private static void runEdgeCases(MinecraftServer server) {
+        ServerLevel level = server.overworld();
+        testLiquidCrash(level, "água", Blocks.WATER.defaultBlockState(), 140, 40);
+        testLiquidCrash(level, "lava", Blocks.LAVA.defaultBlockState(), 180, 40);
+        testSlopeCrash(level, 220, 40);
+        testVoidCrash(level, 260, 40);
+        testCrampedCrash(level, 300, 40);
+        testSaveReload(server, level);
+    }
+
+    private static Map<String, Integer> expectedItems(ServerLevel level, RocketPortrait portrait) {
+        Map<String, Integer> expected = new TreeMap<>();
+        Map<Item, Integer> items = new java.util.LinkedHashMap<>();
+        for (int y = 0; y < portrait.sizeY; y++) {
+            for (int z = 0; z < portrait.sizeZ; z++) {
+                for (int x = 0; x < portrait.sizeX; x++) {
+                    BlockState state = portrait.get(x, y, z);
+                    Item item = state.getBlock().asItem();
+                    if (!state.isAir() && item != Items.AIR) {
+                        items.merge(item, 1, Integer::sum);
+                    }
+                }
+            }
+        }
+        items.forEach((item, count) -> expected.put(BuiltInRegistries.ITEM.getKey(item).toString(), count));
+        for (CompoundTag nbt : portrait.blockEntities().values()) {
+            if (nbt == null || nbt.isEmpty()) {
+                continue;
+            }
+            NonNullList<ItemStack> container = NonNullList.withSize(256, ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), nbt), container);
+            for (ItemStack stack : container) {
+                if (!stack.isEmpty()) {
+                    sum(expected, stack);
+                }
+            }
+        }
+        return expected;
+    }
+
+    private static List<BlockPos> findWrecks(ServerLevel level, int cx, int cy, int cz, int r) {
+        List<BlockPos> out = new ArrayList<>();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = cy - r; y <= cy + r; y++) {
+            for (int z = cz - r; z <= cz + r; z++) {
+                for (int x = cx - r; x <= cx + r; x++) {
+                    if (level.getBlockState(pos.set(x, y, z)).is(ModBlocks.SHIP_WRECK.get())) {
+                        out.add(pos.immutable());
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static Map<String, Integer> collectAll(ServerLevel level, List<BlockPos> boxes, AABB area) {
+        Map<String, Integer> got = new TreeMap<>();
+        for (BlockPos pos : boxes) {
+            if (level.getBlockEntity(pos) instanceof ShipWreckBlockEntity wreck) {
+                for (int slot = 0; slot < wreck.getContainerSize(); slot++) {
+                    sum(got, wreck.getItem(slot));
+                }
+            }
+        }
+        for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, area)) {
+            sum(got, e.getItem());
+        }
+        return got;
+    }
+
+    private static void clearArea(ServerLevel level, int cx, int baseY, int cz, int r, int minY, int maxY) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = minY; y <= maxY; y++) {
+            for (int z = cz - r; z <= cz + r; z++) {
+                for (int x = cx - r; x <= cx + r; x++) {
+                    level.setBlock(pos.set(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        level.getEntitiesOfClass(ItemEntity.class, new AABB(cx - r - 8, minY, cz - r - 8, cx + r + 9, maxY + 1, cz + r + 9))
+                .forEach(ItemEntity::discard);
+    }
+
+    private static boolean hasSolidSupport(ServerLevel level, BlockPos pos) {
+        BlockState below = level.getBlockState(pos.below());
+        return !below.isAir() && below.getFluidState().isEmpty();
+    }
+
+    private static void testLiquidCrash(ServerLevel level, String label, BlockState liquid, int cx, int cz) {
+        int baseY = 90;
+        clearArea(level, cx, baseY, cz, 12, baseY - 6, baseY + 20);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = cz - 8; z <= cz + 8; z++) {
+            for (int x = cx - 8; x <= cx + 8; x++) {
+                level.setBlock(pos.set(x, baseY - 3, z), Blocks.STONE.defaultBlockState(), 2);
+                for (int y = baseY - 2; y <= baseY; y++) {
+                    level.setBlock(pos.set(x, y, z), liquid, 2);
+                }
+            }
+        }
+        ShipTestRocket.Built built = ShipTestRocket.build(level.registryAccess(), ShipTestRocket.preset(8000));
+        Map<String, Integer> expected = expectedItems(level, built.portrait());
+        RocketCrash.crashPortrait(level, built.portrait(), new Vec3(cx + 0.5, baseY + 1.0, cz + 0.5), 3.0, null);
+
+        List<BlockPos> boxes = findWrecks(level, cx, baseY, cz, 12);
+        boolean allFirm = !boxes.isEmpty();
+        boolean noneInLiquid = true;
+        for (BlockPos b : boxes) {
+            if (!hasSolidSupport(level, b)) {
+                allFirm = false;
+            }
+            if (!level.getFluidState(b).isEmpty() || level.getBlockState(b.above()).is(liquid.getBlock())) {
+                noneInLiquid = false;
+            }
+        }
+        AABB area = new AABB(cx - 16, baseY - 10, cz - 16, cx + 17, baseY + 20, cz + 17);
+        Map<String, Integer> got = collectAll(level, boxes, area);
+        SpaceHorizons.LOGGER.info("{}caso {}: caixas={} em {}, firme={}, foraLiquido={}, itens={}/{}", TAG, label, boxes.size(), boxes,
+                allFirm, noneInLiquid, total(got), total(expected));
+        check(label + ": caixas colocadas e nenhum item sumiu", !boxes.isEmpty() && got.equals(expected),
+                "caixas=" + boxes.size() + " firme=" + allFirm + " foraLiquido=" + noneInLiquid
+                        + " obtido=" + total(got) + " esperado=" + total(expected));
+    }
+
+    private static void testSlopeCrash(ServerLevel level, int cx, int cz) {
+        int baseY = 90;
+        clearArea(level, cx, baseY, cz, 12, baseY - 4, baseY + 20);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int z = cz - 8; z <= cz + 8; z++) {
+            for (int x = cx - 8; x <= cx + 8; x++) {
+                int h = baseY + Math.max(0, x - (cx - 4));
+                for (int y = baseY - 2; y <= h; y++) {
+                    level.setBlock(pos.set(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+                }
+            }
+        }
+        ShipTestRocket.Built built = ShipTestRocket.build(level.registryAccess(), ShipTestRocket.preset(8000));
+        Map<String, Integer> expected = expectedItems(level, built.portrait());
+        RocketCrash.crashPortrait(level, built.portrait(), new Vec3(cx + 0.5, baseY + 5.0, cz + 0.5), 3.0, null);
+
+        List<BlockPos> boxes = findWrecks(level, cx, baseY + 4, cz, 12);
+        boolean allSupported = !boxes.isEmpty();
+        for (BlockPos b : boxes) {
+            if (!hasSolidSupport(level, b)) {
+                allSupported = false;
+            }
+        }
+        AABB area = new AABB(cx - 16, baseY - 6, cz - 16, cx + 17, baseY + 24, cz + 17);
+        Map<String, Integer> got = collectAll(level, boxes, area);
+        SpaceHorizons.LOGGER.info("{}caso encosta: caixas={} em {}, apoiadas={}, itens={}/{}", TAG, boxes.size(), boxes, allSupported,
+                total(got), total(expected));
+        check("encosta: caixas colocadas e nenhum item sumiu", !boxes.isEmpty() && got.equals(expected),
+                "caixas=" + boxes.size() + " apoiadas=" + allSupported
+                        + " obtido=" + total(got) + " esperado=" + total(expected));
+    }
+
+    private static void testVoidCrash(ServerLevel level, int cx, int cz) {
+        int baseY = 90;
+        clearArea(level, cx, baseY, cz, 10, level.getMinY(), baseY + 20);
+        ShipTestRocket.Built built = ShipTestRocket.build(level.registryAccess(), ShipTestRocket.preset(8000));
+        Map<String, Integer> expected = expectedItems(level, built.portrait());
+        boolean noCrash = true;
+        try {
+            RocketCrash.crashPortrait(level, built.portrait(), new Vec3(cx + 0.5, baseY, cz + 0.5), 3.0, null);
+        } catch (RuntimeException e) {
+            noCrash = false;
+            SpaceHorizons.LOGGER.error(TAG + "caso vazio: exceção", e);
+        }
+        List<BlockPos> boxes = findWrecks(level, cx, baseY, cz, 12);
+        AABB area = new AABB(cx - 16, level.getMinY(), cz - 16, cx + 17, baseY + 20, cz + 17);
+        Map<String, Integer> got = collectAll(level, boxes, area);
+        SpaceHorizons.LOGGER.info("{}caso vazio: semExcecao={}, caixas={} em {}, itens={}/{}", TAG, noCrash, boxes.size(), boxes,
+                total(got), total(expected));
+        check("vazio: não trava nem quebra o servidor", noCrash && got.equals(expected),
+                "semExcecao=" + noCrash + " caixas=" + boxes.size() + " obtido=" + total(got) + " esperado=" + total(expected));
+    }
+
+    private static void testCrampedCrash(ServerLevel level, int cx, int cz) {
+        int baseY = 90;
+        clearArea(level, cx, baseY, cz, 10, baseY - 8, baseY + 20);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = baseY - 7; y <= baseY + 8; y++) {
+            for (int z = cz - 8; z <= cz + 8; z++) {
+                for (int x = cx - 8; x <= cx + 8; x++) {
+                    level.setBlock(pos.set(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+                }
+            }
+        }
+        level.setBlock(new BlockPos(cx, baseY + 1, cz), Blocks.AIR.defaultBlockState(), 2);
+        ShipTestRocket.Built built = ShipTestRocket.build(level.registryAccess(), ShipTestRocket.preset(8000));
+        Map<String, Integer> expected = expectedItems(level, built.portrait());
+        RocketCrash.crashPortrait(level, built.portrait(), new Vec3(cx + 0.5, baseY + 1.0, cz + 0.5), 3.0, null);
+
+        List<BlockPos> boxes = findWrecks(level, cx, baseY + 1, cz, 10);
+        AABB area = new AABB(cx - 16, baseY - 4, cz - 16, cx + 17, baseY + 20, cz + 17);
+        Map<String, Integer> got = collectAll(level, boxes, area);
+        SpaceHorizons.LOGGER.info("{}caso pouco espaço: caixas={} em {}, itens={}/{}", TAG, boxes.size(), boxes,
+                total(got), total(expected));
+        check("pouco espaço: cabe no espaço livre e nada some", boxes.size() == 1 && got.equals(expected),
+                "caixas=" + boxes.size() + " obtido=" + total(got) + " esperado=" + total(expected));
+    }
+
+    private static void testSaveReload(MinecraftServer server, ServerLevel level) {
+        if (big.boxes.isEmpty()) {
+            check("salvar/recarregar: há caixa para testar", false, "nenhuma");
+            return;
+        }
+        BlockPos pos = big.boxes.get(0);
+        if (!(level.getBlockEntity(pos) instanceof ShipWreckBlockEntity wreck)) {
+            check("salvar/recarregar: entidade da caixa presente", false, "null em " + pos);
+            return;
+        }
+        Map<String, Integer> before = new TreeMap<>();
+        for (int slot = 0; slot < wreck.getContainerSize(); slot++) {
+            sum(before, wreck.getItem(slot));
+        }
+        boolean saved = server.saveEverything(false, true, false);
+        CompoundTag tag = wreck.saveWithoutMetadata(level.registryAccess());
+        ShipWreckBlockEntity reloaded = new ShipWreckBlockEntity(pos, level.getBlockState(pos));
+        reloaded.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag));
+        Map<String, Integer> after = new TreeMap<>();
+        for (int slot = 0; slot < reloaded.getContainerSize(); slot++) {
+            sum(after, reloaded.getItem(slot));
+        }
+        SpaceHorizons.LOGGER.info("{}caso salvar/recarregar: saveEverything={}, antes={}, depois={}", TAG, saved, total(before), total(after));
+        check("salvar/recarregar: conteúdo da caixa preservado", saved && !before.isEmpty() && before.equals(after),
+                "saved=" + saved + " antes=" + total(before) + " depois=" + total(after));
     }
 }
