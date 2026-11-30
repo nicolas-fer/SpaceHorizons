@@ -16,6 +16,8 @@ Esforço relativo: P pequeno, M médio, G grande, GG muito grande.
 
 **Riscos e spike.** O risco é prometer um destino que a massa e o Δv da nave (`ShipSpecs.statsFor`) não alcançam, ou uma lei que deixa a altitude cair (o mesmo problema das tentativas de circularização de 28/10/2026). **Spike S7**, antes de ligar no servidor: num teste puro (sem Minecraft), a nave de voo de teste (`ShipBuilder`, órbita a 30.000, Δv 12,2 b/t) parte da Terra, o assistido aponta para a Lua e a trajetória entra na esfera da Lua com periastro acima do chão e combustível restante maior que zero. Critério de aprovação: 0 falhas em 3 relógios de partida (janela aberta, Lua no caminho, combustível no limite); se o Δv não chega, o painel recusa antes de queimar, e o teste prova a recusa. Sem S7, não há etapa 3a no jogo.
 
+**Resultado (F5, 30/11/2026):** passou (`docs/SPIKE_S7_ASSISTIDO.md`). Caminho escolhido: piloto puro em direção prógrada (`orbit.v().unit()`, sem `HorizontalBurn` na TLI) com recusa antes da queima quando falta Δv; a nave padrão de 8 tanques (`12,688 b/t`) é recusada (faltam `9,970 b/t` para `22,658 b/t`) e 32 tanques (`128.000 mB`, `40,342 b/t`) completam os 3 relógios.
+
 **Autoteste.** `shipassist` (`-PshOnly=shipassist`): piloto de teste no servidor, no estilo `shipflight`. Verifica modo ligado, proa dentro de 5° do alvo antes da queima, entrada na esfera, combustível não negativo, e que desligar o modo devolve o comando ao `ShipControlState` (acelerador parado se ninguém segura o manche).
 
 **Dependências.** Nenhuma das outras etapas. Escudos, hangar e dobra usam o mesmo estado de voo depois.
@@ -30,6 +32,8 @@ Esforço relativo: P pequeno, M médio, G grande, GG muito grande.
 
 **Riscos e spike.** Flood fill numa caixa de até 128×128×256 pode estourar o tick, e marcar o estaleiro como vácuo deixa jogadores sem sala sem ar no mesmo dia em que o bloco entrar. **Spike S8**: numa nave de teste oca, com um furo de um bloco, a sala não fica respirável; tapado o furo, fica; o tempo da varredura cabe num orçamento de lote igual ao do `ShipCensusScanner`. Critério: sala furada com pressão abaixo do mínimo respirável, sala fechada acima, varredura da nave de 64³ abaixo de 50 ms no tick de teste. Sem isso, a etapa fica no bloco e no teste puro, sem mudar `OxygenSetup`.
 
+**Resultado (F5, 30/11/2026):** passou (`docs/SPIKE_S8_AR.md`). Caminho escolhido: BFS direto sobre `ShipAirSpace` limitado à caixa do `ShipYard` (64³ em < 50 ms num tick, registrando em `PressurizedRooms` sem alterar `moonbase/room/`), com opção de fatiar por orçamento se houver caixas maiores (128×128×256).
+
 **Autoteste.** `shipair`: entrar na cabine fechada sem traje e não perder ar; quebrar uma janela e o ponto dos olhos deixar de ser `breathableAt`; repor o bloco e voltar a ser. Fora do casco, no piso do estaleiro, não é respirável.
 
 **Dependências.** Nenhuma. A eclusa da EVA (2c) precisa continuar abrindo para fora; o volume só observa o estado do bloco.
@@ -43,6 +47,8 @@ Esforço relativo: P pequeno, M médio, G grande, GG muito grande.
 **Como encaixa.** `PLANO_NAVES.md` seção 4.4: `SunlightMask` por face externa, ângulo entre a normal da face e a direção do sol (`SkyObserver` / `SunModel.directionInSpace`, atitude `ShipFlight` que o céu já usa em `SkyAttitude`). A dimensão continua com `has_skylight false` (D1/D8): não se liga o céu vanilla do estaleiro. A máscara escreve luz de céu só nas seções que têm janela, no servidor, e o cliente lê essa luz. `ShipWindowBlock` já é `TransparentBlock`; o censo já conta janelas. A nave de teste em `ShipBuilder` (faixa de janelas, janela no teto) serve de cenário.
 
 **Riscos e spike.** Luz de seção no Minecraft propaga e pode vazar para a célula vizinha do estaleiro ou custar relight da caixa inteira. **Spike S9**: uma janela, sol a 0° da normal, luz de céu maior que zero no bloco interno adjacente e zero a 16 blocos para dentro sem outras janelas; sol a 90° ou mais, luz zero; a célula ao lado (outra nave ou vazio do alocador) permanece em 0. Critério de aprovação: essas três leituras no servidor e no cliente, sem relight fora da caixa da nave. Se o mixin de luz não isolar a caixa, plano B: luz de bloco falsa nas posições internas da janela (não é `sky_light`, mas o jogador vê o ciclo). O spike diz qual caminho passou.
+
+**Resultado (F5, 30/11/2026):** passou pelo **plano B** (`docs/SPIKE_S9_LUZ.md`, `sunwindow` 12/0). Caminho A (`sky_light`) falhou porque `spacehorizons:shipyard` tem `hasSkyLight = false`; caminho B (`minecraft:light` na posição interna adjacente à `ship_window`, sem mixin novo) atendeu às leituras no servidor e no cliente.
 
 **Autoteste.** `shipsun`: cria a nave de voo, fixa atitude com o sol na proa, lê luz atrás da janela da proa e nas laterais; gira 180° e os valores trocam. Print pela janela com o chão claro.
 
