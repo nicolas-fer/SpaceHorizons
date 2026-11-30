@@ -94,9 +94,12 @@ public final class RingRenderer {
     private @Nullable MappableRingBuffer ubo;
     private final Matrix4f ringModel = new Matrix4f();
     private final Matrix4f ringMvp = new Matrix4f();
+    private final double[] normalSpace = new double[3];
+    private final double[] normalLocal = new double[3];
+    private final org.joml.Quaternionf ringRot = new org.joml.Quaternionf();
 
     public void draw(RenderTarget main, TextureTarget depth, Matrix4fc projection, Matrix4fc viewRotationMatrix,
-            Matrix4fc bodyModel, double planetRadius, double scale, float sunX, float sunY, float sunZ,
+            Matrix4fc bodyModel, SkyObserver observer, double planetRadius, double scale, float sunX, float sunY, float sunZ,
             float nightAmbient, float fade) {
         CompiledRenderPipeline pipeline = RenderSystem.getCompiledPipelineNullable(BodyPipelines.RING);
         Minecraft minecraft = Minecraft.getInstance();
@@ -104,10 +107,12 @@ public final class RingRenderer {
             return;
         }
         double clock = SpaceSun.clock(minecraft.level);
+        normalInSpace(clock, normalSpace);
+        observer.spaceToLocal(normalSpace[0], normalSpace[1], normalSpace[2], normalLocal);
+        ringRot.rotationTo(0.0F, 1.0F, 0.0F, (float) normalLocal[0], (float) normalLocal[1], (float) normalLocal[2]);
         ringModel.translation(bodyModel.m30(), bodyModel.m31(), bodyModel.m32())
                 .scale((float) scale)
-                .rotateY((float) fixedFrameAngle(clock))
-                .rotateX(TILT_RADIANS);
+                .rotate(ringRot);
         ringMvp.set(projection).mul(FrameBob.matrix()).mul(viewRotationMatrix).mul(ringModel);
         float scaledPlanetR = (float) (planetRadius * scale);
         LAST_VIEW_PROJECTION.set(projection).mul(FrameBob.matrix()).mul(viewRotationMatrix);

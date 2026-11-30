@@ -508,7 +508,7 @@ final class BodyRenderer {
         ubo.rotate();
 
         if (candidate.body() == SolarSystem.SATURN) {
-            ringRenderer.draw(main, depth, projection, camera.viewRotationMatrix, model,
+            ringRenderer.draw(main, depth, projection, camera.viewRotationMatrix, model, observer,
                     planet.radius(), scale, sunX, sunY, sunZ, NIGHT_AMBIENT, fade);
         }
 
