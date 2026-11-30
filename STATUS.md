@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 28/11/2026 (fim da fase F3: Planner e `RouteHazard`, `skydiscs` 20/0 em paralelo, `shipsee` C1 24/0, anel de longe `saturnring` 11/0, caixas de destroços com inventário, corte de motor sem piloto em 5 s, `PlanetMeshRenderer`, `shipseam` e decisões de 27/11).
+Última atualização: 30/11/2026 (início da fase F4: pendências da F3 e plano da fase 3 das naves).
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -11,6 +11,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
+| 🟡 | **Fase F4: pendências da F3 e plano da fase 3 das naves** | |
 | 🧪 | **F3 — Rodada de arte aplicada (`ship_wreck`, `rocket_decoupler` e coletor de hélio-3)** (`F3.M1.T20`, 28/11/2026): aplicadas as texturas finais escolhidas pelo usuário (`ship_wreck`, `rocket_decoupler` lado com pontas seguindo `rocket_fuel_tank_frame_end`, e coletor de hélio-3 lado, lado ligado e topo com fundo `machine_casing`). Em jogo: `shipwreck` **14/0** e `stages` **15/0**, sem erro de textura ou modelo no log. 🧪 porque as texturas novas não foram conferidas a olho em jogo. | `textures/block/ship_wreck.png`, `textures/block/rocket_decoupler_side.png`, `textures/block/helium3_collector_side.png`, `textures/block/helium3_collector_side_on.png`, `textures/block/helium3_collector_top.png` |
 | ✅ | **F3 — `Planner` e `RouteHazard`: tempo de voo do encontro escolhido e aviso de esfera** (`F3.M1.T1`, `F3.M1.T14`–`T17`, 27/11/2026): tempo de voo antes e depois da injeção usa o encontro do solver (`Arrival.ticksToEntry()`), `RouteHazard` detecta e recusa esfera de outro corpo no caminho (com origem real no ramo do Sol) e o painel exibe o aviso; `MissionDevtest` compara entrada na esfera com captura em todos os destinos. Placares: `paineldest` 88/0, `mercurytrip` 9/0, `mercuryland` 14/0 (depois da T17: 4/11 na 1ª rodada por carga e 14/0 na 2ª), `saturntrip` 19/0, `marsorbit` 9/0, `venustrip` 9/0, `jupitertrip` 11/0. JUnit `PlannerFlightTimeTest`: desvio antes da injeção 0% (era 11,97%), `firstHazard` 0,13 a 0,14 ms, `injectionDeltaV` ~30 ms com cache; `PlannerMarsIgualdadeTest` com os valores novos de `transferTicks` antes da injeção (`F3.M1.T18`). | `space/flight/Planner.java`, `space/flight/RouteHazard.java`, `docs/MERCURYLAND_TEMPO_20261126.md` |
 | ✅ | **F3 — Caixas de destroços com conteúdo de baús e máquinas** (`F3.M1.T2`, 27/11/2026): itens de baús e máquinas (`ContainerHelper.loadAllItems`) vão para as caixas `ship_wreck` (ou soltos até 64 pilhas); fluidos e energia se perdem. JUnit `RocketCrashItemsTest`; `shipwreck` **14/0** e `stages` **15/0**. | `rocket/RocketCrash.java`, `docs/PLANO_NAVES.md` |
@@ -84,11 +85,11 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 ## Próximos passos (em ordem)
 
-1. Decidir o item do `Planner` (ver Decisões em aberto).
-2. Conferir em jogo o que ficou da fase F2: heightmap em mundo salvo antes das tags, o que falta nas caixas de destroços e as oscilações da regressão (ver Pendências e riscos).
-3. Arte pendente, incluindo `ship_wreck`.
-4. Opcional da F5 que sobra: o trecho da história do sistema externo (precisa de texto do usuário).
-5. Além de Saturno e oceano de Europa (D8); Tier 3, fase 3 (inclui a luz do sol nas janelas da nave).
+1. Fase F4 (30/11/2026), pendências da F3: conferir as texturas novas em jogo (prints); medir a troca disco→esfera do anel de Saturno; repetir o shipsky ("Terra desenhada" sob carga); testar o PlanetHeightmapFix num chunk sem heightmap; caixas de destroços em casos difíceis (água, lava, encosta, vazio, sem espaço, salvar e recarregar).
+2. Plano da fase 3 das naves (Tier 3): dobra, escudos, hangar, luz do sol nas janelas (D8), ar selado, voo assistido. O plano sai em docs/PLANO_NAVES_FASE3.md (F4).
+3. Arte provisória: Saturno, anéis, Titã e Encélado.
+4. Opcional da F5: o trecho da história do sistema externo (precisa de texto do usuário).
+5. Além de Saturno e oceano de Europa (D8).
 
 ## Mapa geral
 
