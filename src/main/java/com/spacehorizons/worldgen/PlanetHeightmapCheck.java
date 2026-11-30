@@ -10,22 +10,22 @@ package com.spacehorizons.worldgen;
  *
  * <p>Comparar com o MOTION_BLOCKING não bastaria: antes da tag blocks_motion_in_heightmap ele estava errado junto.
  */
-final class PlanetHeightmapCheck {
+public final class PlanetHeightmapCheck {
     private PlanetHeightmapCheck() {}
 
     /** Y do bloco mais alto que o heightmap registra na coluna local. */
     @FunctionalInterface
-    interface Tops {
+    public interface Tops {
         int at(int localX, int localZ);
     }
 
     /** O bloco nesta posição local conta para o heightmap conferido? */
     @FunctionalInterface
-    interface Counts {
+    public interface Counts {
         boolean at(int localX, int y, int localZ);
     }
 
-    static boolean stale(Tops surface, Tops stored, Counts counts) {
+    public static boolean stale(Tops surface, Tops stored, Counts counts) {
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 int floor = stored.at(x, z);

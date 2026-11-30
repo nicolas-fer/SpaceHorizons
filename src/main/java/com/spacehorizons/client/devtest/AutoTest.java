@@ -224,6 +224,10 @@ public final class AutoTest {
             shipWreckScenario();
             return;
         }
+        if ("heightmapfix".equals(ONLY)) {
+            heightmapFixScenario();
+            return;
+        }
         if ("shipmany".equals(ONLY)) {
             shipManyScenario();
             return;
@@ -5065,6 +5069,18 @@ public final class AutoTest {
      * Batida de nave (D7): {@code -PshOnly=shipwreck}. Uma batida grande deixa caixas de destroços e uma pequena solta itens; as caixas
      * são abertas e quebradas, com o tempo do tick e prints do local. Roteiro e conferências em {@link ShipWreckDevtest}.
      */
+    private void heightmapFixScenario() {
+        cmd(20, "gamerule send_command_feedback false");
+        cmd(5, "gamemode creative");
+        cmd(5, "spacehorizons goto moon");
+        step(200, HeightmapFixDevtest::run);
+        step(20, mc -> {
+            HeightmapFixDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
     private void shipWreckScenario() {
         cmd(5, "gamerule send_command_feedback false");
         cmd(5, "gamerule show_advancement_messages false");
