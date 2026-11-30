@@ -113,7 +113,7 @@ Esforço relativo: P pequeno, M médio, G grande, GG muito grande.
 4. **O que o hangar aceita — decidida:** só foguetes (`RocketEntity`), dentro do limite de 64 de lado do retrato.
 5. **Assistido e o manche — decidida:** mexer no manche ou no acelerador desliga o voo assistido sozinho.
 6. **Escudo e calor de reentrada — decidida:** o escudo gasta carga no lugar do calor e do impacto, e com carga zero o pouso de hoje volta igual.
-7. **Início da fase 3 — decidida:** a fase 3 começa pelos spikes S7, S8 e S9 e pela etapa 3a (voo assistido).
+7. **Início da fase 3 — decidida:** a fase 3 começa pelos spikes S7, S8 e S9.
 
 ## Resumo
 
