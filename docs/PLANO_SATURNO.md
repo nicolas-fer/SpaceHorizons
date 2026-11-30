@@ -577,3 +577,13 @@ Placares (cubo): `saturntrip` **19/0**, `saturnring` **7/0**, `./gradlew test` v
   - **Oclusão atrás do disco (Júpiter, `r=6,0 px`)**: `frenteDentro=5`, `trasDentro=0` (metade de trás escondida pelo disco do planeta, metade da frente por cima).
 - **Troca disco ↔ esfera**: ambos usam `RingRenderer.normalInSpace` e o mesmo raio angular externo (`angular * 2,27`), com limiar em `BodyRenderer.SPHERE_MIN_ANGULAR_RADIUS = 0,012`. Em `saturnring`, a comparação de caixa na tela em Júpiter deu `bordaAndou=0 px`, `dAng=0,0000` (a transição ao vivo no limiar `0,012` não foi exercitada via `goto space` perto de Saturno porque a órbita de Saturno a `-38,7M` excede o limite `±20M` do mundo; em Titã `latlon 0 0` Saturno fica oculto pelas nuvens/horizonte).
 - **Verificação**: `saturnring` **11 passaram, 0 falharam**.
+
+### Limiar disco ↔ esfera (`0,012 rad`): contas e posição dentro do mundo (F4.M1.T2, 30/11/2026)
+
+- **Causa confirmada**: em `AutoTest.saturnRingScenario()`, `checkTransitionAtThreshold` hoje compara duas capturas paradas na visada de Júpiter (`bordaAndou=0 px`), sem cruzar `0,012 rad`.
+- **Contas do limiar**:
+  - Raio de Saturno (`Planets.SATURN.radius()`): `260.759` blocos.
+  - Distância do limiar (`260.759 / 0,012`): `21.729.916,67` blocos (~`21,73M`).
+  - Órbita de Saturno (`38.148.000`) e da Terra (`4.000.000`): a distância Terra–Saturno varia entre `34,15M` e `42,15M` blocos.
+  - Um ponto na direção Terra–Saturno a `21,73M` blocos de Saturno (lado voltado para a Terra) fica entre `12,42M` e `20,42M` blocos da origem (`SpaceDimension.insideWorldLimit`: `|x|,|z| <= 29.999.000`, `|y| <= 19.999.000`). Como a Terra gira em `24.000` ticks, `|y| = |sx + 20.000|` passa dentro do limite duas vezes por dia.
+- **Implementação**: adicionados `thresholdPoint`, `fittingThresholdClock` e `gotoThresholdCommand` em `SaturnRingDevtest.java`. A atualização de `AutoTest.saturnRingScenario()` (para ir até `1,02 * D` e `0,98 * D` com tick freeze) ficou pendente porque `AutoTest.java` está fora dos `touches` desta tarefa.
