@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 28/11/2026 (fim da fase F3: Planner e `RouteHazard`, `skydiscs` 20/0 em paralelo, `shipsee` C1 24/0, anel de longe `saturnring` 11/0, caixas de destroços com inventário, corte de motor sem piloto em 5 s, `PlanetMeshRenderer`, `shipseam` e decisões de 27/11).
+Última atualização: 30/11/2026 (fim da fase F4: pendências da F3 resolvidas e plano da fase 3 das naves com decisões do usuário).
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -11,6 +11,12 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
+| 🧪 | **F4 — Plano da fase 3 das naves (Tier 3)** (`F4.M1.T7`, 30/11/2026): plano completo das etapas 3a a 3f (voo assistido, ar selado, luz do sol nas janelas, escudos, hangar só para foguetes e dobra no sistema solar) e spikes S7 a S11; decisões do usuário registradas em 30/11/2026. | `docs/PLANO_NAVES_FASE3.md` |
+| 🧪 | **F4 — Prints das texturas novas em jogo (`blockshots`)** (`F4.M1.T6`, `F4.M1.T12`, 30/11/2026): autoteste `blockshots` (**13/0**) captura `ship_wreck`, `rocket_decoupler` e coletor de hélio-3 (ligado de verdade e sem GUI na frente; o chat ainda aparece no canto dos prints). Prints em `run-test/blockshots/screenshots/blockshots_front.png`, `run-test/blockshots/screenshots/blockshots_top45.png` e `run-test/blockshots/screenshots/blockshots_bottom.png` (usuário confere a olho depois). | `client/devtest/BlockShotsDevtest.java` |
+| ✅ | **F4 — `PlanetHeightmapFix` em chunk sem heightmap** (`F4.M1.T5`, 30/11/2026): autoteste `heightmapfix` (**4/0** em duas rodadas, na Lua — a Terra do cubo não tem rocha do mod na superfície) e `cubeworld` (**61/0**); o chunk não é descarregado para o disco (o teste dispara o `ChunkEvent.Load`). | `client/devtest/HeightmapFixDevtest.java`, `worldgen/PlanetHeightmapCheck.java` |
+| ✅ | **F4 — Caixas de destroços: casos difíceis e apoio fora da lava** (`F4.M1.T4`, `F4.M1.T10`, 30/11/2026): verificados água, lava, encosta, vazio, pouco espaço e `server.saveEverything` (`shipwreck` **20/0** na T4); na T10, `WreckSpots` e `RocketCrash` passaram a apoiar todas as caixas e recusar lava (trocando por basalto quando não há chão firme no raio), com JUnit `WreckSpotsTest` e `ShipWreckDevtest` atualizado. Não verificado: batida com piloto numa nave grande, descida de nave montada no estaleiro terminando em batida, zona fantasma/borda do mundo, dois clientes e fechamento/reabertura completa do mundo. | `rocket/RocketCrash.java`, `rocket/wreck/WreckSpots.java`, `docs/PLANO_NAVES.md` |
+| ✅ | **F4 — `shipsky`: "Terra desenhada" sob carga** (`F4.M1.T3`, `F4.M1.T11`, `F4.M1.T14`, 30/11/2026): diagnosticado que a espera fixa de 10 ticks falhava sob carga quando nenhum quadro desenhava a Terra na janela; `ShipSkyDevtest` passou a aguardar ao menos 2 quadros novos com a Terra desenhada (`diagReadyAfterDraw(2)`). `shipsky` **59/0** em 3 rodadas na T3 e em 2 rodadas isoladas + paralelo com `shipflight` (30/0) na T14. | `client/devtest/ShipSkyDevtest.java`, `docs/SHIPSKY_20261130.md` |
+| ✅ | **F4 — Anel de Saturno: troca disco→esfera alinhada** (`F4.M1.T2`, `F4.M1.T13`, `F4.M1.T15`, `F4.M1.T16`, 30/11/2026): corrigido o referencial de `RingRenderer` e `PlanetDisc` (`observer.spaceToLocal`, `camera.viewRotationMatrix`). No limiar `0,012 rad`, `bordaAndou=1 px` (`<= 4 px`) e `dAng=0,0011 rad`; Terra e Júpiter verificados. Depois da F4.M1.T16, `saturnring` **13/0** em duas rodadas, `saturntrip` **19/0**, `skydiscs` **20/0**, `saturnmoon` **9/0** e `titanland` **6/0**. | `client/space/RingRenderer.java`, `client/space/PlanetDisc.java`, `docs/PLANO_SATURNO.md` |
 | 🧪 | **F3 — Rodada de arte aplicada (`ship_wreck`, `rocket_decoupler` e coletor de hélio-3)** (`F3.M1.T20`, 28/11/2026): aplicadas as texturas finais escolhidas pelo usuário (`ship_wreck`, `rocket_decoupler` lado com pontas seguindo `rocket_fuel_tank_frame_end`, e coletor de hélio-3 lado, lado ligado e topo com fundo `machine_casing`). Em jogo: `shipwreck` **14/0** e `stages` **15/0**, sem erro de textura ou modelo no log. 🧪 porque as texturas novas não foram conferidas a olho em jogo. | `textures/block/ship_wreck.png`, `textures/block/rocket_decoupler_side.png`, `textures/block/helium3_collector_side.png`, `textures/block/helium3_collector_side_on.png`, `textures/block/helium3_collector_top.png` |
 | ✅ | **F3 — `Planner` e `RouteHazard`: tempo de voo do encontro escolhido e aviso de esfera** (`F3.M1.T1`, `F3.M1.T14`–`T17`, 27/11/2026): tempo de voo antes e depois da injeção usa o encontro do solver (`Arrival.ticksToEntry()`), `RouteHazard` detecta e recusa esfera de outro corpo no caminho (com origem real no ramo do Sol) e o painel exibe o aviso; `MissionDevtest` compara entrada na esfera com captura em todos os destinos. Placares: `paineldest` 88/0, `mercurytrip` 9/0, `mercuryland` 14/0 (depois da T17: 4/11 na 1ª rodada por carga e 14/0 na 2ª), `saturntrip` 19/0, `marsorbit` 9/0, `venustrip` 9/0, `jupitertrip` 11/0. JUnit `PlannerFlightTimeTest`: desvio antes da injeção 0% (era 11,97%), `firstHazard` 0,13 a 0,14 ms, `injectionDeltaV` ~30 ms com cache; `PlannerMarsIgualdadeTest` com os valores novos de `transferTicks` antes da injeção (`F3.M1.T18`). | `space/flight/Planner.java`, `space/flight/RouteHazard.java`, `docs/MERCURYLAND_TEMPO_20261126.md` |
 | ✅ | **F3 — Caixas de destroços com conteúdo de baús e máquinas** (`F3.M1.T2`, 27/11/2026): itens de baús e máquinas (`ContainerHelper.loadAllItems`) vão para as caixas `ship_wreck` (ou soltos até 64 pilhas); fluidos e energia se perdem. JUnit `RocketCrashItemsTest`; `shipwreck` **14/0** e `stages` **15/0**. | `rocket/RocketCrash.java`, `docs/PLANO_NAVES.md` |
@@ -84,11 +90,10 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 ## Próximos passos (em ordem)
 
-1. Decidir o item do `Planner` (ver Decisões em aberto).
-2. Conferir em jogo o que ficou da fase F2: heightmap em mundo salvo antes das tags, o que falta nas caixas de destroços e as oscilações da regressão (ver Pendências e riscos).
-3. Arte pendente, incluindo `ship_wreck`.
-4. Opcional da F5 que sobra: o trecho da história do sistema externo (precisa de texto do usuário).
-5. Além de Saturno e oceano de Europa (D8); Tier 3, fase 3 (inclui a luz do sol nas janelas da nave).
+1. Spikes S7, S8 e S9 da fase 3 das naves (`docs/PLANO_NAVES_FASE3.md`).
+2. Arte provisória: Saturno, anéis, Titã e Encélado.
+3. Opcional da F5: o trecho da história do sistema externo (precisa de texto do usuário).
+4. Além de Saturno e oceano de Europa (D8).
 
 ## Mapa geral
 
@@ -141,7 +146,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | ✅ | 2f | Âncora completa (22/10/2026) |
 | ✅ | 2e | Convés andável na nave real: rede e 2 clientes, embarque automático, subida e descida em pé, porta, baú e assento em movimento (26/10/2026) |
 | ✅ | 2g | Trocas sem costura: convés, assento, âncora, pouso e decolagem sem salto (27/10/2026) |
-| ⬜ | 3 | Dobra, escudos, hangar, luz do sol (nas janelas da nave, D8), ar selado; voo assistido estilo No Man's Sky |
+| ⬜ | 3 | Dobra no sistema solar, escudos, hangar (só foguetes), luz do sol (nas janelas da nave, D8), ar selado, voo assistido (`docs/PLANO_NAVES_FASE3.md` — plano pronto, decisões tomadas em 30/11/2026) |
 
 ### Tier 4: dobra e sistemas procedurais
 
@@ -199,20 +204,20 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 - **Janela Terra→Saturno (24/11/2026)**: a primeira janela Terra→Saturno só abre perto do relógio 205.000 (o `saturntrip` começa ali; `SATURN_PSI_MIN` 258, `MAX` 271).
 - **`TravelMath.facingPoint` nos satélites (26/11/2026) — resolvido na fase F2**: usa as poses reais no relógio dado (`skydiscs` 20/0, `moonsland` 28/0; `TravelMathTest` atualizado). A versão sem relógio usa o relógio 0 e, fora da Lua e dos planetas, só vale perto dele; `goto europa` e `goto ganymede` sem coordenadas sem verificação própria em jogo.
 - **Anéis de Saturno de perto (26/11/2026)**: atrás do limbo, outro lado do plano e sombra foram conferidos na fase F2. Não verificado: preset diferente de `cube`, calota atrasada durante manobra rápida e orientação do disco de longe; o print `st_12_rings_close_lit` não mostra anel.
-- **Heightmap em chunks antigos (26/11/2026)**: o `PlanetHeightmapFix` agora confere todas as colunas do chunk (JUnit `PlanetHeightmapCheckTest`); `PlanetHeightmapFix` não foi testado num mundo salvo antes das tags.
+- **Heightmap em chunks antigos (30/11/2026)**: o `PlanetHeightmapFix` agora confere todas as colunas do chunk (JUnit `PlanetHeightmapCheckTest`) e tem o autoteste `heightmapfix` (**4/0** em duas rodadas, na Lua — a Terra do cubo não tem rocha do mod na superfície) e `cubeworld` (**61/0**); o chunk não é descarregado para o disco (o teste dispara o `ChunkEvent.Load`).
 - **`mercuryland` e o `Planner` (26/11/2026)**: o teste foi ajustado (`mercuryland` 14/0 na regressão F2), mas o `Planner` não mudou (ver as linhas novas abaixo e Decisões em aberto). A causa do toque a 1,21 b/t não foi reproduzida; o `mercuryland` passar não prova que as duas perdas não voltam. A conferência da entrada na esfera em ±1% só vale para Mercúrio.
 - **Placar dos autotestes (26/11/2026) — resolvido na fase F2**: o `runClientTest<Trecho>` imprime o placar e falha com verificação falhada ou sem nenhuma verificação.
 - **Arte provisória pendente (24/11/2026)**: Saturno, anéis, Titã e Encélado (ver `docs/SATURNO_IDS.md`); soma ao pedido de arte.
-- **Texturas novas da rodada de arte (28/11/2026)**: conferir a olho em jogo as texturas aplicadas em `F3.M1.T20` (`ship_wreck`, `rocket_decoupler` e coletor de hélio-3).
+- **Texturas novas da rodada de arte (28/11/2026)**: conferir a olho em jogo os prints gerados pelo `blockshots` (`run-test/blockshots/screenshots/blockshots_front.png`, `blockshots_top45.png`, `blockshots_bottom.png`) para `ship_wreck`, `rocket_decoupler` e coletor de hélio-3.
 - **LOD próprio no cubecross (26/11/2026)**: o erro `Buffer source must not be empty` foi corrigido em código (`LodBandGuard`, JUnit) e não apareceu em `cubeworld` e `cubecross` na regressão F2; o caso que o disparou não foi reproduzido em jogo.
 - **`shipsee` C1 (24/11/2026) — resolvido**: posição segurada por 3 s em `ShipView` e erro do centro de 30 px; `shipsee` **24/0** na regressão.
 - **Não testado**: servidor dedicado, dois jogadores reais, reabrir o mundo com nave em voo.
 - **`goto space` perto de Júpiter (fase F2)**: `goto space`, voo livre e piloto automático perto de Júpiter e das luas dele são recusados quando \|y\| passa de 19.999.000 (`SpaceDimension.HEIGHT_LIMIT`).
 - **Planner (Mercúrio e rotas) — resolvido na F3 (27/11/2026)**: tempo de voo usa o encontro do solver e `RouteHazard` avisa/recusa esfera no caminho.
-- **Anel de Saturno de longe — resolvido na F3 (27/11/2026)**: `PlanetDisc` usa `RingRenderer.normalInSpace` (`saturnring` 11/0). Não verificado: troca disco→esfera do anel de Saturno sem medida real (o `goto` perto de Saturno passa do limite de `y`, `±20M` do mundo).
+- **Anel de Saturno de longe — resolvido na F3/F4 (30/11/2026)**: `PlanetDisc` e `RingRenderer` alinhados ao mesmo referencial (`observer.spaceToLocal` e `camera.viewRotationMatrix`), com troca disco→esfera medida no limiar `0,012 rad` (`bordaAndou=1 px`, `dAng=0,0011 rad`). As verificações do anel visto da Terra ficaram mais folgadas (`flatTol` 5,0/span em vez de 3,5/span; `dFlat` medido 0,1813) e a de oclusão só roda com raio do planeta >= 7,5 px, então não roda na Terra (6,5 px); ver `docs/PLANO_SATURNO.md`.
 - **`PlanetMeshRenderer` — resolvido na F3 (27/11/2026)**: usa `LodBandGuard` por mundo (JUnit; `cubeworld` 61/0, `cubecross` 65/0, `pilotsky` 16/0).
-- **Nave (fase F2/F3)**: sem piloto o motor agora corta em 5 s (resolvido na F3, JUnit); comando dado durante o job da troca se perde; o piloto de teste do `shipdescent` agora usa o topo com folhas em ±48 blocos em x e ±16 em z, e pode superestimar o chão e descer esse trecho devagar; `shipsky` deu 57/1 com "Terra desenhada: não foi desenhada" sob carga, não repetido.
-- **Caixas de destroços (D7)**: conteúdo de baús e máquinas agora vai para as caixas (resolvido na F3, JUnit; fluidos e energia se perdem). Não verificado: batida sobre água, lava, encosta ou vazio; falta de espaço para as caixas; batida com piloto numa nave grande; descida de nave montada no estaleiro terminando em batida; zona fantasma e borda do mundo; caixas depois de salvar e recarregar; dois clientes.
+- **Nave (fase F2/F3/F4)**: sem piloto o motor agora corta em 5 s (resolvido na F3, JUnit); comando dado durante o job da troca se perde; o piloto de teste do `shipdescent` agora usa o topo com folhas em ±48 blocos em x e ±16 em z, e pode superestimar o chão e descer esse trecho devagar; `shipsky` ("Terra desenhada: não foi desenhada") resolvido na F4 (`59/0` isolado e em paralelo com `shipflight`).
+- **Caixas de destroços (D7)**: conteúdo de baús e máquinas vai para as caixas, que agora ficam sempre apoiadas e fora da lava (`shipwreck` **20/0** na F4.M1.T4 + `WreckSpotsTest` na F4.M1.T10; água, lava, encosta, vazio, pouco espaço e `server.saveEverything` verificados). Não verificado: batida com piloto numa nave grande; descida de nave montada no estaleiro terminando em batida; zona fantasma e borda do mundo; dois clientes; fechamento e reabertura completa do mundo.
 - **Piloto de teste**: a proteção contra Vênus nunca disparou em jogo com o código final.
 - **Oscilações da regressão F2 — resolvidas na F3 (27/11/2026)**: `skydiscs` congelando ticks na captura (`20/0` em 3 rodadas paralelas); `shipseam` "entrar pisando" descontando velocidade do par seguinte (impulso do `jump`, sem placar em jogo após `T5`); `shipsee` C1 usando `diffLargest` (`24/0` 3x seguidas).
 - **Não verificado na regressão F2**: os trechos fora dos 28 não foram rodados, os prints não foram conferidos a olho e a carga da máquina não foi medida.
@@ -234,6 +239,18 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | | Decisão | Onde |
 |---|---|---|
 | Cubo D9 | Sem efeito desde a L4 (08/11/2026): o DH saiu do mod; o alcance perto das arestas agora é o da faixa de LOD própria | `docs/PLANO_CUBO_ESFERA.md` |
+
+### Decididas pelo usuário em 30/11/2026
+
+| | Decisão tomada | Onde |
+|---|---|---|
+| Dobra (fase 3) | Salto só entre corpos do sistema solar; sistemas procedurais no Tier 4 | `docs/PLANO_NAVES_FASE3.md` |
+| Estaleiro (3b) | Estaleiro vira vácuo e só a bolha fechada com suporte de vida respira | `docs/PLANO_NAVES_FASE3.md` |
+| Luz do sol (3c) | Aceito o plano B (luz de bloco nas janelas) se o spike S9 não isolar a luz de céu | `docs/PLANO_NAVES_FASE3.md` |
+| Hangar (3e) | Hangar só para foguetes (`RocketEntity`, até 64 de lado) | `docs/PLANO_NAVES_FASE3.md` |
+| Voo assistido (3a) | Mexer no manche ou no acelerador desliga o voo assistido | `docs/PLANO_NAVES_FASE3.md` |
+| Escudos (3d) | Escudo gasta carga no lugar do calor e do impacto; com carga zero o pouso de hoje volta igual | `docs/PLANO_NAVES_FASE3.md` |
+| Início da fase 3 | A fase 3 começa pelos spikes S7, S8 e S9 | `docs/PLANO_NAVES_FASE3.md` |
 
 ### Decididas pelo usuário em 27/11/2026
 
@@ -323,6 +340,8 @@ conhecida, falha também no commit anterior ao merge). Um trecho sozinho, na sua
 | `docs/DESIGN_FOGUETE.md` | Física e contratos do foguete, reentrada, multiblocos |
 | `docs/MISSAO_LUA.md` | Missão Terra → Lua → Terra com orçamento de Δv |
 | `docs/PLANO_NAVES.md` | Naves andáveis: arquitetura, fases e resultados |
+| `docs/PLANO_NAVES_FASE3.md` | Plano da fase 3 das naves (Tier 3): voo assistido, ar selado, luz do sol, escudos, hangar, dobra no sistema solar, spikes S7 a S11 e decisões |
+| `docs/SHIPSKY_20261130.md` | Investigação de "Terra desenhada: não foi desenhada" no `shipsky` e correção para 59/0 |
 | `docs/PLANO_NAVE_ATMOSFERA.md` | Andar na nave dentro do planeta (estudo e plano) |
 | `docs/PLANO_LOD_PLANETA.md` | LODs do planeta inteiro |
 | `docs/TEXTURAS_CONECTADAS.md` | Texturas conectadas (vidro, tanques) |

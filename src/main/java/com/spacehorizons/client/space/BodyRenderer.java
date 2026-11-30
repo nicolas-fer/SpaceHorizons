@@ -393,8 +393,9 @@ final class BodyRenderer {
             double[] lit = new double[3];
             observer.sunFor(planet, lit);
             Vector3f litView = camera.viewRotationMatrix.transformDirection(new Vector3f((float) lit[0], (float) lit[1], (float) lit[2]));
-            PlanetDisc.draw(main, planet, new double[] {center.x, center.y, center.z}, new double[] {litView.x, litView.y, litView.z},
-                    angular, cache.meanColor(planet.planet()), (float) fade);
+            PlanetDisc.draw(main, planet, observer, camera.viewRotationMatrix,
+                    new double[] {center.x, center.y, center.z}, new double[] {litView.x, litView.y, litView.z}, angular,
+                    cache.meanColor(planet.planet()), (float) fade);
         }
     }
 
@@ -508,7 +509,7 @@ final class BodyRenderer {
         ubo.rotate();
 
         if (candidate.body() == SolarSystem.SATURN) {
-            ringRenderer.draw(main, depth, projection, camera.viewRotationMatrix, model,
+            ringRenderer.draw(main, depth, projection, camera.viewRotationMatrix, model, observer,
                     planet.radius(), scale, sunX, sunY, sunZ, NIGHT_AMBIENT, fade);
         }
 

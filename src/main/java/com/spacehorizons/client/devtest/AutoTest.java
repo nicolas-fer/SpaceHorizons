@@ -224,6 +224,14 @@ public final class AutoTest {
             shipWreckScenario();
             return;
         }
+        if ("blockshots".equals(ONLY)) {
+            blockShotsScenario();
+            return;
+        }
+        if ("heightmapfix".equals(ONLY)) {
+            heightmapFixScenario();
+            return;
+        }
         if ("shipmany".equals(ONLY)) {
             shipManyScenario();
             return;
@@ -5061,6 +5069,46 @@ public final class AutoTest {
         });
     }
 
+    /** Verifica o heightmap na Lua após a correção. */
+    private void heightmapFixScenario() {
+        cmd(20, "gamerule send_command_feedback false");
+        cmd(5, "gamemode creative");
+        cmd(5, "spacehorizons goto moon");
+        step(200, HeightmapFixDevtest::run);
+        step(20, mc -> {
+            HeightmapFixDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void blockShotsScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(20, BlockShotsDevtest::setup);
+        step(5, BlockShotsDevtest::prepareForShots);
+        step(20, mc -> BlockShotsDevtest.lookAndGrab(mc, 0.0, 0.2, 4.0, null));
+        step(18, BlockShotsDevtest::ensureCollectorLit);
+        step(2, mc -> BlockShotsDevtest.lookAndGrab(mc, 0.0, 0.2, 4.0, BlockShotsDevtest.SHOT_FRONT));
+        step(10, mc -> BlockShotsDevtest.lookAndGrab(mc, 0.0, 2.8, 2.8, null));
+        step(18, BlockShotsDevtest::ensureCollectorLit);
+        step(2, mc -> BlockShotsDevtest.lookAndGrab(mc, 0.0, 2.8, 2.8, BlockShotsDevtest.SHOT_TOP45));
+        step(10, mc -> BlockShotsDevtest.lookAndGrab(mc, 0.0, -2.5, 3.0, null));
+        step(18, BlockShotsDevtest::ensureCollectorLit);
+        step(2, mc -> BlockShotsDevtest.lookAndGrab(mc, 0.0, -2.5, 3.0, BlockShotsDevtest.SHOT_BOTTOM));
+        step(5, BlockShotsDevtest::restoreGui);
+        step(10, BlockShotsDevtest::verifyOutputs);
+        cmd(5, "gamerule send_command_feedback true");
+        cmd(5, "gamerule show_advancement_messages true");
+        step(10, mc -> {
+            BlockShotsDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
     /**
      * Batida de nave (D7): {@code -PshOnly=shipwreck}. Uma batida grande deixa caixas de destroços e uma pequena solta itens; as caixas
      * são abertas e quebradas, com o tempo do tick e prints do local. Roteiro e conferências em {@link ShipWreckDevtest}.
@@ -5874,25 +5922,25 @@ public final class AutoTest {
             String tag = type == net.minecraft.client.CameraType.FIRST_PERSON ? "1P" : "3P";
             step(20, mc -> mc.options.setCameraType(type));
             step(20, mc -> ShipSkyDevtest.aimAtEarth(mc, 0f));
-            step(10, mc -> ShipSkyDevtest.measure(mc, tag + " órbita giro 0"));
+            measureEarthAfterDraw(tag + " órbita giro 0", 10);
             for (float off : new float[] {20f, 40f}) {
                 step(20, mc -> ShipSkyDevtest.aimAtEarth(mc, off));
-                step(10, mc -> ShipSkyDevtest.measure(mc, tag + " órbita giro yaw +" + (int) off));
+                measureEarthAfterDraw(tag + " órbita giro yaw +" + (int) off, 10);
             }
             step(10, mc -> {
                 ShipSkyDevtest.aimAtEarth(mc, 0f);
                 mc.player.setXRot(mc.player.getXRot() + 15f);
             });
-            step(10, mc -> ShipSkyDevtest.measure(mc, tag + " órbita giro pitch +15"));
+            measureEarthAfterDraw(tag + " órbita giro pitch +15", 10);
             // paralaxe: anda de lado (o olhar não gira) com o limbo da Terra no centro da tela; a cada tick o desvio entre a vista dos corpos
             // (Terra, Lua) e a do estágio do vanilla (estrelas, halo) tem de ser nulo, e o disco fica onde o olhar real manda
             step(20, ShipSkyDevtest::aimAtLimb);
             step(1, mc -> ShipSkyDevtest.startWalk(mc, true, false));
             tickerStep(0, mc -> ShipSkyDevtest.walked(mc, 14));
-            step(40, mc -> ShipSkyDevtest.measure(mc, tag + " órbita andou de lado"));
+            measureEarthAfterDraw(tag + " órbita andou de lado", 40);
             step(1, mc -> ShipSkyDevtest.startWalk(mc, false, true));
             tickerStep(0, mc -> ShipSkyDevtest.walked(mc, 14));
-            step(40, mc -> ShipSkyDevtest.measure(mc, tag + " órbita voltou de lado"));
+            measureEarthAfterDraw(tag + " órbita voltou de lado", 40);
             // giro contínuo do olhar (o bug do vídeo: a camada do halo atrasada durante o giro), medido a cada quadro
             step(20, ShipSkyDevtest::aimAtLimb);
             step(1, ShipSkyDevtest::startSpin);
@@ -5910,6 +5958,12 @@ public final class AutoTest {
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
+    }
+
+    private void measureEarthAfterDraw(String label, int minTicks) {
+        step(0, mc -> ShipSkyDevtest.markDrawBase());
+        tickerStep(minTicks, waitUntil(label + ": Terra desenhada", 200, mc -> ShipSkyDevtest.diagReadyAfterDraw(2)));
+        step(0, mc -> ShipSkyDevtest.measure(mc, label));
     }
 
     private void shipDeckScenario() {
@@ -8557,19 +8611,40 @@ public final class AutoTest {
             SaturnRingDevtest.checkNearest(mc, SolarSystem.JUPITER);
         });
         saturnRingView("jupiter");
-        // Troca disco -> esfera no limiar angular = 0.012 (Saturno a -38,7M excede o limite +-20M do goto space, então medimos na visada de Júpiter)
+        // Troca disco -> esfera no limiar angular = 0.012 (1,02*D -> disco, 0,98*D -> esfera)
+        step(5, mc -> {
+            long clock = SaturnRingDevtest.fittingThresholdClock(mc);
+            if (clock >= 0) {
+                mc.player.connection.sendCommand("time set " + clock);
+            }
+        });
+        step(40, mc -> mc.player.connection.sendCommand(SaturnRingDevtest.gotoThresholdCommand(mc, 1.02)));
+        step(100, mc -> logSpace(mc, "saturnring limiar disco"));
+        cmd(2, "tick freeze");
         step(20, mc -> {
             SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
             com.spacehorizons.client.space.PlanetDisc.setRingMarker(true);
             com.spacehorizons.client.space.RingRenderer.setMarker(true);
         });
-        step(4, mc -> {
+        step(8, mc -> {
             SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
             ShipSeeDevtest.capture(mc);
         });
         tickerStep(0, mc -> ShipSeeDevtest.captured());
-        step(1, mc -> seeBase = ShipSeeDevtest.take());
-        step(4, mc -> {
+        step(1, mc -> {
+            seeBase = ShipSeeDevtest.take();
+            SaturnRingDevtest.logThresholdCapture(mc, "disco", seeBase);
+        });
+        cmd(2, "tick unfreeze");
+        step(40, mc -> mc.player.connection.sendCommand(SaturnRingDevtest.gotoThresholdCommand(mc, 0.98)));
+        step(100, mc -> logSpace(mc, "saturnring limiar esfera"));
+        cmd(2, "tick freeze");
+        step(20, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            com.spacehorizons.client.space.PlanetDisc.setRingMarker(true);
+            com.spacehorizons.client.space.RingRenderer.setMarker(true);
+        });
+        step(8, mc -> {
             SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
             ShipSeeDevtest.capture(mc);
         });
@@ -8577,8 +8652,11 @@ public final class AutoTest {
         step(1, mc -> {
             com.spacehorizons.client.space.PlanetDisc.setRingMarker(false);
             com.spacehorizons.client.space.RingRenderer.setMarker(false);
-            SaturnRingDevtest.checkTransitionAtThreshold(seeBase, ShipSeeDevtest.take());
+            ShipSeeDevtest.Frame above = ShipSeeDevtest.take();
+            SaturnRingDevtest.logThresholdCapture(mc, "esfera", above);
+            SaturnRingDevtest.checkTransitionAtThreshold(seeBase, above);
         });
+        cmd(2, "tick unfreeze");
         // 3. De Titã (Saturno grande no céu com anéis, modo esfera + custo por quadro)
         cmd(100, "spacehorizons goto titan latlon 0 0");
         step(100, mc -> logSpace(mc, "saturnring titan"));

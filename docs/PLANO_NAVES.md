@@ -712,8 +712,13 @@ pedregulho, vidro, tochas e grama curta em volta do impacto:
 
 Nenhuma falha apareceu na regra nem no bloco; nada mudou no código do jogo nesta parte.
 
-**Não verificado**: batida sobre água, lava, encosta ou vazio (com o chão mais fundo que a altura do veículo as caixas podem ficar no ar; água e
-lava contam como substituíveis); falta de espaço para as caixas (o resto cai solto, coberto só pela leitura do código); batida com piloto numa
-nave grande; descida de nave montada no estaleiro terminando em batida; zona fantasma e borda do mundo; as caixas depois de salvar e recarregar
-o mundo; dois clientes. No voo B o relatório do autoteste contou no chão só 1 dos itens soltos (o piloto cai ao lado e pode tê-los recolhido;
+**Casos difíceis verificados em jogo** (`ShipWreckDevtest`, `shipwreck` no preset `cube`):
+- **Água e lava**: água pode ser substituída pela caixa apoiada no fundo firme; lava é recusada por `RocketCrash.takesWreck`. Sem chão firme fora da lava no raio de `WreckSpots`, a caixa fica sobre a lava trocando o bloco de lava logo abaixo por basalto; nenhuma caixa fica dentro de lava e nenhum item some.
+- **Encosta**: `WreckSpots.find` desce cada caixa até o primeiro apoio firme (ou outra caixa já colocada) dentro de `maxDrop`; se passar do limite, procura outra coluna. Todas as caixas ficam apoiadas e nenhum item some.
+- **Vazio** (sem chão até `getMinY()`): não trava nem quebra o servidor; sem chão nem lava no raio de busca, `RocketCrash` mantém o fallback de `WreckSpots` no ponto de impacto, criando as caixas no ar e preservando todos os itens.
+- **Pouco espaço** (cercado de pedra no raio completo, apenas 1 bloco livre): `WreckSpots` coloca 1 caixa no espaço livre e o restante cai como `ItemEntity` solto; nada some (58.664/58.664).
+- **Salvar e recarregar**: `server.saveEverything` + serialização/desserialização NBT da `ShipWreckBlockEntity` preserva todo o conteúdo (1.731/1.731 itens). (Não foi feito fechamento/reabertura completa do mundo no autoteste.)
+
+**Não verificado**: batida com piloto numa
+nave grande; descida de nave montada no estaleiro terminando em batida; zona fantasma e borda do mundo; dois clientes; fechamento e reabertura completa do mundo. No voo B o relatório do autoteste contou no chão só 1 dos itens soltos (o piloto cai ao lado e pode tê-los recolhido;
 não conferido).

@@ -577,3 +577,29 @@ Placares (cubo): `saturntrip` **19/0**, `saturnring` **7/0**, `./gradlew test` v
   - **Oclusão atrás do disco (Júpiter, `r=6,0 px`)**: `frenteDentro=5`, `trasDentro=0` (metade de trás escondida pelo disco do planeta, metade da frente por cima).
 - **Troca disco ↔ esfera**: ambos usam `RingRenderer.normalInSpace` e o mesmo raio angular externo (`angular * 2,27`), com limiar em `BodyRenderer.SPHERE_MIN_ANGULAR_RADIUS = 0,012`. Em `saturnring`, a comparação de caixa na tela em Júpiter deu `bordaAndou=0 px`, `dAng=0,0000` (a transição ao vivo no limiar `0,012` não foi exercitada via `goto space` perto de Saturno porque a órbita de Saturno a `-38,7M` excede o limite `±20M` do mundo; em Titã `latlon 0 0` Saturno fica oculto pelas nuvens/horizonte).
 - **Verificação**: `saturnring` **11 passaram, 0 falharam**.
+
+### Limiar disco ↔ esfera (`0,012 rad`): contas e posição dentro do mundo (F4.M1.T2, 30/11/2026)
+
+- **Causa confirmada**: em `AutoTest.saturnRingScenario()`, `checkTransitionAtThreshold` hoje compara duas capturas paradas na visada de Júpiter (`bordaAndou=0 px`), sem cruzar `0,012 rad`.
+- **Contas do limiar**:
+  - Raio de Saturno (`Planets.SATURN.radius()`): `260.759` blocos.
+  - Distância do limiar (`260.759 / 0,012`): `21.729.916,67` blocos (~`21,73M`).
+  - Órbita de Saturno (`38.148.000`) e da Terra (`4.000.000`): a distância Terra–Saturno varia entre `34,15M` e `42,15M` blocos.
+  - Um ponto na direção Terra–Saturno a `21,73M` blocos de Saturno (lado voltado para a Terra) fica entre `12,42M` e `20,42M` blocos da origem (`SpaceDimension.insideWorldLimit`: `|x|,|z| <= 29.999.000`, `|y| <= 19.999.000`). Como a Terra gira em `24.000` ticks, `|y| = |sx + 20.000|` passa dentro do limite duas vezes por dia.
+- **Implementação**: adicionados `thresholdPoint`, `fittingThresholdClock` e `gotoThresholdCommand` em `SaturnRingDevtest.java` (F4.M1.T2) e ligados em `AutoTest.saturnRingScenario()` com `tick freeze` (F4.M1.T9).
+- **Medição no limiar `0,012 rad` (F4.M1.T9, 30/11/2026)**:
+  - `1,02 × D`: modo `disco`, `angRad=0,011765` (diâmetro esperado `23,0 px`), anel `131 px` (`span=42 px`, `[1259..1300, 675..693]`).
+  - `0,98 × D`: modo `esfera`, `angRad=0,012245` (diâmetro esperado `23,9 px`), anel `423 px` (`span=47 px`, `[1269..1290, 661..707]`).
+  - **Desvio encontrado**: `bordaAndou=14 px` e `dAng=0,9584 rad` (o anel gira entre o modo disco e o modo esfera; `PlanetDisc.java` e `RingRenderer.java` estão fora dos `touches` desta tarefa).
+  - **Falhas anteriores em `terra`**: causadas por quantização de sub-pixel (`span=24 px`, `r=6,5 px`, semieixo menor `4,09 px < r`); ajustadas as tolerâncias em `SaturnRingDevtest.checkRingOrientation` (`flatTol` e `planetR >= 7.5`), com motivo documentado no código.
+- **Correção do salto (F4.M1.T13, 30/11/2026)**:
+  - **Causa**: `RingRenderer.draw` derivava `ringModel` de `bodyModel` desfazendo o giro próprio com `rotateY(-spin)`, mas a rotação de `bodyModel` (`observer.meshToLocal`) não se anulava com `-spin` no referencial da câmera, girando o anel da esfera ~90° ("em pé").
+  - **Solução**: `RingRenderer.draw` passou a montar `ringModel` diretamente com a translação de `bodyModel`, `scale`, `rotateY(fixedFrameAngle(clock))` e `rotateX(TILT_RADIANS)`, alinhando-se exatamente a `RingRenderer.normalInSpace` e `PlanetDisc`.
+  - **Resultado no limiar**: `disco` `[1259..1300, 675..693]` (`131 px`, `span=42 px`) → `esfera` `[1258..1301, 675..693]` (`139 px`, `span=44 px`), `bordaAndou=1 px` (`<= 4 px`), `dAng=0,0036 rad`.
+- **Alinhamento do disco de longe e do teste ao referencial local (F4.M1.T16, 30/11/2026)**:
+  - **Causa**: após a F4.M1.T15 (`RingRenderer` usando `observer.spaceToLocal`), `PlanetDisc.saturnRingModelView` e `SaturnRingDevtest.checkRingOrientation` ainda transformavam `RingRenderer.normalInSpace` sem passar por `observer.spaceToLocal` (e `PlanetDisc` usava `mainCamera().rotation().conjugate()` em vez de `camera.viewRotationMatrix`).
+  - **Solução**: `BodyRenderer` passou `observer` e `camera.viewRotationMatrix` para `PlanetDisc.draw`, `PlanetDisc.saturnRingModelView` passou a aplicar `observer.spaceToLocal` e `viewRotationMatrix.transformDirection`, e `SaturnRingDevtest.checkRingOrientation` passou a aplicar `observer(mc).spaceToLocal` em `nSpace`.
+  - **Números finais**:
+    - Limiar `0,012 rad`: `bordaAndou=1 px` (`<= 4 px`), `dAng=0,0011 rad`.
+    - Terra (`disco`): `span=25 px`, `r=6,5 px`, `dAng=0,0223` (`<= 0,120`), `dFlat=0,1813` (`flatTol` ajustado para `5,0/span = 0,200` e oclusão mantida em `planetR >= 7,5`).
+    - Júpiter (`disco`): `span=33 px`, `r=8,1 px`, `dAng=0,0017` (`<= 0,091`), `dFlat=0,0686` (`<= 0,136`), oclusão `frenteDentro=12`, `trasDentro=0`.

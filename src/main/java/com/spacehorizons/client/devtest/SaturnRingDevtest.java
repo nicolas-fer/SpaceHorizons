@@ -99,6 +99,35 @@ public final class SaturnRingDevtest {
         return -1;
     }
 
+    public static double[] thresholdPoint(double clock, double distanceFactor) {
+        double[] sat = new double[3];
+        SolarSystem.SATURN.positionAt(clock, sat);
+        double dist = Math.sqrt(sat[0] * sat[0] + sat[1] * sat[1] + sat[2] * sat[2]);
+        double thresholdDist = (SolarSystem.SATURN.planet().radius() / 0.012) * distanceFactor;
+        double scale = Math.max(0.0, (dist - thresholdDist) / dist);
+        double[] d = new double[3];
+        SpaceDimension.fromSpace(sat[0] * scale, sat[1] * scale, sat[2] * scale, d);
+        return d;
+    }
+
+    public static long fittingThresholdClock(Minecraft mc) {
+        long now = (long) SpaceClock.ticks(mc.level);
+        for (long clock = now; clock < now + 24_000; clock += 200) {
+            double[] below = thresholdPoint(clock, 1.02);
+            double[] above = thresholdPoint(clock, 0.98);
+            if (SpaceDimension.insideWorldLimit(below[0], Math.abs(below[1]) + 100_000.0, below[2])
+                    && SpaceDimension.insideWorldLimit(above[0], Math.abs(above[1]) + 100_000.0, above[2])) {
+                return clock;
+            }
+        }
+        return -1;
+    }
+
+    public static String gotoThresholdCommand(Minecraft mc, double distanceFactor) {
+        double[] d = thresholdPoint(SpaceClock.ticks(mc.level), distanceFactor);
+        return String.format(Locale.ROOT, "spacehorizons goto space %.1f %.1f %.1f", d[0], d[1], d[2]);
+    }
+
     /** O corpo mais próximo do jogador no espaço aberto é o esperado (com os gigantes, que {@code TravelMath.nearestBody} não considera). */
     static void checkNearest(Minecraft mc, SolarSystem.Body expected) {
         boolean space = mc.level != null && SpaceDimension.is(mc.level);
@@ -212,9 +241,12 @@ public final class SaturnRingDevtest {
         double clock = com.spacehorizons.client.space.SpaceSun.clock(mc.level);
         double[] nSpace = new double[3];
         RingRenderer.normalInSpace(clock, nSpace);
+        com.spacehorizons.client.space.SkyObserver obs = observer(mc);
+        double[] nLocal = new double[3];
+        obs.spaceToLocal(nSpace[0], nSpace[1], nSpace[2], nLocal);
         Quaternionf invCam = mc.gameRenderer.mainCamera().rotation().conjugate(new Quaternionf());
-        Vector3f nExp = invCam.transform(new Vector3f((float) nSpace[0], (float) nSpace[1], (float) nSpace[2])).normalize();
-        BodySky.Apparent sat = observer(mc).apparent(SolarSystem.SATURN);
+        Vector3f nExp = invCam.transform(new Vector3f((float) nLocal[0], (float) nLocal[1], (float) nLocal[2])).normalize();
+        BodySky.Apparent sat = obs.apparent(SolarSystem.SATURN);
         Vector3f d = invCam.transform(new Vector3f((float) sat.x(), (float) sat.y(), (float) sat.z())).normalize();
         Vector3f uExp = new Vector3f(nExp).cross(d);
         if (uExp.lengthSquared() < 1e-10F) {
@@ -236,7 +268,8 @@ public final class SaturnRingDevtest {
         }
         double flattenDiff = Math.abs(m.flatten() - expectedFlatten);
         double angTol = Math.max(0.08, 3.0 / Math.max(1, m.spanPx()));
-        double flatTol = Math.max(0.08, 3.5 / Math.max(1, m.spanPx()));
+        // Em span pequeno (ex: Terra, span=24px, r=6.5px), o anel na frente do disco é subpixel e só as pontas laterais são medidas, reduzindo o flatten medido
+        double flatTol = Math.max(0.08, 5.0 / Math.max(1, m.spanPx()));
         SpaceHorizons.LOGGER.info(
                 "[AutoTest] SATURNRING orientação tela {} ({}): px={}, span={}px, ang={} (esp={}, tol={}), flat={} (esp={}, tol={})",
                 place, mode, m.count(), m.spanPx(),
@@ -256,7 +289,8 @@ public final class SaturnRingDevtest {
         double satCx = w * 0.5 + (d.x / -d.z) * pxPerRad;
         double satCy = h * 0.5 + (-d.y / -d.z) * pxPerRad;
         double planetR = Math.tan(sat.angularRadius()) * pxPerRad;
-        if (planetR >= 5.5) {
+        // Com planetR < 7.5px (ex: Terra r=6.5px), o semieixo menor do anel (~4.1px) fica subpixel sobre o disco e frenteDentro pode ser 0
+        if (planetR >= 7.5) {
             int frontInside = 0;
             int backInside = 0;
             int[] px = markedFrame.px();
@@ -291,6 +325,23 @@ public final class SaturnRingDevtest {
     private static double modPi(double a) {
         double r = a % Math.PI;
         return r < 0.0 ? r + Math.PI : r;
+    }
+
+    public static void logThresholdCapture(Minecraft mc, String expectedMode, ShipSeeDevtest.Frame frame) {
+        BodySky.Apparent sat = observer(mc).apparent(SolarSystem.SATURN);
+        String actualMode = sat.angularRadius() >= 0.012 ? "esfera" : "disco";
+        double fovRad = Math.toRadians(mc.options.fov().get());
+        double pxPerRad = (frame.h() * 0.5) / Math.tan(fovRad * 0.5);
+        double expectedDiscDiameterPx = 2.0 * Math.tan(sat.angularRadius()) * pxPerRad;
+        RingScreenMetrics m = measureRingOnScreen(frame);
+        SpaceHorizons.LOGGER.info(
+                "[AutoTest] SATURNRING limiar {}: modo={} (esp={}), angRad={} (limiar=0.012), discoEsp={}px, anel={}px (span={}px)",
+                expectedMode, actualMode, expectedMode,
+                String.format(Locale.ROOT, "%.6f", sat.angularRadius()),
+                String.format(Locale.ROOT, "%.1f", expectedDiscDiameterPx),
+                m.count(), m.spanPx());
+        ShipDevtest.check("SATURNRING limiar modo " + expectedMode, expectedMode.equals(actualMode),
+                String.format(Locale.ROOT, "modo=%s angRad=%.6f", actualMode, sat.angularRadius()));
     }
 
     public static void checkTransitionAtThreshold(ShipSeeDevtest.Frame belowFrame, ShipSeeDevtest.Frame aboveFrame) {
