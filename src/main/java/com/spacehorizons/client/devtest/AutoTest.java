@@ -224,6 +224,10 @@ public final class AutoTest {
             shipWreckScenario();
             return;
         }
+        if ("blockshots".equals(ONLY)) {
+            blockShotsScenario();
+            return;
+        }
         if ("heightmapfix".equals(ONLY)) {
             heightmapFixScenario();
             return;
@@ -5076,6 +5080,28 @@ public final class AutoTest {
         step(200, HeightmapFixDevtest::run);
         step(20, mc -> {
             HeightmapFixDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void blockShotsScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(20, BlockShotsDevtest::setup);
+        step(20, mc -> BlockShotsDevtest.lookAndGrab(mc, 0.0, 0.2, 4.0, null));
+        step(20, mc -> BlockShotsDevtest.lookAndGrab(mc, 0.0, 0.2, 4.0, BlockShotsDevtest.SHOT_FRONT));
+        step(10, mc -> BlockShotsDevtest.lookAndGrab(mc, 0.0, 2.8, 2.8, null));
+        step(20, mc -> BlockShotsDevtest.lookAndGrab(mc, 0.0, 2.8, 2.8, BlockShotsDevtest.SHOT_TOP45));
+        step(10, mc -> BlockShotsDevtest.lookAndGrab(mc, 0.0, -2.5, 3.0, null));
+        step(20, mc -> BlockShotsDevtest.lookAndGrab(mc, 0.0, -2.5, 3.0, BlockShotsDevtest.SHOT_BOTTOM));
+        step(10, BlockShotsDevtest::verifyOutputs);
+        cmd(5, "gamerule send_command_feedback true");
+        cmd(5, "gamerule show_advancement_messages true");
+        step(10, mc -> {
+            BlockShotsDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
