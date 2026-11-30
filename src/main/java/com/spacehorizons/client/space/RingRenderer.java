@@ -103,11 +103,11 @@ public final class RingRenderer {
         if (pipeline == null || minecraft.level == null) {
             return;
         }
-        // bodyModel gira com o dia de Saturno; o polo do anel é fixo em H: desfaz o giro próprio antes de inclinar
         double clock = SpaceSun.clock(minecraft.level);
-        double[] body = SolarSystem.SATURN.poseAt(clock).rotation();
-        double spin = Math.atan2(body[2], body[0]) - fixedFrameAngle(clock);
-        ringModel.set(bodyModel).rotateY((float) -spin).rotateX(TILT_RADIANS);
+        ringModel.translation(bodyModel.m30(), bodyModel.m31(), bodyModel.m32())
+                .scale((float) scale)
+                .rotateY((float) fixedFrameAngle(clock))
+                .rotateX(TILT_RADIANS);
         ringMvp.set(projection).mul(FrameBob.matrix()).mul(viewRotationMatrix).mul(ringModel);
         float scaledPlanetR = (float) (planetRadius * scale);
         LAST_VIEW_PROJECTION.set(projection).mul(FrameBob.matrix()).mul(viewRotationMatrix);
