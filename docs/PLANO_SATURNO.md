@@ -596,3 +596,10 @@ Placares (cubo): `saturntrip` **19/0**, `saturnring` **7/0**, `./gradlew test` v
   - **Causa**: `RingRenderer.draw` derivava `ringModel` de `bodyModel` desfazendo o giro próprio com `rotateY(-spin)`, mas a rotação de `bodyModel` (`observer.meshToLocal`) não se anulava com `-spin` no referencial da câmera, girando o anel da esfera ~90° ("em pé").
   - **Solução**: `RingRenderer.draw` passou a montar `ringModel` diretamente com a translação de `bodyModel`, `scale`, `rotateY(fixedFrameAngle(clock))` e `rotateX(TILT_RADIANS)`, alinhando-se exatamente a `RingRenderer.normalInSpace` e `PlanetDisc`.
   - **Resultado no limiar**: `disco` `[1259..1300, 675..693]` (`131 px`, `span=42 px`) → `esfera` `[1258..1301, 675..693]` (`139 px`, `span=44 px`), `bordaAndou=1 px` (`<= 4 px`), `dAng=0,0036 rad`.
+- **Alinhamento do disco de longe e do teste ao referencial local (F4.M1.T16, 30/11/2026)**:
+  - **Causa**: após a F4.M1.T15 (`RingRenderer` usando `observer.spaceToLocal`), `PlanetDisc.saturnRingModelView` e `SaturnRingDevtest.checkRingOrientation` ainda transformavam `RingRenderer.normalInSpace` sem passar por `observer.spaceToLocal` (e `PlanetDisc` usava `mainCamera().rotation().conjugate()` em vez de `camera.viewRotationMatrix`).
+  - **Solução**: `BodyRenderer` passou `observer` e `camera.viewRotationMatrix` para `PlanetDisc.draw`, `PlanetDisc.saturnRingModelView` passou a aplicar `observer.spaceToLocal` e `viewRotationMatrix.transformDirection`, e `SaturnRingDevtest.checkRingOrientation` passou a aplicar `observer(mc).spaceToLocal` em `nSpace`.
+  - **Números finais**:
+    - Limiar `0,012 rad`: `bordaAndou=1 px` (`<= 4 px`), `dAng=0,0011 rad`.
+    - Terra (`disco`): `span=25 px`, `r=6,5 px`, `dAng=0,0223` (`<= 0,120`), `dFlat=0,1813` (`flatTol` ajustado para `5,0/span = 0,200` e oclusão mantida em `planetR >= 7,5`).
+    - Júpiter (`disco`): `span=33 px`, `r=8,1 px`, `dAng=0,0017` (`<= 0,091`), `dFlat=0,0686` (`<= 0,136`), oclusão `frenteDentro=12`, `trasDentro=0`.
