@@ -5922,25 +5922,25 @@ public final class AutoTest {
             String tag = type == net.minecraft.client.CameraType.FIRST_PERSON ? "1P" : "3P";
             step(20, mc -> mc.options.setCameraType(type));
             step(20, mc -> ShipSkyDevtest.aimAtEarth(mc, 0f));
-            measureEarthAfterDraw(tag + " órbita giro 0");
+            measureEarthAfterDraw(tag + " órbita giro 0", 10);
             for (float off : new float[] {20f, 40f}) {
                 step(20, mc -> ShipSkyDevtest.aimAtEarth(mc, off));
-                measureEarthAfterDraw(tag + " órbita giro yaw +" + (int) off);
+                measureEarthAfterDraw(tag + " órbita giro yaw +" + (int) off, 10);
             }
             step(10, mc -> {
                 ShipSkyDevtest.aimAtEarth(mc, 0f);
                 mc.player.setXRot(mc.player.getXRot() + 15f);
             });
-            measureEarthAfterDraw(tag + " órbita giro pitch +15");
+            measureEarthAfterDraw(tag + " órbita giro pitch +15", 10);
             // paralaxe: anda de lado (o olhar não gira) com o limbo da Terra no centro da tela; a cada tick o desvio entre a vista dos corpos
             // (Terra, Lua) e a do estágio do vanilla (estrelas, halo) tem de ser nulo, e o disco fica onde o olhar real manda
             step(20, ShipSkyDevtest::aimAtLimb);
             step(1, mc -> ShipSkyDevtest.startWalk(mc, true, false));
             tickerStep(0, mc -> ShipSkyDevtest.walked(mc, 14));
-            measureEarthAfterDraw(tag + " órbita andou de lado");
+            measureEarthAfterDraw(tag + " órbita andou de lado", 40);
             step(1, mc -> ShipSkyDevtest.startWalk(mc, false, true));
             tickerStep(0, mc -> ShipSkyDevtest.walked(mc, 14));
-            measureEarthAfterDraw(tag + " órbita voltou de lado");
+            measureEarthAfterDraw(tag + " órbita voltou de lado", 40);
             // giro contínuo do olhar (o bug do vídeo: a camada do halo atrasada durante o giro), medido a cada quadro
             step(20, ShipSkyDevtest::aimAtLimb);
             step(1, ShipSkyDevtest::startSpin);
@@ -5960,8 +5960,9 @@ public final class AutoTest {
         });
     }
 
-    private void measureEarthAfterDraw(String label) {
-        tickerStep(0, waitUntil(label + ": Terra desenhada", 200, mc -> ShipSkyDevtest.diagReady()));
+    private void measureEarthAfterDraw(String label, int minTicks) {
+        step(0, mc -> ShipSkyDevtest.markDrawBase());
+        tickerStep(minTicks, waitUntil(label + ": Terra desenhada", 200, mc -> ShipSkyDevtest.diagReadyAfterDraw(2)));
         step(0, mc -> ShipSkyDevtest.measure(mc, label));
     }
 

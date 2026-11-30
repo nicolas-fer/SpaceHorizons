@@ -106,10 +106,20 @@ final class ShipSkyDevtest {
         return Math.toDegrees(viewDiff(body, stage));
     }
 
+    private static long drawBaseFrames;
+
+    static void markDrawBase() {
+        drawBaseFrames = BodyClient.diagFrames();
+    }
+
     static boolean diagReady() {
         return BodyClient.diagEarthNdc() != null
             && BodyClient.diagView() != null
             && BodyClient.diagStageView() != null;
+    }
+
+    static boolean diagReadyAfterDraw(long minNewFrames) {
+        return BodyClient.diagFrames() - drawBaseFrames >= minNewFrames && diagReady();
     }
 
     /** Uma medida: disco desenhado contra o esperado pela vista do estágio (a que o vanilla usa no céu e no terreno). */
