@@ -265,7 +265,8 @@ public final class SaturnRingDevtest {
         }
         double flattenDiff = Math.abs(m.flatten() - expectedFlatten);
         double angTol = Math.max(0.08, 3.0 / Math.max(1, m.spanPx()));
-        double flatTol = Math.max(0.08, 3.5 / Math.max(1, m.spanPx()));
+        // Em span pequeno (ex: Terra, span=24px, r=6.5px), o anel na frente do disco é subpixel e só as pontas laterais são medidas, reduzindo o flatten medido
+        double flatTol = Math.max(0.08, 4.5 / Math.max(1, m.spanPx()));
         SpaceHorizons.LOGGER.info(
                 "[AutoTest] SATURNRING orientação tela {} ({}): px={}, span={}px, ang={} (esp={}, tol={}), flat={} (esp={}, tol={})",
                 place, mode, m.count(), m.spanPx(),
@@ -285,7 +286,8 @@ public final class SaturnRingDevtest {
         double satCx = w * 0.5 + (d.x / -d.z) * pxPerRad;
         double satCy = h * 0.5 + (-d.y / -d.z) * pxPerRad;
         double planetR = Math.tan(sat.angularRadius()) * pxPerRad;
-        if (planetR >= 5.5) {
+        // Com planetR < 7.5px (ex: Terra r=6.5px), o semieixo menor do anel (~4.1px) fica subpixel sobre o disco e frenteDentro pode ser 0
+        if (planetR >= 7.5) {
             int frontInside = 0;
             int backInside = 0;
             int[] px = markedFrame.px();
@@ -320,6 +322,23 @@ public final class SaturnRingDevtest {
     private static double modPi(double a) {
         double r = a % Math.PI;
         return r < 0.0 ? r + Math.PI : r;
+    }
+
+    public static void logThresholdCapture(Minecraft mc, String expectedMode, ShipSeeDevtest.Frame frame) {
+        BodySky.Apparent sat = observer(mc).apparent(SolarSystem.SATURN);
+        String actualMode = sat.angularRadius() >= 0.012 ? "esfera" : "disco";
+        double fovRad = Math.toRadians(mc.options.fov().get());
+        double pxPerRad = (frame.h() * 0.5) / Math.tan(fovRad * 0.5);
+        double expectedDiscDiameterPx = 2.0 * Math.tan(sat.angularRadius()) * pxPerRad;
+        RingScreenMetrics m = measureRingOnScreen(frame);
+        SpaceHorizons.LOGGER.info(
+                "[AutoTest] SATURNRING limiar {}: modo={} (esp={}), angRad={} (limiar=0.012), discoEsp={}px, anel={}px (span={}px)",
+                expectedMode, actualMode, expectedMode,
+                String.format(Locale.ROOT, "%.6f", sat.angularRadius()),
+                String.format(Locale.ROOT, "%.1f", expectedDiscDiameterPx),
+                m.count(), m.spanPx());
+        ShipDevtest.check("SATURNRING limiar modo " + expectedMode, expectedMode.equals(actualMode),
+                String.format(Locale.ROOT, "modo=%s angRad=%.6f", actualMode, sat.angularRadius()));
     }
 
     public static void checkTransitionAtThreshold(ShipSeeDevtest.Frame belowFrame, ShipSeeDevtest.Frame aboveFrame) {

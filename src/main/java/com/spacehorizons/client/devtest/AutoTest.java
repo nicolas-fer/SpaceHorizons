@@ -5069,10 +5069,7 @@ public final class AutoTest {
         });
     }
 
-    /**
-     * Batida de nave (D7): {@code -PshOnly=shipwreck}. Uma batida grande deixa caixas de destroços e uma pequena solta itens; as caixas
-     * são abertas e quebradas, com o tempo do tick e prints do local. Roteiro e conferências em {@link ShipWreckDevtest}.
-     */
+    /** Verifica o heightmap na Lua após a correção. */
     private void heightmapFixScenario() {
         cmd(20, "gamerule send_command_feedback false");
         cmd(5, "gamemode creative");
@@ -5112,6 +5109,10 @@ public final class AutoTest {
         });
     }
 
+    /**
+     * Batida de nave (D7): {@code -PshOnly=shipwreck}. Uma batida grande deixa caixas de destroços e uma pequena solta itens; as caixas
+     * são abertas e quebradas, com o tempo do tick e prints do local. Roteiro e conferências em {@link ShipWreckDevtest}.
+     */
     private void shipWreckScenario() {
         cmd(5, "gamerule send_command_feedback false");
         cmd(5, "gamerule show_advancement_messages false");
@@ -8609,19 +8610,40 @@ public final class AutoTest {
             SaturnRingDevtest.checkNearest(mc, SolarSystem.JUPITER);
         });
         saturnRingView("jupiter");
-        // Troca disco -> esfera no limiar angular = 0.012 (Saturno a -38,7M excede o limite +-20M do goto space, então medimos na visada de Júpiter)
+        // Troca disco -> esfera no limiar angular = 0.012 (1,02*D -> disco, 0,98*D -> esfera)
+        step(5, mc -> {
+            long clock = SaturnRingDevtest.fittingThresholdClock(mc);
+            if (clock >= 0) {
+                mc.player.connection.sendCommand("time set " + clock);
+            }
+        });
+        step(40, mc -> mc.player.connection.sendCommand(SaturnRingDevtest.gotoThresholdCommand(mc, 1.02)));
+        step(100, mc -> logSpace(mc, "saturnring limiar disco"));
+        cmd(2, "tick freeze");
         step(20, mc -> {
             SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
             com.spacehorizons.client.space.PlanetDisc.setRingMarker(true);
             com.spacehorizons.client.space.RingRenderer.setMarker(true);
         });
-        step(4, mc -> {
+        step(8, mc -> {
             SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
             ShipSeeDevtest.capture(mc);
         });
         tickerStep(0, mc -> ShipSeeDevtest.captured());
-        step(1, mc -> seeBase = ShipSeeDevtest.take());
-        step(4, mc -> {
+        step(1, mc -> {
+            seeBase = ShipSeeDevtest.take();
+            SaturnRingDevtest.logThresholdCapture(mc, "disco", seeBase);
+        });
+        cmd(2, "tick unfreeze");
+        step(40, mc -> mc.player.connection.sendCommand(SaturnRingDevtest.gotoThresholdCommand(mc, 0.98)));
+        step(100, mc -> logSpace(mc, "saturnring limiar esfera"));
+        cmd(2, "tick freeze");
+        step(20, mc -> {
+            SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
+            com.spacehorizons.client.space.PlanetDisc.setRingMarker(true);
+            com.spacehorizons.client.space.RingRenderer.setMarker(true);
+        });
+        step(8, mc -> {
             SkyDiscDevtest.aim(mc, SolarSystem.SATURN);
             ShipSeeDevtest.capture(mc);
         });
@@ -8629,8 +8651,11 @@ public final class AutoTest {
         step(1, mc -> {
             com.spacehorizons.client.space.PlanetDisc.setRingMarker(false);
             com.spacehorizons.client.space.RingRenderer.setMarker(false);
-            SaturnRingDevtest.checkTransitionAtThreshold(seeBase, ShipSeeDevtest.take());
+            ShipSeeDevtest.Frame above = ShipSeeDevtest.take();
+            SaturnRingDevtest.logThresholdCapture(mc, "esfera", above);
+            SaturnRingDevtest.checkTransitionAtThreshold(seeBase, above);
         });
+        cmd(2, "tick unfreeze");
         // 3. De Titã (Saturno grande no céu com anéis, modo esfera + custo por quadro)
         cmd(100, "spacehorizons goto titan latlon 0 0");
         step(100, mc -> logSpace(mc, "saturnring titan"));

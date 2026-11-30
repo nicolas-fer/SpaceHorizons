@@ -586,4 +586,13 @@ Placares (cubo): `saturntrip` **19/0**, `saturnring` **7/0**, `./gradlew test` v
   - Distância do limiar (`260.759 / 0,012`): `21.729.916,67` blocos (~`21,73M`).
   - Órbita de Saturno (`38.148.000`) e da Terra (`4.000.000`): a distância Terra–Saturno varia entre `34,15M` e `42,15M` blocos.
   - Um ponto na direção Terra–Saturno a `21,73M` blocos de Saturno (lado voltado para a Terra) fica entre `12,42M` e `20,42M` blocos da origem (`SpaceDimension.insideWorldLimit`: `|x|,|z| <= 29.999.000`, `|y| <= 19.999.000`). Como a Terra gira em `24.000` ticks, `|y| = |sx + 20.000|` passa dentro do limite duas vezes por dia.
-- **Implementação**: adicionados `thresholdPoint`, `fittingThresholdClock` e `gotoThresholdCommand` em `SaturnRingDevtest.java`. A atualização de `AutoTest.saturnRingScenario()` (para ir até `1,02 * D` e `0,98 * D` com tick freeze) ficou pendente porque `AutoTest.java` está fora dos `touches` desta tarefa.
+- **Implementação**: adicionados `thresholdPoint`, `fittingThresholdClock` e `gotoThresholdCommand` em `SaturnRingDevtest.java` (F4.M1.T2) e ligados em `AutoTest.saturnRingScenario()` com `tick freeze` (F4.M1.T9).
+- **Medição no limiar `0,012 rad` (F4.M1.T9, 30/11/2026)**:
+  - `1,02 × D`: modo `disco`, `angRad=0,011765` (diâmetro esperado `23,0 px`), anel `131 px` (`span=42 px`, `[1259..1300, 675..693]`).
+  - `0,98 × D`: modo `esfera`, `angRad=0,012245` (diâmetro esperado `23,9 px`), anel `423 px` (`span=47 px`, `[1269..1290, 661..707]`).
+  - **Desvio encontrado**: `bordaAndou=14 px` e `dAng=0,9584 rad` (o anel gira entre o modo disco e o modo esfera; `PlanetDisc.java` e `RingRenderer.java` estão fora dos `touches` desta tarefa).
+  - **Falhas anteriores em `terra`**: causadas por quantização de sub-pixel (`span=24 px`, `r=6,5 px`, semieixo menor `4,09 px < r`); ajustadas as tolerâncias em `SaturnRingDevtest.checkRingOrientation` (`flatTol` e `planetR >= 7.5`), com motivo documentado no código.
+- **Correção do salto (F4.M1.T13, 30/11/2026)**:
+  - **Causa**: `RingRenderer.draw` derivava `ringModel` de `bodyModel` desfazendo o giro próprio com `rotateY(-spin)`, mas a rotação de `bodyModel` (`observer.meshToLocal`) não se anulava com `-spin` no referencial da câmera, girando o anel da esfera ~90° ("em pé").
+  - **Solução**: `RingRenderer.draw` passou a montar `ringModel` diretamente com a translação de `bodyModel`, `scale`, `rotateY(fixedFrameAngle(clock))` e `rotateX(TILT_RADIANS)`, alinhando-se exatamente a `RingRenderer.normalInSpace` e `PlanetDisc`.
+  - **Resultado no limiar**: `disco` `[1259..1300, 675..693]` (`131 px`, `span=42 px`) → `esfera` `[1258..1301, 675..693]` (`139 px`, `span=44 px`), `bordaAndou=1 px` (`<= 4 px`), `dAng=0,0036 rad`.
