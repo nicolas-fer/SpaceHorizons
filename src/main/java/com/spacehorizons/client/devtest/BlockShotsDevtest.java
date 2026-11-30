@@ -9,6 +9,7 @@ import com.spacehorizons.content.ModBlocks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -107,11 +108,37 @@ final class BlockShotsDevtest {
         });
     }
 
+    static void prepareForShots(Minecraft mc) {
+        mc.options.tutorialStep = TutorialSteps.NONE;
+        mc.getTutorial().stop();
+    }
+
+    static void restoreGui(Minecraft mc) {
+    }
+
+    static void ensureCollectorLit(Minecraft mc) {
+        BlockPos pColOn = new BlockPos(baseX + 1, baseY, baseZ);
+        BlockState litState = ModBlocks.HELIUM3_COLLECTOR.get().defaultBlockState().setValue(BlockStateProperties.LIT, true);
+        if (mc.level != null) {
+            mc.level.setBlock(pColOn, litState, 3);
+        }
+        MinecraftServer server = mc.getSingleplayerServer();
+        if (server != null) {
+            server.execute(() -> {
+                ServerPlayer sp = mc.player != null ? server.getPlayerList().getPlayer(mc.player.getUUID()) : null;
+                if (sp != null) {
+                    sp.level().setBlock(pColOn, litState, 3);
+                }
+            });
+        }
+    }
+
     static void lookAndGrab(Minecraft mc, double dx, double dy, double dz, String fileName) {
         LocalPlayer p = mc.player;
         if (p == null) {
             return;
         }
+        ensureCollectorLit(mc);
         double tx = baseX + 0.5;
         double ty = baseY + 0.5;
         double tz = baseZ + 0.5;
@@ -144,6 +171,9 @@ final class BlockShotsDevtest {
         }
 
         if (fileName != null) {
+            BlockPos pColOn = new BlockPos(baseX + 1, baseY, baseZ);
+            boolean litNow = mc.level != null && mc.level.getBlockState(pColOn).getValue(BlockStateProperties.LIT);
+            check("coletor ligado no print " + fileName, litNow, "lit=" + litNow);
             Screenshot.grab(mc.gameDirectory, fileName, mc.gameRenderer.mainRenderTarget(), 1,
                     msg -> SpaceHorizons.LOGGER.info("[AUTOTEST] BLOCKSHOTS print salvo: {}", msg.getString()));
         }
