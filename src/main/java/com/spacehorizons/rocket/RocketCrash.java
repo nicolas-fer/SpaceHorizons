@@ -16,17 +16,20 @@ import com.spacehorizons.space.flight.LandingRules;
 import com.spacehorizons.worldgen.GhostZone;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.AABB;
@@ -125,14 +128,29 @@ public final class RocketCrash {
             return 0;
         }
         BlockPos center = BlockPos.containing(at);
-        List<WreckSpots.Spot> spots = WreckSpots.find(center.getX(), center.getY(), center.getZ(), maxDrop, boxes.size(),
-                (x, y, z) -> takesWreck(level, new BlockPos(x, y, z)));
+        List<WreckSpots.Spot> found = new ArrayList<>(WreckSpots.find(center.getX(), center.getY(), center.getZ(), maxDrop, boxes.size(),
+                (x, y, z) -> takesWreck(level, new BlockPos(x, y, z)),
+                (x, y, z) -> hasSolidSupport(level, new BlockPos(x, y, z))));
+        if (found.size() < boxes.size()) {
+            List<WreckSpots.Spot> lavaSpots = WreckSpots.find(center.getX(), center.getY(), center.getZ(), maxDrop,
+                    boxes.size() - found.size(),
+                    (x, y, z) -> !found.contains(new WreckSpots.Spot(x, y, z)) && takesWreck(level, new BlockPos(x, y, z)),
+                    (x, y, z) -> isLavaBelow(level, new BlockPos(x, y, z)));
+            found.addAll(lavaSpots);
+        }
+        List<WreckSpots.Spot> spots = found.isEmpty()
+                ? WreckSpots.find(center.getX(), center.getY(), center.getZ(), maxDrop, boxes.size(),
+                        (x, y, z) -> takesWreck(level, new BlockPos(x, y, z)))
+                : found;
         int placed = 0;
         for (int i = 0; i < boxes.size(); i++) {
             List<ItemStack> content = boxes.get(i);
             if (i < spots.size()) {
                 WreckSpots.Spot spot = spots.get(i);
                 BlockPos pos = new BlockPos(spot.x(), spot.y(), spot.z());
+                if (isLavaBelow(level, pos)) {
+                    level.setBlockAndUpdate(pos.below(), Blocks.BASALT.defaultBlockState());
+                }
                 if (level.setBlockAndUpdate(pos, ModBlocks.SHIP_WRECK.get().defaultBlockState())
                         && level.getBlockEntity(pos) instanceof ShipWreckBlockEntity wreck) {
                     for (int slot = 0; slot < content.size(); slot++) {
@@ -150,7 +168,17 @@ public final class RocketCrash {
     private static boolean takesWreck(ServerLevel level, BlockPos pos) {
         return level.isInWorldBounds(pos) && level.getWorldBorder().isWithinBounds(pos) && level.isLoaded(pos)
                 && !GhostZone.blocks(level, pos.getX(), pos.getZ()) && level.getBlockState(pos).canBeReplaced()
+                && !level.getFluidState(pos).is(FluidTags.LAVA)
                 && level.getEntitiesOfClass(LivingEntity.class, new AABB(pos)).isEmpty();
+    }
+
+    private static boolean hasSolidSupport(ServerLevel level, BlockPos pos) {
+        BlockPos below = pos.below();
+        return level.getBlockState(below).isFaceSturdy(level, below, Direction.UP);
+    }
+
+    private static boolean isLavaBelow(ServerLevel level, BlockPos pos) {
+        return level.getFluidState(pos.below()).is(FluidTags.LAVA);
     }
 
     static List<ItemStack> readContainerItems(@Nullable CompoundTag nbt, HolderLookup.Provider registries) {
