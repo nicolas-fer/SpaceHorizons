@@ -3,7 +3,7 @@
 Painel único do projeto: o que está pronto, o que está em andamento e o que vem depois. Os detalhes técnicos continuam nos
 planos de `docs/`; aqui fica só o estado. **Atualize este arquivo a cada etapa concluída ou começada.**
 
-Última atualização: 30/11/2026 (fim da fase F4: pendências da F3 resolvidas e plano da fase 3 das naves com decisões do usuário).
+Última atualização: 30/11/2026 (F5: spikes S7, S8 e S9 da fase 3 das naves aprovados).
 
 Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planejado · 🧪 pronto em código, falta verificar em jogo · ⛔ bloqueado
 
@@ -11,6 +11,9 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 | | O quê | Onde |
 |---|---|---|
+| ✅ | **F5 — Spike S7: voo assistido (Terra → Lua)** (`F5.M1.T1`, 30/11/2026): `AssistedFlightPilotTest` (~8 s) passou nos 4 casos — 3 relógios com 32 tanques (`128.000 mB`, Δv `40,342 b/t`, periastro lunar `713,7` a `731,4` blocos, combustível final `2.289,5` a `14.122,1 mB`) e recusa antes de queimar na nave padrão de 8 tanques (`32.000 mB`, Δv `12,688 b/t` < `22,658 b/t` necessários, faltam `9,970 b/t`). | `ship/spike/assist/AssistedFlightPilot.java`, `docs/SPIKE_S7_ASSISTIDO.md` |
+| ✅ | **F5 — Spike S8: ar selado na nave (volume e vazamento)** (`F5.M1.T2`, 30/11/2026): `ShipAirFloodFillTest` passou — furo de 1 bloco (`LEAK`) vs. tapado (`SEALED`, 125 células), eclusa aberta/fechada e janela como parede; nave oca 64×64×64 (238.328 células) em **< 50 ms** num tick. | `docs/SPIKE_S8_AR.md` |
+| ✅ | **F5 — Spike S9: luz do sol nas janelas (D8)** (`F5.M1.T3`, 30/11/2026): `sunwindow` **12/0** no estaleiro (`ShipBuilder.MIN_SIZE = 40`). Caminho A (`sky_light`) falhou (`hasSkyLight = false`); **plano B** (`minecraft:light` atrás da `ship_window`) passou no servidor e no cliente (0°: `15` a 1 bloco, `0` a 16 blocos e na célula vizinha; ≥ 90°: `0` em todos; sem mixin novo). | `ship/spike/sunlight/SunWindowSpike.java`, `docs/SPIKE_S9_LUZ.md` |
 | 🧪 | **F4 — Plano da fase 3 das naves (Tier 3)** (`F4.M1.T7`, 30/11/2026): plano completo das etapas 3a a 3f (voo assistido, ar selado, luz do sol nas janelas, escudos, hangar só para foguetes e dobra no sistema solar) e spikes S7 a S11; decisões do usuário registradas em 30/11/2026. | `docs/PLANO_NAVES_FASE3.md` |
 | 🧪 | **F4 — Prints das texturas novas em jogo (`blockshots`)** (`F4.M1.T6`, `F4.M1.T12`, 30/11/2026): autoteste `blockshots` (**13/0**) captura `ship_wreck`, `rocket_decoupler` e coletor de hélio-3 (ligado de verdade e sem GUI na frente; o chat ainda aparece no canto dos prints). Prints em `run-test/blockshots/screenshots/blockshots_front.png`, `run-test/blockshots/screenshots/blockshots_top45.png` e `run-test/blockshots/screenshots/blockshots_bottom.png` (usuário confere a olho depois). | `client/devtest/BlockShotsDevtest.java` |
 | ✅ | **F4 — `PlanetHeightmapFix` em chunk sem heightmap** (`F4.M1.T5`, 30/11/2026): autoteste `heightmapfix` (**4/0** em duas rodadas, na Lua — a Terra do cubo não tem rocha do mod na superfície) e `cubeworld` (**61/0**); o chunk não é descarregado para o disco (o teste dispara o `ChunkEvent.Load`). | `client/devtest/HeightmapFixDevtest.java`, `worldgen/PlanetHeightmapCheck.java` |
@@ -90,7 +93,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 
 ## Próximos passos (em ordem)
 
-1. Spikes S7, S8 e S9 da fase 3 das naves (`docs/PLANO_NAVES_FASE3.md`).
+1. Fase 3 das naves — etapas 3a (voo assistido), 3b (ar selado) e 3c (luz do sol nas janelas, plano B), na ordem do plano (`docs/PLANO_NAVES_FASE3.md`).
 2. Arte provisória: Saturno, anéis, Titã e Encélado.
 3. Opcional da F5: o trecho da história do sistema externo (precisa de texto do usuário).
 4. Além de Saturno e oceano de Europa (D8).
@@ -146,7 +149,7 @@ Legenda: ✅ concluído e verificado em jogo · 🟡 em andamento · ⬜ planeja
 | ✅ | 2f | Âncora completa (22/10/2026) |
 | ✅ | 2e | Convés andável na nave real: rede e 2 clientes, embarque automático, subida e descida em pé, porta, baú e assento em movimento (26/10/2026) |
 | ✅ | 2g | Trocas sem costura: convés, assento, âncora, pouso e decolagem sem salto (27/10/2026) |
-| ⬜ | 3 | Dobra no sistema solar, escudos, hangar (só foguetes), luz do sol (nas janelas da nave, D8), ar selado, voo assistido (`docs/PLANO_NAVES_FASE3.md` — plano pronto, decisões tomadas em 30/11/2026) |
+| ⬜ | 3 | Dobra no sistema solar, escudos, hangar (só foguetes), luz do sol (nas janelas da nave, D8), ar selado, voo assistido (`docs/PLANO_NAVES_FASE3.md` — plano pronto, decisões tomadas em 30/11/2026; spikes S7, S8 e S9 passaram em 30/11/2026) |
 
 ### Tier 4: dobra e sistemas procedurais
 
@@ -341,6 +344,9 @@ conhecida, falha também no commit anterior ao merge). Um trecho sozinho, na sua
 | `docs/MISSAO_LUA.md` | Missão Terra → Lua → Terra com orçamento de Δv |
 | `docs/PLANO_NAVES.md` | Naves andáveis: arquitetura, fases e resultados |
 | `docs/PLANO_NAVES_FASE3.md` | Plano da fase 3 das naves (Tier 3): voo assistido, ar selado, luz do sol, escudos, hangar, dobra no sistema solar, spikes S7 a S11 e decisões |
+| `docs/SPIKE_S7_ASSISTIDO.md` | Resultado do spike S7 (voo assistido Terra → Lua em teste puro, `AssistedFlightPilotTest`) |
+| `docs/SPIKE_S8_AR.md` | Resultado do spike S8 (ar selado na nave: flood fill, vazamento e custo 64³ < 50 ms) |
+| `docs/SPIKE_S9_LUZ.md` | Resultado do spike S9 (luz do sol nas janelas: caminho A vs. plano B, `sunwindow` 12/0) |
 | `docs/SHIPSKY_20261130.md` | Investigação de "Terra desenhada: não foi desenhada" no `shipsky` e correção para 59/0 |
 | `docs/PLANO_NAVE_ATMOSFERA.md` | Andar na nave dentro do planeta (estudo e plano) |
 | `docs/PLANO_LOD_PLANETA.md` | LODs do planeta inteiro |

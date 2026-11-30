@@ -224,6 +224,10 @@ public final class AutoTest {
             shipWreckScenario();
             return;
         }
+        if ("sunwindow".equals(ONLY)) {
+            sunWindowScenario();
+            return;
+        }
         if ("blockshots".equals(ONLY)) {
             blockShotsScenario();
             return;
@@ -5142,6 +5146,27 @@ public final class AutoTest {
         cmd(5, "gamerule show_advancement_messages true");
         step(20, mc -> {
             ShipWreckDevtest.summary();
+            SpaceHorizons.LOGGER.info(TAG + "FIM");
+            stopGame(mc);
+        });
+    }
+
+    private void sunWindowScenario() {
+        cmd(5, "gamerule send_command_feedback false");
+        cmd(5, "gamerule show_advancement_messages false");
+        cmd(5, "weather clear 1000000");
+        cmd(5, "time set 6000");
+        step(20, SunWindowSpikeDevtest::setup);
+        step(40, SunWindowSpikeDevtest::testZeroDeg);
+        step(20, SunWindowSpikeDevtest::verifyZeroDeg);
+        shot(10, "sunwindow_0deg");
+        step(20, SunWindowSpikeDevtest::testNinetyDeg);
+        step(20, SunWindowSpikeDevtest::verifyNinetyDeg);
+        shot(10, "sunwindow_90deg");
+        cmd(5, "gamerule send_command_feedback true");
+        cmd(5, "gamerule show_advancement_messages true");
+        step(10, mc -> {
+            SunWindowSpikeDevtest.summary();
             SpaceHorizons.LOGGER.info(TAG + "FIM");
             stopGame(mc);
         });
