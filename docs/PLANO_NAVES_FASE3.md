@@ -105,14 +105,15 @@ Esforço relativo: P pequeno, M médio, G grande, GG muito grande.
 
 3b e 3c podem ser feitas em paralelo com 3a. 3d antes de 3e. 3f depois de 3a.
 
-## Decisões para o usuário
+## Decisões (tomadas pelo usuário em 30/11/2026)
 
-1. **Dobra desta fase.** Recomendo salto só entre corpos que o jogo já tem, e deixar sistemas procedurais no Tier 4. O cabeçalho de `PLANO_NAVES.md` e `PLANO_TIERS.md` já separam assim; a tabela do `STATUS.md` não. Puxar a galáxia para cá exige o spike de dimensão, que é outra etapa.
-2. **Estaleiro vira vácuo (3b).** Recomendo sim, com o suporte de vida como única bolha respirável. Manter o estaleiro inteiro respirável anula o ar selado.
-3. **Plano B da luz (3c).** Recomendo aceitar luz de bloco na janela se o spike S9 não isolar `sky_light` na caixa. O jogador vê o sol entrar; a dimensão continua sem luz de céu global.
-4. **O que o hangar aceita.** Recomendo só o foguete (`RocketEntity`), dentro do limite de 64 de lado do retrato. Duas naves andáveis atracadas unem células do alocador e estouram esta fase.
-5. **Assistido e o manche.** Recomendo o assistido desligar sozinho quando o piloto mexe no manche ou no acelerador. Dois donos do `ShipFlight.Command` no mesmo tick brigam.
-6. **Escudo e calor de reentrada.** Recomendo o escudo gastar carga no lugar do `heat`, e com carga zero o pouso de hoje voltar igual. Escudo infinito mudaria a fase 2b já verde.
+1. **Dobra desta fase — decidida:** salto só entre corpos que o jogo já tem; sistemas procedurais ficam no Tier 4.
+2. **Estaleiro vira vácuo (3b) — decidida:** sim, o estaleiro vira vácuo e só a bolha fechada com suporte de vida é respirável.
+3. **Plano B da luz (3c) — decidida:** aceito o plano B (luz de bloco nas janelas) se o spike S9 não isolar `sky_light` na caixa.
+4. **O que o hangar aceita — decidida:** só foguetes (`RocketEntity`), dentro do limite de 64 de lado do retrato.
+5. **Assistido e o manche — decidida:** mexer no manche ou no acelerador desliga o voo assistido sozinho.
+6. **Escudo e calor de reentrada — decidida:** o escudo gasta carga no lugar do calor e do impacto, e com carga zero o pouso de hoje volta igual.
+7. **Início da fase 3 — decidida:** a fase 3 começa pelos spikes S7, S8 e S9 e pela etapa 3a (voo assistido).
 
 ## Resumo
 
