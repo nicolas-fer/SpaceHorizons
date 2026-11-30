@@ -99,6 +99,35 @@ public final class SaturnRingDevtest {
         return -1;
     }
 
+    public static double[] thresholdPoint(double clock, double distanceFactor) {
+        double[] sat = new double[3];
+        SolarSystem.SATURN.positionAt(clock, sat);
+        double dist = Math.sqrt(sat[0] * sat[0] + sat[1] * sat[1] + sat[2] * sat[2]);
+        double thresholdDist = (SolarSystem.SATURN.planet().radius() / 0.012) * distanceFactor;
+        double scale = Math.max(0.0, (dist - thresholdDist) / dist);
+        double[] d = new double[3];
+        SpaceDimension.fromSpace(sat[0] * scale, sat[1] * scale, sat[2] * scale, d);
+        return d;
+    }
+
+    public static long fittingThresholdClock(Minecraft mc) {
+        long now = (long) SpaceClock.ticks(mc.level);
+        for (long clock = now; clock < now + 24_000; clock += 200) {
+            double[] below = thresholdPoint(clock, 1.02);
+            double[] above = thresholdPoint(clock, 0.98);
+            if (SpaceDimension.insideWorldLimit(below[0], Math.abs(below[1]) + 100_000.0, below[2])
+                    && SpaceDimension.insideWorldLimit(above[0], Math.abs(above[1]) + 100_000.0, above[2])) {
+                return clock;
+            }
+        }
+        return -1;
+    }
+
+    public static String gotoThresholdCommand(Minecraft mc, double distanceFactor) {
+        double[] d = thresholdPoint(SpaceClock.ticks(mc.level), distanceFactor);
+        return String.format(Locale.ROOT, "spacehorizons goto space %.1f %.1f %.1f", d[0], d[1], d[2]);
+    }
+
     /** O corpo mais próximo do jogador no espaço aberto é o esperado (com os gigantes, que {@code TravelMath.nearestBody} não considera). */
     static void checkNearest(Minecraft mc, SolarSystem.Body expected) {
         boolean space = mc.level != null && SpaceDimension.is(mc.level);
